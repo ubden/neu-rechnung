@@ -37,8 +37,8 @@ export function runRecurring(app: App, today = localToday()): number[] {
         if (r.end_date && date > r.end_date) break
         const next = nextDate(date, r.interval, r.anchor_day), at = date
         const d: DocData = {
-          ...r.data, date: today, dueDate: addDays(today, app.prefs().paymentDays), serviceDate: undefined, periodStart: at, periodEnd: addDays(next, -1), intro: fill(r.data.intro, at), closing: fill(r.data.closing, at),
-          lines: r.data.lines.map((l) => ({ ...l, id: Math.random().toString(36).slice(2, 10), name: fill(l.name, at)!, description: fill(l.description, at) })),
+          ...r.data, sourceIds: undefined, refs: undefined, preceding: undefined, date: today, dueDate: addDays(today, app.prefs().paymentDays), serviceDate: undefined, periodStart: at, periodEnd: addDays(next, -1), intro: fill(r.data.intro, at), closing: fill(r.data.closing, at),
+          lines: r.data.lines.map((l) => ({ ...l, trace: undefined, id: Math.random().toString(36).slice(2, 10), name: fill(l.name, at)!, description: fill(l.description, at) })),
         }
         made.push(app.saveDraft(d, undefined, r.id))
         date = next

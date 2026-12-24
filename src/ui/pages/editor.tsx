@@ -12,6 +12,7 @@ import { PdfView } from '../pdf.tsx'
 import { partyOf, partyText } from '../sample.ts'
 import { useT, type Key } from '../i18n/index.ts'
 import type { Go } from '../app.tsx'
+import { Internal } from './internal.tsx'
 import { ContactDialog, useTaxOptions } from './masterdata.tsx'
 import { RuleList } from './report.tsx'
 import type { RuleMessage } from '../../core/types.ts'
@@ -24,7 +25,7 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
   const { t } = useT(), toast = useToast(), { busy, run } = useBusy(), issueText = useIssue()
   const [d, set] = useState(initial), [dirty, setDirty] = useState(false), [dialog, setDialog] = useState<null | { name: string } | Contact>(null), [confirm, setConfirm] = useState(false), [partials, setPartials] = useState(false), [failed, setFailed] = useState<RuleMessage[] | null>(null)
   const u = (p: Partial<DocData>) => { set((x) => ({ ...x, ...p })); setDirty(true) }
-  const type = DOC_TYPES[d.kind], self = d.kind === 'self_billing', small = state.company!.smallBusiness && !self
+  const type = DOC_TYPES[d.kind], self = d.kind === 'self_billing', plain = d.kind === 'delivery', small = state.company!.smallBusiness && !self
   const { data: contacts } = useLoad(() => api.contacts()), { data: products } = useLoad(() => api.products())
   const slow = useDebounced(d, 450), quick = useDebounced(d, 150)
   const { data: check } = useLoad(() => api.docCheck(quick), [quick]), { data: pdf } = useLoad(() => api.docPreview(slow), [slow]), { data: number } = useLoad(() => api.docNumberPreview(d.kind, d.date || state.company!.name), [d.kind, d.date])
@@ -54,7 +55,7 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
 
   return <div className="editor">
     <div className="ed-form">
-      <header className="ed-head"><h1>{t(`k_${d.kind}` as Key)}</h1><span className="muted">{number}</span><span className="muted" style={{ marginLeft: 'auto' }}>{dirty ? t('ed_unsaved') : t('saved')}</span><IconButton icon={Trash2} label={t('delete')} onClick={() => void run(async () => { dirtyRef.current = false; setDirty(false); await api.docDelete(id); go({ page: type.series === 'quote' ? 'quotes' : 'docs' }) })} /></header>
+      <header className="ed-head"><h1>{t(`k_${d.kind}` as Key)}</h1><span className="muted">{number}</span><span className="muted" style={{ marginLeft: 'auto' }}>{dirty ? t('ed_unsaved') : t('saved')}</span><IconButton icon={Trash2} label={t('delete')} onClick={() => void run(async () => { dirtyRef.current = false; setDirty(false); await api.docDelete(id); go({ page: type.isInvoice ? 'docs' : 'quotes' }) })} /></header>
 
       {(type.needsPreceding || d.kind === 'credit_note') && <section className="ed-sec grid g2">
         <Field label={t('ed_preceding')} error={errOf('preceding') ?? errOf('preceding.0')}>{(fid) => <Text id={fid} value={d.preceding?.[0]?.number} disabled={!!d.preceding?.[0]?.id} onChange={(v) => u({ preceding: v ? [{ number: v, date: d.preceding?.[0]?.date ?? '' }] : undefined })} />}</Field>
@@ -72,16 +73,17 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
         {type.isInvoice && <Field label={t('ed_service')} className={period ? 'span2' : undefined} error={errOf('serviceDate') ?? errOf('periodEnd')}>{(fid) => <div style={{ display: 'grid', gap: 6 }}>
           <div className="grid" style={{ gridTemplateColumns: period ? '1fr 1fr' : '1fr', gap: 8 }}>{period ? <><DateInput id={fid} aria-label={t('from')} value={d.periodStart} onChange={(v) => u({ periodStart: v || undefined, serviceDate: undefined })} /><DateInput aria-label={t('to')} value={d.periodEnd} onChange={(v) => u({ periodEnd: v || undefined, serviceDate: undefined })} /></> : <DateInput id={fid} value={d.serviceDate} onChange={(v) => u({ serviceDate: v || undefined })} />}</div>
           <button type="button" className="link" style={{ fontSize: 12.5 }} onClick={() => u(period ? { periodStart: undefined, periodEnd: undefined, serviceDate: d.periodEnd ?? d.date } : { serviceDate: undefined, periodStart: `${(d.serviceDate ?? d.date).slice(0, 8)}01`, periodEnd: d.serviceDate ?? d.date })}>{t(period ? 'ed_service_day' : 'ed_service_period')}</button></div>}</Field>}
+        {(plain || d.kind === 'order') && <Field label={t(plain ? 'ed_delivery_date' : 'ed_order_date')} optional={!plain}>{(fid) => <DateInput id={fid} value={d.serviceDate} onChange={(v) => u({ serviceDate: v || undefined })} />}</Field>}
         {d.kind === 'quote' ? <Field label={t('ed_valid')}>{(fid) => <DateInput id={fid} value={d.validUntil} onChange={(v) => u({ validUntil: v || undefined })} />}</Field>
           : type.isInvoice && !['cancellation', 'credit_note'].includes(d.kind) && <Field label={t('ed_due')} error={errOf('dueDate')}>{(fid) => <DateInput id={fid} value={d.dueDate} onChange={(v) => u({ dueDate: v || undefined })} />}</Field>}
       </section>
 
       <section className="ed-sec">
         <div style={{ display: 'flex', justifyContent: 'space-between' }}><h2>{t('ed_lines')}</h2>{['final', 'partial_final'].includes(d.kind) && <Button small onClick={() => setPartials(true)} disabled={!d.partner.name}>{t('partials_t')}</Button>}</div>
-        <div className="line-labels" aria-hidden><span>{t('ed_line_name')}</span><span className="num">{t('ed_qty')}</span><span>{t('ed_unit')}</span><span className="num">{t('ed_price')}</span><span>{t('ed_taxcase')}</span></div>
-        <div className="lines">{d.lines.map((l, i) => <LineRow key={l.id} l={l} i={i} n={d.lines.length} net={lineNet.get(l.id) ?? '0'} products={products ?? []} bad={(f) => errors.some((x) => x.field === `lines.${i}.${f}`)} set={(p) => setLine(i, p)} move={(by) => move(i, by)} copy={() => u({ lines: [...d.lines.slice(0, i + 1), { ...l, id: Math.random().toString(36).slice(2, 10) }, ...d.lines.slice(i + 1)] })} remove={() => u({ lines: d.lines.filter((_, k) => k !== i) })} />)}</div>
+        <div className={cx('line-labels', plain && 'np')} aria-hidden><span>{t('ed_line_name')}</span><span className="num">{t('ed_qty')}</span><span>{t('ed_unit')}</span>{!plain && <><span className="num">{t('ed_price')}</span><span>{t('ed_taxcase')}</span></>}</div>
+        <div className="lines">{d.lines.map((l, i) => <LineRow key={l.id} kind={d.kind} l={l} i={i} n={d.lines.length} net={lineNet.get(l.id) ?? '0'} products={products ?? []} bad={(f) => errors.some((x) => x.field === `lines.${i}.${f}`)} set={(p) => setLine(i, p)} move={(by) => move(i, by)} copy={() => u({ lines: [...d.lines.slice(0, i + 1), { ...l, id: Math.random().toString(36).slice(2, 10) }, ...d.lines.slice(i + 1)] })} remove={() => u({ lines: d.lines.filter((_, k) => k !== i) })} />)}</div>
         <div><Button icon={Plus} onClick={() => u({ lines: [...d.lines, newLine(d.lines.at(-1)?.taxCase ?? (small ? 'KU' : 'S19'))] })}>{t('ed_add_line')}</Button></div>
-        {d.lines.some((l) => l.taxCase === 'E4') && <Field label={t('ed_exemption')}>{(fid) => <Text id={fid} value={d.exemptionText} placeholder="Steuerfrei nach § 4 Nr. 14 UStG" onChange={(v) => u({ exemptionText: v || undefined })} />}</Field>}
+        {!plain && d.lines.some((l) => l.taxCase === 'E4') && <Field label={t('ed_exemption')}>{(fid) => <Text id={fid} value={d.exemptionText} placeholder="Steuerfrei nach § 4 Nr. 14 UStG" onChange={(v) => u({ exemptionText: v || undefined })} />}</Field>}
       </section>
 
       <div>
@@ -94,8 +96,8 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
           {d.skonto && <Field label={`${t('ed_skonto')}, ${t('ed_skonto_pct')}`} error={errOf('skonto')}>{(fid) => <Num id={fid} min={0} max={2} value={d.skonto!.percent} onChange={(v) => u({ skonto: { ...d.skonto!, percent: v || '0' } })} />}</Field>}
         </div></details>}
         <details className="more" open={!!d.docDiscountPct || !!d.shipping || !!d.orderRef || !!d.projectRef || !!d.deliverTo}><summary>{t('ed_more')}</summary><div className="grid g3">
-          <Field label={t('ed_docdiscount')} optional>{(fid) => <Num id={fid} max={2} value={d.docDiscountPct} onChange={(v) => u({ docDiscountPct: v || undefined })} />}</Field>
-          <Field label={t('ed_shipping')} optional>{(fid) => <Num id={fid} min={2} max={2} value={d.shipping} onChange={(v) => u({ shipping: v || undefined })} />}</Field>
+          {!plain && <><Field label={t('ed_docdiscount')} optional>{(fid) => <Num id={fid} max={2} value={d.docDiscountPct} onChange={(v) => u({ docDiscountPct: v || undefined })} />}</Field>
+          <Field label={t('ed_shipping')} optional>{(fid) => <Num id={fid} min={2} max={2} value={d.shipping} onChange={(v) => u({ shipping: v || undefined })} />}</Field></>}
           <Field label={t('ed_order')} optional>{(fid) => <Text id={fid} value={d.orderRef} onChange={(v) => u({ orderRef: v || undefined })} />}</Field>
           <Field label={t('ed_project')} optional>{(fid) => <Text id={fid} value={d.projectRef} onChange={(v) => u({ projectRef: v || undefined })} />}</Field>
           <Field label={t('ed_contract')} optional>{(fid) => <Text id={fid} value={d.contractRef} onChange={(v) => u({ contractRef: v || undefined })} />}</Field>
@@ -106,6 +108,7 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
           {d.deliverTo && <><Field label={t('name')} className="span3">{(fid) => <Text id={fid} value={d.deliverTo!.name} onChange={(v) => u({ deliverTo: { ...d.deliverTo!, name: v } })} />}</Field><Field label={t('c_street')}>{(fid) => <Text id={fid} value={d.deliverTo!.street} onChange={(v) => u({ deliverTo: { ...d.deliverTo!, street: v } })} />}</Field><Field label={t('c_zip')}>{(fid) => <Text id={fid} value={d.deliverTo!.zip} onChange={(v) => u({ deliverTo: { ...d.deliverTo!, zip: v } })} />}</Field><Field label={t('c_city')}>{(fid) => <Text id={fid} value={d.deliverTo!.city} onChange={(v) => u({ deliverTo: { ...d.deliverTo!, city: v } })} />}</Field></>}
         </div></details>
         <details className="more" open={!!d.intro || !!d.closing}><summary>{t('ed_texts')}</summary><div><Field label={t('ed_intro')} optional>{(fid) => <Area id={fid} value={d.intro} onChange={(v) => u({ intro: v || undefined })} />}</Field><Field label={t('ed_closing')} optional>{(fid) => <Area id={fid} value={d.closing} onChange={(v) => u({ closing: v || undefined })} />}</Field></div></details>
+        <details className="more"><summary>{t('int_t')}</summary><div><Internal id={id} /></div></details>
       </div>
     </div>
 
@@ -113,36 +116,36 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
       <div className="ed-paper"><PdfView bytes={pdf} /></div>
       <div className="ed-bar">
         <ul className="issues" aria-live="polite">{check && !errors.length && !warns.length && <li className="ok"><CircleCheck size={15} />{t('ed_issue_ok')}</li>}{errors.map((i, k) => { const todo = i.code === 'required'; return <li key={`e${k}`} className={todo ? 'todo' : 'error'}>{todo ? <CircleDashed size={15} /> : <CircleAlert size={15} />}{i.field === 'partner.name' ? t('ed_need_partner') : issueText(i)}</li> })}{warns.map((i, k) => <li key={`w${k}`} className="warning"><TriangleAlert size={15} />{issueText(i)}</li>)}</ul>
-        <div className="ed-total"><span className="muted">{t('net')} {fmtEur(totals.net)}, {t('tax')} {fmtEur(totals.tax)}</span><b className="num">{fmtEur(totals.payable)}</b></div>
+        {!plain && <div className="ed-total"><span className="muted">{t('net')} {fmtEur(totals.net)}, {t('tax')} {fmtEur(totals.tax)}</span><b className="num">{fmtEur(totals.payable)}</b></div>}
         <div className="actions"><Button onClick={() => void run(async () => { await save(); toast.ok(t('saved')) })}>{t('ed_save_draft')}</Button><Button kind="primary" disabled={!check || errors.length > 0} busy={busy} onClick={() => setConfirm(true)}>{t('ed_finalize')}</Button></div>
       </div>
     </div>
 
     {dialog && <ContactDialog initial={dialog} compact supplier={self} onClose={() => setDialog(null)} onSaved={(c) => { setDialog(null); pickContact(c) }} />}
     {partials && <PartialsDialog d={d} onClose={() => setPartials(false)} onApply={(lines, preceding) => { setPartials(false); u({ lines: [...d.lines.filter((l) => !l.deductionOf && l.name), ...lines], preceding }) }} />}
-    {confirm && <Modal title={t('fin_title', { k: t(`k_${d.kind}` as Key), n: number ?? '' })} onClose={() => !busy && setConfirm(false)} footer={<><Button disabled={busy} onClick={() => setConfirm(false)}>{t('cancel')}</Button><Button kind="primary" busy={busy} onClick={() => void finalize()}>{t('fin_go')}</Button></>}><p>{t('fin_body')}</p>{busy && <p className="muted">{t('fin_busy')}</p>}</Modal>}
+    {confirm && <Modal title={t('fin_title', { k: t(`k_${d.kind}` as Key), n: number ?? '' })} onClose={() => !busy && setConfirm(false)} footer={<><Button disabled={busy} onClick={() => setConfirm(false)}>{t('cancel')}</Button><Button kind="primary" busy={busy} onClick={() => void finalize()}>{t('fin_go')}</Button></>}><p>{t(type.isInvoice ? 'fin_body' : 'fin_body_other')}</p>{busy && <p className="muted">{t('fin_busy')}</p>}</Modal>}
     {failed && <Modal wide title={t('e_validation_failed')} onClose={() => setFailed(null)}><RuleList messages={failed} /></Modal>}
   </div>
 }
 
-function LineRow({ l, i, n, net, products, bad, set, move, copy, remove }: { l: DocLine; i: number; n: number; net: string; products: Product[]; bad: (f: string) => boolean; set: (p: Partial<DocLine>) => void; move: (by: number) => void; copy: () => void; remove: () => void }) {
-  const { t, lang } = useT(), toast = useToast(), tax = useTaxOptions(), [open, setOpen] = useState(!!(l.description || l.discountPct || l.articleNo || l.deliveryNote))
+function LineRow({ kind, l, i, n, net, products, bad, set, move, copy, remove }: { kind: DocData['kind']; l: DocLine; i: number; n: number; net: string; products: Product[]; bad: (f: string) => boolean; set: (p: Partial<DocLine>) => void; move: (by: number) => void; copy: () => void; remove: () => void }) {
+  const { t, lang } = useT(), toast = useToast(), tax = useTaxOptions(), [open, setOpen] = useState(!!(l.description || l.discountPct || l.articleNo || l.deliveryNote || l.optional)), plain = kind === 'delivery'
   const known = products.some((p) => p.name === l.name)
-  return <div className="line">
+  return <div className={cx('line', plain && 'np')}>
     <div className="line-main">
-      <Combo value={l.name} aria-label={t('ed_line_name')} placeholder={t('ed_line_find')} onText={(name) => set({ name })} options={products.map((p) => ({ key: String(p.id), label: p.name, sub: p.articleNo, right: `${fmtEur(p.price)} / ${unitLabel(p.unit, lang)}`, item: p }))} onPick={(p) => { set({ name: p.name, description: p.description, articleNo: p.articleNo, unit: p.unit, unitPrice: p.price, taxCase: p.taxCase }); if (p.description) setOpen(true) }} />
+      <Combo value={l.name} aria-label={t('ed_line_name')} placeholder={t('ed_line_find')} onText={(name) => set({ name })} options={products.map((p) => ({ key: String(p.id), label: p.name, sub: p.articleNo, right: plain ? unitLabel(p.unit, lang) : `${fmtEur(p.price)} / ${unitLabel(p.unit, lang)}`, item: p }))} onPick={(p) => { set({ name: p.name, description: p.description, articleNo: p.articleNo, unit: p.unit, unitPrice: p.price, taxCase: p.taxCase }); if (p.description) setOpen(true) }} />
       <div data-l={t('ed_qty')}><Num aria-label={t('ed_qty')} className={bad('qty') ? 'bad' : ''} value={l.qty} max={4} onChange={(v) => set({ qty: v })} /></div>
       <div data-l={t('ed_unit')}><Select aria-label={t('ed_unit')} value={l.unit} onChange={(v) => set({ unit: v })} options={UNITS.map((x) => ({ value: x.code, label: x[lang] }))} /></div>
-      <div data-l={t('ed_price')}><Num aria-label={t('ed_price')} min={2} value={l.unitPrice} onChange={(v) => set({ unitPrice: v })} /></div>
-      <div data-l={t('ed_taxcase')}><Select aria-label={t('ed_taxcase')} value={l.taxCase} onChange={(v) => set({ taxCase: v })} options={tax} /></div>
+      {!plain && <><div data-l={t('ed_price')}><Num aria-label={t('ed_price')} min={2} value={l.unitPrice} onChange={(v) => set({ unitPrice: v })} /></div>
+      <div data-l={t('ed_taxcase')}><Select aria-label={t('ed_taxcase')} value={l.taxCase} onChange={(v) => set({ taxCase: v })} options={tax} /></div></>}
       <IconButton icon={Trash2} label={t('remove')} disabled={n === 1} onClick={remove} />
     </div>
-    {open && <div className="grid g4"><Field label={t('ed_desc')} className="span2">{(id) => <Area id={id} rows={2} value={l.description} onChange={(v) => set({ description: v || undefined })} />}</Field><Field label={t('ed_article')}>{(id) => <Text id={id} value={l.articleNo} onChange={(v) => set({ articleNo: v || undefined })} />}</Field><Field label={t('ed_discount')}>{(id) => <Num id={id} max={2} value={l.discountPct} onChange={(v) => set({ discountPct: v || undefined })} />}</Field><Field label={t('ed_delivery_note')}>{(id) => <Text id={id} value={l.deliveryNote} onChange={(v) => set({ deliveryNote: v || undefined })} />}</Field></div>}
+    {open && <div className="grid g4"><Field label={t('ed_desc')} className="span2">{(id) => <Area id={id} rows={2} value={l.description} onChange={(v) => set({ description: v || undefined })} />}</Field><Field label={t('ed_article')}>{(id) => <Text id={id} value={l.articleNo} onChange={(v) => set({ articleNo: v || undefined })} />}</Field>{!plain && <Field label={t('ed_discount')}>{(id) => <Num id={id} max={2} value={l.discountPct} onChange={(v) => set({ discountPct: v || undefined })} />}</Field>}{DOC_TYPES[kind].isInvoice && <Field label={t('ed_delivery_note')}>{(id) => <Text id={id} value={l.deliveryNote} onChange={(v) => set({ deliveryNote: v || undefined })} />}</Field>}{kind === 'quote' && <Field label={t('ed_linekind')} className="span2" hint={l.optional && t('ed_linekind_h')}>{(id) => <Select id={id} value={l.optional ?? 'normal'} onChange={(v) => set({ optional: v === 'normal' ? undefined : v })} options={(['normal', 'optional', 'alternative'] as const).map((v) => ({ value: v, label: t(`lk_${v}`) }))} />}</Field>}</div>}
     <div className="line-foot">
       <Button small kind="ghost" icon={SlidersHorizontal} aria-expanded={open} onClick={() => setOpen(!open)}>{t('ed_details')}</Button>
-      {l.name.trim() && !known && !l.deductionOf && <Button small kind="ghost" icon={PackagePlus} onClick={() => void api.productSave({ name: l.name, description: l.description, articleNo: l.articleNo, unit: l.unit, price: l.unitPrice || '0', taxCase: l.taxCase }).then(() => toast.ok(t('saved')), toast.fail)}>{t('ed_save_product')}</Button>}
+      {l.name.trim() && !known && !l.deductionOf && !plain && <Button small kind="ghost" icon={PackagePlus} onClick={() => void api.productSave({ name: l.name, description: l.description, articleNo: l.articleNo, unit: l.unit, price: l.unitPrice || '0', taxCase: l.taxCase }).then(() => toast.ok(t('saved')), toast.fail)}>{t('ed_save_product')}</Button>}
       {n > 1 && <><IconButton icon={ArrowUp} label={t('ed_up')} disabled={i === 0} onClick={() => move(-1)} /><IconButton icon={ArrowDown} label={t('ed_down')} disabled={i === n - 1} onClick={() => move(1)} /></>}
-      <IconButton icon={Copy} label={t('copy')} onClick={copy} /><span className="sum">{fmtEur(net)}</span>
+      <IconButton icon={Copy} label={t('copy')} onClick={copy} />{!plain && <span className={cx('sum', l.optional && 'muted')}>{l.optional ? `${t(`lk_${l.optional}`)}, ${fmtEur(net)}` : fmtEur(net)}</span>}
     </div>
   </div>
 }

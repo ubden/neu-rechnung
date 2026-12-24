@@ -31,7 +31,7 @@ export function Templates({ state }: { state: AppState; go: Go }) {
   </Page>
 }
 const ACCENTS = ['#0b6e4f', '#1f3a5f', '#1a1d21', '#b4530a', '#5b3a78', '#a3221d', '#0f6b7a', '#7a5c00']
-const KINDS: DocKind[] = ['invoice', 'quote', 'partial', 'final', 'cancellation', 'correction', 'credit_note', 'self_billing', 'proforma']
+const KINDS: DocKind[] = ['invoice', 'quote', 'order', 'delivery', 'partial', 'final', 'cancellation', 'correction', 'credit_note', 'self_billing', 'proforma']
 function TemplateEditor({ tpl, onClose }: { tpl: Template; onClose: () => void }) {
   const { t } = useT(), toast = useToast(), { busy, run } = useBusy(), [x, setX] = useState<Template>(() => (tpl.builtin ? { ...tpl, id: '', name: `${tpl.name} 2`, builtin: false } : tpl)), u = (p: Partial<Template>) => setX((o) => ({ ...o, ...p }))
   const slow = useDebounced(x, 250), doc = useMemo(() => sampleDoc(), []), { data: pdf } = useLoad(() => api.docPreview(doc, slow), [slow])

@@ -7,7 +7,7 @@ import { TAX } from '../core/tax.ts'
 import { cleanVatId } from '../core/ids.ts'
 import type { App } from './app.ts'
 import { ACCOUNTS, type AccountKey } from './defaults.ts'
-import { zip } from './zip.ts'
+import { safeName, zip } from './zip.ts'
 
 const ADVANCE = new Set(['partial', 'prepayment', 'part_invoice'])
 const advKey = (t: TaxCase): AccountKey => (t === 'S19' ? 'ADV19' : t === 'S7' ? 'ADV7' : 'ADV0')
@@ -74,6 +74,8 @@ const csv = (rows: (string | number | null)[][]) => '\ufeff' + rows.map((r) => r
 export function archiveExport(app: App, from: string, to: string): { zip: Uint8Array; name: string; count: number } {
   const files: { name: string; data: Uint8Array | string }[] = [], docs = app.listDocs({ status: 'final', from, to })
   for (const d of docs) for (const a of app.getDoc(d.id).artifacts) files.push({ name: `Ausgang/${a.name}`, data: app.artifact(a.id).bytes })
+  // Verschickte Anlagen gehören zum Schriftwechsel und werden mit aufbewahrt. Interne Dateien bleiben draußen.
+  for (const d of docs) for (const f of app.db.all<{ id: number; name: string; bytes: Uint8Array }>('SELECT id, name, bytes FROM doc_files WHERE doc_id = ? AND sent_at IS NOT NULL', d.id)) files.push({ name: `Anlagen/${safeName(d.number!)}/${f.id}_${f.name}`, data: f.bytes })
   const inc = app.db.all<{ id: number; name: string; supplier: string | null; number: string | null; date: string | null; gross: string | null; status: string; sha256: string; received_at: string; bytes: Uint8Array }>("SELECT id, name, supplier, number, date, gross, status, sha256, received_at, bytes FROM incoming WHERE coalesce(date, substr(received_at, 1, 10)) BETWEEN ? AND ?", from, to)
   for (const i of inc) files.push({ name: `Eingang/${i.id}_${i.name}`, data: i.bytes })
   const pays = app.db.all<{ number: string; date: string; amount: string; type: string; note: string | null; voided: number }>('SELECT d.number, p.date, p.amount, p.type, p.note, p.voided FROM payments p JOIN documents d ON d.id = p.doc_id WHERE p.date BETWEEN ? AND ? ORDER BY p.date', from, to)

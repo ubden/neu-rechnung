@@ -1,38 +1,48 @@
 import { useState } from 'react'
-import { Ban, BellRing, Copy, FileCheck2, FileCode2, FileDown, HandCoins, Lock, Mail, PencilLine, Repeat, ShieldCheck, Undo2, Wallet } from 'lucide-react'
+import { Ban, BellRing, ClipboardCheck, Copy, FileCheck2, FileCode2, FileDown, HandCoins, Lock, Mail, PencilLine, Repeat, RotateCcw, ShieldCheck, Truck, Undo2, Wallet } from 'lucide-react'
 import type { DocKind } from '../../core/types.ts'
-import type { AppState, DocDetail } from '../../service/types.ts'
+import type { AppState, DocDetail, DocSummary } from '../../service/types.ts'
 import { DOC_TYPES } from '../../core/doctypes.ts'
 import { localToday, addDays } from '../../core/calc.ts'
+import { kindOn } from '../../core/modules.ts'
 import { api } from '../api.ts'
-import { Badge, Button, DateInput, Field, fmtDate, fmtEur, IconButton, Menu, Modal, Num, Segmented, Select, Text, useBusy, useLoad, useToast } from '../ui.tsx'
+import { Badge, Button, DateInput, Field, fmtDate, fmtEur, IconButton, Menu, Modal, Num, Segmented, Select, Switch, Text, useBusy, useLoad, useToast } from '../ui.tsx'
 import { PdfView } from '../pdf.tsx'
 import { useT, type Key } from '../i18n/index.ts'
 import type { Go } from '../app.tsx'
+import { Internal } from './internal.tsx'
 import { Report } from './report.tsx'
 import { SendDialog } from './send.tsx'
 
-export function Detail({ d, go }: { d: DocDetail; state: AppState; go: Go }) {
-  const { t, locale } = useT(), toast = useToast(), { busy, run } = useBusy(), [dlg, setDlg] = useState<null | 'send' | 'pay' | 'report' | 'repeat'>(null)
+export function Detail({ d, state, go }: { d: DocDetail; state: AppState; go: Go }) {
+  const { t, locale } = useT(), toast = useToast(), { busy, run } = useBusy(), [dlg, setDlg] = useState<null | 'send' | 'pay' | 'report' | 'repeat' | { pick: DocKind } | 'bundle'>(null)
   const pdf = d.artifacts.find((a) => a.role === 'pdf')!, xml = d.artifacts.find((a) => a.role === 'xml'), { data: file } = useLoad(() => api.artifactBytes(pdf.id), [pdf.id])
   const inv = DOC_TYPES[d.kind].isInvoice, live = ['open', 'overdue', 'partial', 'paid'].includes(d.payStatus) && !['cancellation', 'credit_note'].includes(d.kind), owed = ['open', 'overdue', 'partial'].includes(d.payStatus)
-  const follow = (k: DocKind | 'copy') => void run(async () => go({ page: 'doc', id: await api.docFollowUp(d.id, k) }))
+  const { data: others } = useLoad(() => (d.kind === 'delivery' ? api.docDeliveries(d.id) : Promise.resolve([])), [d.id]), choices = d.kind === 'quote' && d.data.lines.some((l) => l.optional)
+  const follow = (k: DocKind | 'copy', more?: number[], pick?: string[]) => void run(async () => go({ page: 'doc', id: await api.docFollowUp(d.id, k, more, pick) }))
+  // Fragt nur nach, wenn es etwas zu entscheiden gibt.
+  const start = (k: DocKind) => (choices && k !== 'partial' ? setDlg({ pick: k }) : k === 'invoice' && others?.length ? setDlg('bundle') : follow(k))
   const saveFile = (id: number) => void run(async () => { const p = await api.artifactSave(id); if (p) toast.ok(t('file_saved', { p })) })
-  const quote = d.kind === 'quote' || d.kind === 'proforma'
+  const before = !inv, gone = d.payStatus === 'declined' || d.payStatus === 'cancelled', orders = kindOn('order', state.prefs.modules), done = d.payStatus === 'settled'
+  const canOrder = d.kind === 'quote' && orders && !gone, canDeliver = !gone && ((d.kind === 'order' && !done && d.payStatus !== 'delivered') || (d.kind === 'quote' && orders)), canBill = before && !gone && !(done && (d.kind === 'order' || d.kind === 'delivery'))
   return <div className="detail">
     <div className="paper"><PdfView bytes={file?.bytes} /></div>
     <aside>
-      <section><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><h1>{d.number}</h1><Badge status={d.payStatus} /></div><p className="muted">{t(`k_${d.kind}` as Key)}, {fmtDate(d.date)}</p><p>{d.partner}</p><p className="big">{fmtEur(d.gross)}</p>{owed && <p className={d.payStatus === 'overdue' ? 'msg err' : 'muted'}>{d.open !== d.gross && `${t('open_amount')}: ${fmtEur(d.open)}. `}{d.dueDate && `${t('due')}: ${fmtDate(d.dueDate)}`}</p>}{d.dunningLevel > 0 && <p className="msg warn">{t(`dl_${d.dunningLevel}` as Key)}</p>}</section>
+      <section><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><h1>{d.number}</h1><Badge status={d.payStatus} /></div><p className="muted">{t(`k_${d.kind}` as Key)}, {fmtDate(d.date)}</p><p>{d.partner}</p>{d.kind !== 'delivery' && <p className="big">{fmtEur(d.gross)}</p>}{owed && <p className={d.payStatus === 'overdue' ? 'msg err' : 'muted'}>{d.open !== d.gross && `${t('open_amount')}: ${fmtEur(d.open)}. `}{d.dueDate && `${t('due')}: ${fmtDate(d.dueDate)}`}</p>}{d.dunningLevel > 0 && <p className="msg warn">{t(`dl_${d.dunningLevel}` as Key)}</p>}</section>
       <section className="stack">
         <Button kind="primary" icon={Mail} onClick={() => setDlg('send')}>{t('act_send')}</Button>
-        {quote && <Button icon={FileCheck2} busy={busy} onClick={() => follow('invoice')}>{t('act_to_invoice')}</Button>}
+        {canOrder && <Button icon={ClipboardCheck} busy={busy} onClick={() => start('order')}>{t('act_to_order')}</Button>}
+        {canDeliver && d.kind === 'order' && <Button icon={Truck} busy={busy} onClick={() => start('delivery')}>{t('act_to_delivery')}</Button>}
+        {canBill && <Button icon={FileCheck2} busy={busy} onClick={() => start('invoice')}>{t(d.kind === 'quote' || d.kind === 'proforma' ? 'act_to_invoice' : 'act_to_bill')}</Button>}
         {owed && <Button icon={Wallet} onClick={() => setDlg('pay')}>{t('act_pay')}</Button>}
         <div className="actions"><Button small icon={FileDown} onClick={() => saveFile(pdf.id)}>{t('act_pdf')}</Button>{xml && <Button small icon={FileCode2} onClick={() => saveFile(xml.id)}>{t('act_xml')}</Button>}
           <Menu kind="ghost" label={t('more')} items={[
             ...(live ? [{ label: t('act_cancel'), icon: Ban, onClick: () => follow('cancellation') }, { label: t('act_correct'), icon: PencilLine, onClick: () => follow('correction') }, { label: t('act_credit'), icon: Undo2, onClick: () => follow('credit_note') }] : []),
-            ...(quote ? [{ label: t('act_to_partial'), icon: HandCoins, onClick: () => follow('partial') }, { label: t('act_to_final'), icon: FileCheck2, onClick: () => follow('final') }] : []),
+            ...(canDeliver && d.kind === 'quote' ? [{ label: t('act_to_delivery'), icon: Truck, onClick: () => start('delivery') }] : []),
+            ...(canBill && d.kind !== 'delivery' && kindOn('partial', state.prefs.modules) ? [{ label: t('act_to_partial'), icon: HandCoins, onClick: () => start('partial') }, { label: t('act_to_final'), icon: FileCheck2, onClick: () => start('final') }] : []),
+            ...(before ? [gone ? { label: t('act_reopen'), icon: RotateCcw, onClick: () => void run(() => api.docVoid(d.id, false)) } : { label: t(d.kind === 'quote' ? 'act_decline' : 'act_void'), icon: Ban, onClick: () => void run(() => api.docVoid(d.id, true)) }] : []),
             ...(owed && d.kind !== 'self_billing' ? [{ label: t('act_dun'), icon: BellRing, onClick: () => go({ page: 'open' }) }] : []),
-            ...(['invoice', 'self_billing', 'small'].includes(d.kind) ? [{ label: t('act_recurring'), icon: Repeat, onClick: () => setDlg('repeat') }] : []),
+            ...(['invoice', 'self_billing', 'small'].includes(d.kind) && kindOn('recurring_invoice', state.prefs.modules) ? [{ label: t('act_recurring'), icon: Repeat, onClick: () => setDlg('repeat') }] : []),
             { label: t('act_copy'), icon: Copy, onClick: () => follow('copy') },
           ]} /></div>
       </section>
@@ -42,13 +52,28 @@ export function Detail({ d, go }: { d: DocDetail; state: AppState; go: Go }) {
       </section>
       {!!d.links.length && <section><h2>{t('chain')}</h2><div className="rows">{d.links.map((l) => <div key={`${l.direction}${l.id}`}><button type="button" className="link" onClick={() => go({ page: 'doc', id: l.id })}>{l.number}</button><span className="muted">{t(`k_${l.kind}` as Key)}</span></div>)}</div></section>}
       {inv && !!d.payments.length && <section><h2>{t('payments')}</h2><div className="rows">{d.payments.map((p) => <div key={p.id} className={p.voided ? 'void' : ''}><span>{fmtDate(p.date)}, {t(`pt_${p.type}` as Key)}{p.note && <small className="muted"> {p.note}</small>}</span><span className="num" style={{ marginLeft: 'auto' }}>{fmtEur(p.amount)}</span>{!p.voided && <IconButton icon={Undo2} label={t('pay_void')} onClick={() => void run(() => api.paymentVoid(p.id))} />}</div>)}</div></section>}
-      {!!d.mails.length && <section><h2>{t('mails')}</h2><div className="rows">{d.mails.map((m) => <div key={m.sent_at}><span>{m.to_addr}</span><span className="muted">{new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(m.sent_at))}</span></div>)}</div></section>}
+      {!!d.mails.length && <section><h2>{t('mails')}</h2><div className="rows">{d.mails.map((m) => <div key={m.sent_at}><span>{m.to_addr}{m.cc && <small className="muted"> {m.cc}</small>}</span><span className="muted">{new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(m.sent_at))}</span></div>)}</div></section>}
+      <section><h2>{t('int_t')}</h2><Internal id={d.id} /></section>
     </aside>
+    {dlg && typeof dlg === 'object' && <PickDialog d={d} busy={busy} onClose={() => setDlg(null)} onGo={(pick) => follow(dlg.pick, undefined, pick)} />}
+    {dlg === 'bundle' && <BundleDialog d={d} others={others ?? []} busy={busy} onClose={() => setDlg(null)} onGo={(more) => follow('invoice', more)} />}
     {dlg === 'send' && <SendDialog refTo={{ docId: d.id }} onClose={() => setDlg(null)} go={go} />}
     {dlg === 'pay' && <PayDialog d={d} onClose={() => setDlg(null)} />}
     {dlg === 'repeat' && <RepeatDialog d={d} onClose={() => setDlg(null)} onDone={() => go({ page: 'recurring' })} />}
     {dlg === 'report' && d.report && <Modal wide title={d.number!} onClose={() => setDlg(null)}><Report r={d.report} /></Modal>}
   </div>
+}
+function PickDialog({ d, busy, onClose, onGo }: { d: DocDetail; busy: boolean; onClose: () => void; onGo: (pick: string[]) => void }) {
+  const { t } = useT(), [on, set] = useState<string[]>([]), list = d.data.lines.map((l, i) => ({ l, net: d.totals.lines[i].net })).filter((x) => x.l.optional)
+  return <Modal title={t('pick_opt_t')} onClose={onClose} footer={<><Button onClick={onClose}>{t('cancel')}</Button><Button kind="primary" busy={busy} onClick={() => onGo(on)}>{t('next')}</Button></>}>
+    <p>{t('pick_opt_b')}</p><div className="stack">{list.map(({ l, net }) => <Switch key={l.id} checked={on.includes(l.id)} onChange={(v) => set(v ? [...on, l.id] : on.filter((x) => x !== l.id))} label={`${l.name}, ${fmtEur(net)}`} hint={t(`lk_${l.optional!}`)} />)}</div>
+  </Modal>
+}
+function BundleDialog({ d, others, busy, onClose, onGo }: { d: DocDetail; others: DocSummary[]; busy: boolean; onClose: () => void; onGo: (more: number[]) => void }) {
+  const { t } = useT(), [on, set] = useState<number[]>([])
+  return <Modal title={t('bundle_t')} onClose={onClose} footer={<><Button onClick={onClose}>{t('cancel')}</Button><Button kind="primary" busy={busy} onClick={() => onGo(on)}>{t('act_to_bill')}</Button></>}>
+    <p>{t('bundle_b', { n: d.partner })}</p><div className="stack">{others.map((o) => <Switch key={o.id} checked={on.includes(o.id)} onChange={(v) => set(v ? [...on, o.id] : on.filter((x) => x !== o.id))} label={`${o.number}, ${fmtDate(o.date)}`} />)}</div>
+  </Modal>
 }
 export function PayDialog({ d, onClose }: { d: { id: number; open: string; number: string | null }; onClose: () => void }) {
   const { t } = useT(), { busy, run } = useBusy(), [x, set] = useState({ date: localToday(), amount: d.open, type: 'payment' as 'payment' | 'skonto' | 'writeoff', note: '' })

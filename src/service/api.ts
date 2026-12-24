@@ -14,7 +14,10 @@ import { archiveExport, datevExport } from './exports.ts'
 import { getIncoming, importFiles, incomingFile, listIncoming, setIncomingStatus } from './incoming.ts'
 import { checkImap, checkSmtp, fetchMail, mailDraft, mailSettings, saveMailSettings, sendDocument } from './mailer.ts'
 import { deleteRecurring, listRecurring, runRecurring, saveRecurring } from './recurring.ts'
-import type { MailSettings } from './types.ts'
+import type { ImportKind, Mapping } from '../core/csv.ts'
+import { importCsv, previewCsv } from './csvimport.ts'
+import { addFiles, deleteFile, extraFile, getExtras, saveNote, setFileSend } from './extras.ts'
+import type { MailSettings, Prefs } from './types.ts'
 
 /** Was die Umgebung bereitstellt: Dateidialoge und das Öffnen von Links. */
 export interface Host {
@@ -36,11 +39,12 @@ export function createApi(app: App, host: Host) {
     meta: () => ({ rules: RULES_LABEL, presets: MAIL_PRESETS, accounts: ACCOUNTS, today: localToday() }),
     companySave: (c: Parameters<App['saveCompany']>[0]) => app.saveCompany(c),
     prefsSave: (p: Parameters<App['savePrefs']>[0]) => app.savePrefs(p),
-    numberPeek: (series: 'invoice' | 'self_billing' | 'quote' | 'proforma' | 'dunning') => { const p = app.peekNumber(series, localToday()); return { number: p.number, seq: p.seq } },
-    numberSet: (series: 'invoice' | 'self_billing' | 'quote' | 'proforma' | 'dunning', next: number) => app.setNextNumber(series, next),
+    numberPeek: (series: keyof Prefs['numberFormats']) => { const p = app.peekNumber(series, localToday()); return { number: p.number, seq: p.seq } },
+    numberSet: (series: keyof Prefs['numberFormats'], next: number) => app.setNextNumber(series, next),
 
     contacts: () => app.listContacts(), contactSave: (c: Parameters<App['saveContact']>[0]) => app.saveContact(c), contactArchive: (id: number) => app.archiveContact(id),
     products: () => app.listProducts(), productSave: (p: Parameters<App['saveProduct']>[0]) => app.saveProduct(p), productArchive: (id: number) => app.archiveProduct(id),
+    csvRead: (kind: ImportKind, bytes: Uint8Array, mapping?: Mapping) => previewCsv(app, kind, bytes, mapping), csvImport: (kind: ImportKind, bytes: Uint8Array, mapping: Mapping, update: boolean) => importCsv(app, kind, bytes, mapping, update),
 
     templates: () => app.listTemplates(), templateSave: (t: Partial<Template>) => app.saveTemplate(t), templateDelete: (id: string) => app.deleteTemplate(id),
     templateExport: (id: string) => { const { builtin: _b, defaultFor: _d, ...t } = app.template(id); return host.saveFile(`${t.name}.nrvorlage.json`, new TextEncoder().encode(JSON.stringify(t, null, 2))) },
@@ -49,7 +53,10 @@ export function createApi(app: App, host: Host) {
     docs: (f?: Parameters<App['listDocs']>[0]) => app.listDocs(f), doc: (id: number) => app.getDoc(id), docNew: (kind: DocKind) => app.newDraft(kind),
     docSave: (d: DocData, id?: number) => app.saveDraft(d, id), docDelete: (id: number) => app.deleteDraft(id), docCheck: (d: DocData) => app.check(d),
     docPreview: (d: DocData, tpl?: Partial<Template>, as?: Company) => app.preview(d, tpl, as),
-    docFinalize: (id: number) => app.finalize(id), docFollowUp: (id: number, kind: DocKind | 'copy', partials?: number[]) => app.createFollowUp(id, kind, partials),
+    docFinalize: (id: number) => app.finalize(id), docFollowUp: (id: number, kind: DocKind | 'copy', more?: number[], pick?: string[]) => app.createFollowUp(id, kind, more ?? [], pick ?? []),
+    docVoid: (id: number, on: boolean) => app.voidDoc(id, on), docDeliveries: (id: number) => app.openDeliveries(id),
+    extras: (id: number) => getExtras(app, id), noteSave: (id: number, text: string) => saveNote(app, id, text), fileAdd: (id: number, files: { name: string; bytes: Uint8Array }[]) => addFiles(app, id, files),
+    fileSend: (id: number, on: boolean) => setFileSend(app, id, on), fileDelete: (id: number) => deleteFile(app, id), extraSave: (id: number) => file(extraFile(app, id)),
     docPartials: (contactId: number | undefined, partner: string) => app.partialsFor(contactId, partner),
     docNumberPreview: (kind: DocKind, date: string) => app.peekNumber(DOC_TYPES[kind].series, date).number,
     artifactBytes: (id: number) => app.artifact(id), artifactSave: (id: number) => file(app.artifact(id)),

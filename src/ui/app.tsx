@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { BadgeCheck, BellRing, FileOutput, FileText, House, Inbox, LayoutTemplate, Package, Plus, Repeat, ScrollText, Settings as Cog, Users, type LucideIcon } from 'lucide-react'
 import type { DocKind } from '../core/types.ts'
+import type { ModuleId } from '../core/modules.ts'
 import type { AppState } from '../service/types.ts'
 import { api, onChange } from './api.ts'
 import { Button, cx, Logo, ToastHost, useToast } from './ui.tsx'
@@ -42,8 +43,9 @@ function Shell({ state, reload }: { state: AppState; reload: () => void }) {
     timer = setTimeout(tick, 4000)
     return () => { stop = true; clearTimeout(timer) }
   }, [])
+  const on = (m: ModuleId) => state.prefs.modules.includes(m), offers = on('quotes') ? (on('orders') ? 'nav_quotes_orders' : 'nav_quotes') : 'nav_orders'
   const nav: { h: Key; items: { page: Route['page']; label: Key; icon: LucideIcon; count?: number; bad?: boolean }[] }[] = [
-    { h: 'grp_sell', items: [{ page: 'home', label: 'nav_home', icon: House }, { page: 'docs', label: 'nav_docs', icon: FileText }, { page: 'quotes', label: 'nav_quotes', icon: ScrollText }, { page: 'recurring', label: 'nav_recurring', icon: Repeat }, { page: 'open', label: 'nav_dunning', icon: BellRing, count: state.overdueCount, bad: true }] },
+    { h: 'grp_sell', items: [{ page: 'home', label: 'nav_home', icon: House }, { page: 'docs', label: 'nav_docs', icon: FileText }, ...(on('quotes') || on('orders') ? [{ page: 'quotes' as const, label: offers as Key, icon: ScrollText }] : []), ...(on('recurring') ? [{ page: 'recurring' as const, label: 'nav_recurring' as const, icon: Repeat }] : []), { page: 'open', label: 'nav_dunning', icon: BellRing, count: state.overdueCount, bad: true }] },
     { h: 'grp_receive', items: [{ page: 'inbox', label: 'nav_inbox', icon: Inbox, count: state.incomingNew }, { page: 'check', label: 'nav_check', icon: BadgeCheck }] },
     { h: 'grp_base', items: [{ page: 'contacts', label: 'nav_contacts', icon: Users }, { page: 'products', label: 'nav_products', icon: Package }, { page: 'templates', label: 'nav_templates', icon: LayoutTemplate }] },
     { h: 'grp_office', items: [{ page: 'export', label: 'nav_export', icon: FileOutput }, { page: 'settings', label: 'nav_settings', icon: Cog }] },
@@ -56,11 +58,11 @@ function Shell({ state, reload }: { state: AppState; reload: () => void }) {
       <nav>{nav.map((g) => <section key={g.h}><h2>{t(g.h)}</h2>{g.items.map((i) => <button key={i.page} type="button" className={cx(route.page === i.page && 'on')} aria-current={route.page === i.page ? 'page' : undefined} onClick={() => go({ page: i.page })}><i.icon size={17} aria-hidden />{t(i.label)}{!!i.count && <span className={cx('count', i.bad && 'bad')}>{i.count}</span>}</button>)}</section>)}</nav>
     </aside>
     <main key={`${route.page}/${route.id ?? ''}`}>
-      {route.page === 'docs' ? <DocList {...p} mode="invoices" onNew={() => void create('invoice')} /> : route.page === 'quotes' ? <DocList {...p} mode="quotes" onNew={() => void create('quote')} />
+      {route.page === 'docs' ? <DocList {...p} mode="invoices" onNew={(k) => void create(k)} /> : route.page === 'quotes' ? <DocList {...p} mode="quotes" onNew={(k) => void create(k)} />
         : route.page === 'doc' && route.id !== undefined ? <DocPage {...p} id={route.id} /> : route.page === 'inbox' ? <InboxPage {...p} id={route.id} /> : route.page === 'check' ? <CheckPage {...p} /> : route.page === 'contacts' ? <Contacts /> : route.page === 'products' ? <Products state={state} />
         : route.page === 'open' ? <OpenItems {...p} /> : route.page === 'recurring' ? <RecurringPage {...p} /> : route.page === 'templates' ? <Templates {...p} /> : route.page === 'export' ? <ExportPage {...p} /> : route.page === 'settings' ? <SettingsPage {...p} tab={route.tab} /> : <Home {...p} onNew={() => void create('invoice')} onOther={() => setPicker(true)} />}
     </main>
-    {picker && <KindPicker onClose={() => setPicker(false)} onCreate={(k) => { setPicker(false); void create(k) }} onOpen={(id) => { setPicker(false); go({ page: 'doc', id }) }} />}
+    {picker && <KindPicker modules={state.prefs.modules} onClose={() => setPicker(false)} onCreate={(k) => { setPicker(false); void create(k) }} onOpen={(id) => { setPicker(false); go({ page: 'doc', id }) }} />}
   </div>
 }
 export function Root() {

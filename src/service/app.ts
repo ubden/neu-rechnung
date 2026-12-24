@@ -1,11 +1,13 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import type { Company, DocData, DocKind, FieldIssue, RuleMessage, ValidationReport } from '../core/types.ts'
+import type { Company, DocData, DocKind, FieldIssue, Party, RuleMessage, ValidationReport } from '../core/types.ts'
 import { addDays, computeTotals, dec, localToday, m2 } from '../core/calc.ts'
 import { checkDraft } from '../core/check.ts'
 import { DOC_TYPES } from '../core/doctypes.ts'
 import { AppError } from '../core/errors.ts'
+import { fillName, validNamePattern } from '../core/filename.ts'
 import { obligation } from '../core/legal-rules.ts'
+import { MODULES } from '../core/modules.ts'
 import { Db, sha256 } from '../db/db.ts'
 import { writeCii } from '../einvoice/cii.ts'
 import { toSemantic } from '../einvoice/model.ts'
@@ -13,6 +15,7 @@ import { writeUbl } from '../einvoice/ubl.ts'
 import { renderPdf } from '../pdf/render.ts'
 import { BUILTIN_TEMPLATES, sanitizeTemplate, type Template } from '../pdf/template.ts'
 import type { ValidationResult } from '../validation/validator.ts'
+import { exceeded, openLines, orderStatus, readChain } from './chain.ts'
 import { DEFAULT_PREFS } from './defaults.ts'
 import { followUp, type SourceDoc } from './followup.ts'
 import { formatNumber, sequenceKey, validFormat } from './numbering.ts'
@@ -53,7 +56,7 @@ export class App {
   company(): Company { const c = this.setting<Company>('company'); if (!c) throw new AppError('no_company'); return c }
   prefs(): Prefs {
     const p = this.setting<Partial<Prefs>>('prefs') ?? {}
-    return { ...DEFAULT_PREFS, ...p, numberFormats: { ...DEFAULT_PREFS.numberFormats, ...p.numberFormats }, datev: { ...DEFAULT_PREFS.datev, ...p.datev } }
+    return { ...DEFAULT_PREFS, ...p, modules: MODULES.filter((m) => (p.modules ?? DEFAULT_PREFS.modules).includes(m)), numberFormats: { ...DEFAULT_PREFS.numberFormats, ...p.numberFormats }, datev: { ...DEFAULT_PREFS.datev, ...p.datev } }
   }
   state(): AppState {
     const company = this.setting<Company>('company') ?? null
@@ -75,6 +78,7 @@ export class App {
   savePrefs(p: Partial<Prefs>): Prefs {
     const cur = this.prefs(), next = { ...cur, ...p }
     for (const [k, f] of Object.entries(next.numberFormats)) if (!validFormat(f)) throw new AppError('number_format', k)
+    if (!validNamePattern(next.fileName)) throw new AppError('file_name')
     this.db.tx(() => {
       this.setSetting('prefs', next)
       if (JSON.stringify(cur.numberFormats) !== JSON.stringify(next.numberFormats)) this.db.audit('update', 'number_formats', null, { from: cur.numberFormats, to: next.numberFormats })
@@ -107,15 +111,17 @@ export class App {
 
   // ---- Kontakte und Produkte ----
   listContacts(): Contact[] { return this.db.all<{ id: number; data: string }>('SELECT id, data FROM contacts WHERE archived = 0 ORDER BY name COLLATE NOCASE').map((r) => ({ ...(JSON.parse(r.data) as Contact), id: r.id })) }
-  saveContact(c: Omit<Contact, 'id'> & { id?: number }): Contact {
+  saveContact(c: Omit<Contact, 'id'> & { id?: number }): Contact { return this.db.tx(() => this.saveContactRow(c)) }
+  /** Nur in einer Transaktion aufrufen. */
+  saveContactRow(c: Omit<Contact, 'id'> & { id?: number }): Contact {
     if (!c.name?.trim()) throw new AppError('required', 'name')
     const { id: old, ...data } = c, now = new Date().toISOString()
-    return this.db.tx(() => {
-      const id = old ?? this.db.run('INSERT INTO contacts (name, data, updated_at) VALUES (?, ?, ?)', data.name, '{}', now)
-      if (!data.customerNo) data.customerNo = String(10000 + id)
-      this.db.run('UPDATE contacts SET name = ?, data = ?, updated_at = ? WHERE id = ?', data.name.trim(), JSON.stringify(data), now, id)
-      return { ...data, id }
-    })
+    const id = old ?? this.db.run('INSERT INTO contacts (name, data, updated_at) VALUES (?, ?, ?)', data.name, '{}', now)
+    // Übernommene Kundennummern können in denselben Bereich fallen, daher die nächste freie Nummer.
+    const taken = (n: number) => !!this.db.get("SELECT 1 FROM contacts WHERE id <> ? AND json_extract(data, '$.customerNo') = ?", id, String(n))
+    if (!data.customerNo) { let n = 10000 + id; while (taken(n)) n++; data.customerNo = String(n) }
+    this.db.run('UPDATE contacts SET name = ?, data = ?, updated_at = ? WHERE id = ?', data.name.trim(), JSON.stringify(data), now, id)
+    return { ...data, id }
   }
   archiveContact(id: number): void { this.db.run('UPDATE contacts SET archived = 1 WHERE id = ?', id) }
   listProducts(): Product[] { return this.db.all<{ id: number; data: string }>('SELECT id, data FROM products WHERE archived = 0 ORDER BY name COLLATE NOCASE').map((r) => ({ ...(JSON.parse(r.data) as Product), id: r.id })) }
@@ -164,13 +170,18 @@ export class App {
     const paid = new Map<number, string>()
     for (const p of this.db.all<{ doc_id: number; amount: string }>('SELECT doc_id, amount FROM payments WHERE voided = 0 AND doc_id IS NOT NULL')) paid.set(p.doc_id, m2(dec(paid.get(p.doc_id)).plus(dec(p.amount))))
     const links = this.db.all<{ doc_id: number; ref_id: number; kind: DocKind }>('SELECT doc_id, ref_id, kind FROM doc_links')
-    const gross = new Map(docs.map((d) => [d.id, d.gross]))
+    const gross = new Map(docs.map((d) => [d.id, d.gross])), voids = new Set(this.db.all<{ doc_id: number }>('SELECT doc_id FROM doc_voids').map((r) => r.doc_id))
+    const chain = docs.some((d) => d.kind === 'order' || d.kind === 'delivery') ? readChain(this) : undefined
     const by = (ref: number, kind: DocKind) => links.filter((l) => l.ref_id === ref && l.kind === kind)
     const inherited = (id: number): string => links.filter((l) => l.doc_id === id && l.kind === 'correction').reduce((s, l) => m2(dec(s).plus(dec(paid.get(l.ref_id))).plus(dec(inherited(l.ref_id)))), '0.00')
     const out = new Map<number, { open: string; status: PayStatus }>()
     for (const d of docs) {
       const set = (status: PayStatus, open = '0.00') => out.set(d.id, { open, status })
-      if (!DOC_TYPES[d.kind].isInvoice) { set(links.some((l) => l.ref_id === d.id) ? 'settled' : 'none'); continue }
+      if (!DOC_TYPES[d.kind].isInvoice) {
+        const linked = links.some((l) => l.ref_id === d.id && !voids.has(l.doc_id))
+        set(voids.has(d.id) ? (d.kind === 'quote' ? 'declined' : 'cancelled') : d.kind === 'order' || d.kind === 'delivery' ? orderStatus(chain!, d.id, linked) : linked ? 'settled' : 'none')
+        continue
+      }
       if (by(d.id, 'cancellation').length) { set('cancelled'); continue }
       if (by(d.id, 'correction').length) { set('corrected'); continue }
       if (d.kind === 'cancellation' || d.kind === 'credit_note') { set('settled'); continue }
@@ -207,13 +218,13 @@ export class App {
         ...this.db.all<{ id: number; number: string; kind: DocKind }>('SELECT d.id, d.number, d.kind FROM doc_links l JOIN documents d ON d.id = l.ref_id WHERE l.doc_id = ?', id).map((x) => ({ ...x, direction: 'from' as const })),
         ...this.db.all<{ id: number; number: string; kind: DocKind }>('SELECT d.id, d.number, d.kind FROM doc_links l JOIN documents d ON d.id = l.doc_id WHERE l.ref_id = ?', id).map((x) => ({ ...x, direction: 'to' as const })),
       ],
-      mails: this.db.all('SELECT to_addr, subject, sent_at FROM mail_log WHERE doc_id = ? ORDER BY id', id),
+      mails: this.db.all('SELECT to_addr, cc, subject, files, sent_at FROM mail_log WHERE doc_id = ? ORDER BY id', id),
     }
   }
   newDraft(kind: DocKind = 'invoice'): DocData {
     const p = this.prefs(), c = this.company(), today = localToday()
     return {
-      kind, date: today, serviceDate: kind === 'recurring_invoice' || kind === 'collective' ? undefined : today, dueDate: DOC_TYPES[kind].isInvoice ? addDays(today, p.paymentDays) : undefined,
+      kind, date: today, serviceDate: ['recurring_invoice', 'collective', 'quote', 'order'].includes(kind) ? undefined : today, dueDate: DOC_TYPES[kind].isInvoice ? addDays(today, p.paymentDays) : undefined,
       validUntil: kind === 'quote' ? addDays(today, 30) : undefined, partner: { name: '', country: 'DE' },
       lines: [{ id: Math.random().toString(36).slice(2, 10), name: '', qty: '1', unit: 'C62', unitPrice: '', taxCase: c.smallBusiness && kind !== 'self_billing' ? 'KU' : 'S19' }],
       payment: 'transfer', eformat: DOC_TYPES[kind].isInvoice ? p.defaultEFormat : 'pdf', templateId: this.templateFor(kind), language: p.docLanguage,
@@ -252,6 +263,7 @@ export class App {
       else if (credits.length) issues.push({ field: `preceding.${i}`, code: 'already_credited', severity: 'error', params: { number: credits.map((x) => x.number).join(', ') } })
       else if (d.kind === 'cancellation' && src && !dec(totals.gross).eq(dec(src.gross).neg())) issues.push({ field: 'lines', code: 'cancel_differs', severity: 'error', params: { gross: m2(dec(src.gross).neg()).replace('.', ',') } })
     }
+    if (d.lines.some((l) => l.trace?.length)) for (const i of exceeded(readChain(this, (d.preceding ?? []).flatMap((r) => (r.id === undefined ? [] : [r.id]))), d)) issues.push({ field: `lines.${i}.qty`, code: d.kind === 'delivery' ? 'over_delivery' : 'already_billed', severity: 'warning' })
     return { issues, totals, obligation: ob }
   }
 
@@ -261,9 +273,12 @@ export class App {
     return renderPdf({ data: d, company: c, number: 'ENTWURF', template, fontsDir: this.opt.fontsDir, draft: true })
   }
 
+  fileName(title: string, number: string, date: string, p: Party): string {
+    return safeName(fillName(this.prefs().fileName, { BELEGART: title.replace(/ \(.*\)/, ''), NUMMER: number, DATUM: date, JAHR: date.slice(0, 4), MONAT: date.slice(5, 7), KUNDE: p.name, KUNDENNUMMER: p.customerNo ?? '' }))
+  }
   /** Erzeugt PDF und XML eines Belegs. Läuft vor der Festschreibung, damit nur Geprüftes gespeichert wird. */
   private async build(d: DocData, c: Company, number: string): Promise<{ files: { role: string; name: string; mime: string; bytes: Uint8Array }[]; report: ValidationReport | null }> {
-    const type = DOC_TYPES[d.kind], base = safeName(`${type.titleDe.replace(/ \(.*\)/, '')}_${number}`), template = this.template(d.templateId)
+    const type = DOC_TYPES[d.kind], base = this.fileName(type.titleDe, number, d.date, d.partner), template = this.template(d.templateId)
     const common = { data: d, company: c, number, template, fontsDir: this.opt.fontsDir }
     if (!type.isInvoice || d.eformat === 'pdf') return { files: [{ role: 'pdf', name: `${base}.pdf`, mime: 'application/pdf', bytes: await renderPdf(common) }], report: null }
     const x = d.eformat !== 'zugferd'
@@ -301,21 +316,47 @@ export class App {
     })
   }
 
-  /** Legt einen Folgebeleg als Entwurf an. */
-  createFollowUp(id: number, kind: DocKind | 'copy', partialIds: number[] = []): number {
+  /** Legt einen Folgebeleg als Entwurf an. `more` sind weitere Quellen (Abschläge oder Lieferscheine), `pick` die gewählten Wahlpositionen eines Angebots. */
+  createFollowUp(id: number, kind: DocKind | 'copy', more: number[] = [], pick: string[] = []): number {
     const row = this.row(id), src: SourceDoc = row.status === 'final' ? this.source(id) : { id, number: '', date: row.date, data: JSON.parse(row.data) }
     if (kind !== 'copy' && row.status !== 'final') throw new AppError('not_final')
-    const d = followUp(src, kind, this.prefs().paymentDays, partialIds.map((x) => this.source(x)))
+    const next = kind === 'copy' ? undefined : DOC_TYPES[kind], before = DOC_TYPES[row.kind], others = more.map((x) => this.source(x))
+    if (row.status === 'final' && kind !== 'copy' && this.db.get('SELECT 1 FROM doc_voids WHERE doc_id = ?', id)) throw new AppError('doc_void')
+    if (kind !== 'copy') for (const s of [src, ...others]) {
+      let lines = s.data.lines.flatMap(({ optional, ...l }) => (optional && !pick.includes(l.id) ? [] : [l]))
+      // Aus Auftrag und Lieferschein kommt nur, was noch nicht geliefert oder berechnet ist.
+      if ((s.data.kind === 'order' || s.data.kind === 'delivery') && (kind === 'delivery' || (next!.isInvoice && !['partial', 'prepayment'].includes(kind)))) lines = openLines(readChain(this), lines, kind === 'delivery' ? 'delivery' : 'invoice')
+      if (!lines.length) throw new AppError(kind === 'delivery' ? 'all_delivered' : 'all_billed', s.number)
+      s.data = { ...s.data, lines }
+    }
+    const d = followUp(src, kind, this.prefs().paymentDays, others)
     d.templateId = kind === 'copy' ? d.templateId : this.templateFor(d.kind)
     const type = DOC_TYPES[d.kind]
-    if (type.isInvoice && !this.company().smallBusiness && row.kind === 'quote') d.eformat = this.prefs().defaultEFormat
-    if (type.isInvoice && row.kind === 'quote' && !d.serviceDate) d.serviceDate = d.date
+    if (type.isInvoice && !before.isInvoice && kind !== 'copy') d.eformat = this.listContacts().find((c) => c.id === d.contactId)?.eformat ?? (this.company().smallBusiness ? 'zugferd' : this.prefs().defaultEFormat)
     if (!type.isInvoice) d.eformat = 'pdf'
     if (['cancellation', 'correction', 'credit_note'].includes(d.kind)) {
       const bad = this.check(d).issues.find((i) => i.code === 'already_cancelled' || i.code === 'already_credited')
       if (bad) throw new AppError(bad.code, bad.params?.number)
     }
     return this.saveDraft(d)
+  }
+  /** Noch nicht berechnete Lieferscheine desselben Kunden für eine Sammelrechnung. */
+  openDeliveries(id: number): DocSummary[] {
+    const row = this.db.get<{ contact_id: number | null; partner: string }>('SELECT contact_id, partner FROM documents WHERE id = ?', id)
+    if (!row) throw new AppError('not_found')
+    const ids = new Set(this.db.all<{ id: number }>("SELECT id FROM documents WHERE status = 'final' AND kind = 'delivery' AND partner = ? AND contact_id IS ?", row.partner, row.contact_id).map((r) => r.id))
+    return this.listDocs({ status: 'final', kinds: ['delivery'] }).filter((d) => d.id !== id && ids.has(d.id) && d.payStatus === 'unbilled')
+  }
+  /** Angebot abgelehnt, Auftrag oder Lieferschein storniert. Rechnungen brauchen dafür immer einen Stornobeleg. */
+  voidDoc(id: number, on: boolean): void {
+    const row = this.row(id)
+    if (row.status !== 'final' || DOC_TYPES[row.kind].isInvoice) throw new AppError('locked')
+    const later = this.db.get<{ number: string }>('SELECT d.number FROM doc_links l JOIN documents d ON d.id = l.doc_id WHERE l.ref_id = ? AND l.doc_id NOT IN (SELECT doc_id FROM doc_voids)', id)
+    if (on && later) throw new AppError('void_linked', later.number)
+    this.db.tx(() => {
+      if (on) this.db.run('INSERT OR IGNORE INTO doc_voids (doc_id, at) VALUES (?, ?)', id, new Date().toISOString()); else this.db.run('DELETE FROM doc_voids WHERE doc_id = ?', id)
+      this.db.audit(on ? 'void' : 'unvoid', 'document', id, { number: row.number })
+    })
   }
   /** Abschläge desselben Kunden, die eine Schlussrechnung abziehen kann. */
   partialsFor(contactId: number | undefined, partner: string): DocSummary[] {

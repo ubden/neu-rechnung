@@ -20,7 +20,7 @@ window.neu?.onFlush(async () => { await Promise.allSettled([...pendingSaves].map
 
 const listeners = new Set<() => void>()
 export const onChange = (f: () => void): (() => void) => { listeners.add(f); return () => { listeners.delete(f) } }
-const READ = /^(state|meta|contacts|products|templates|docs|doc|docNew|docCheck|docPreview|docPartials|docNumberPreview|artifactBytes|dunnings|dunningPreview|dunningBytes|recurring|incoming|incomingGet|incomingBytes|validate|mail|mailTest\w+|mailDraft|dashboard|verify|numberPeek|openExternal|showData|artifactSave|templateExport)$/
+const READ = /^(state|meta|contacts|products|templates|docs|doc|docNew|docCheck|docPreview|docPartials|docNumberPreview|artifactBytes|dunnings|dunningPreview|dunningBytes|recurring|incoming|incomingGet|incomingBytes|validate|mail|mailTest\w+|mailDraft|dashboard|verify|numberPeek|docDeliveries|extras|extraSave|csvRead|openExternal|showData|artifactSave|templateExport)$/
 
 export const api = new Proxy({} as Client, {
   get: (_t, name: string) => async (...args: unknown[]) => {

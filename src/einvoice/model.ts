@@ -26,7 +26,7 @@ export interface SemAllowance { isCharge: boolean; amount: string; basis?: strin
 /** Syntaxneutrales Modell der EN 16931. CII- und UBL-Ausgabe lesen beide nur hieraus. */
 export interface SemInvoice {
   profileId: string; number: string; typeCode: string; issueDate: string; dueDate?: string; currency: string
-  buyerReference?: string; projectRef?: string; contractRef?: string; orderRef?: string
+  buyerReference?: string; projectRef?: string; contractRef?: string; orderRef?: string; /** BT-14 */ salesOrderRef?: string; /** BT-16 */ despatchRef?: string
   notes: { code?: string; text: string }[]; preceding: DocRef[]
   seller: SemParty; buyer: SemParty; deliverTo?: SemParty; deliveryDate?: string; periodStart?: string; periodEnd?: string
   payment: { code: string; iban?: string; accountName?: string; bic?: string; reference?: string; mandate?: string; creditorId?: string; debitedIban?: string }
@@ -140,6 +140,8 @@ export function toSemantic(d: DocData, company: Company, number: string, target:
       : d.payment === 'card' ? { code: '68' }
       : { code: '58', iban: cleanIban(payeeIban), bic: t(payeeBic)?.replace(/\s/g, ''), accountName: payeeName, reference: number }
 
+  // Beide Felder fassen nur eine Nummer. Bei mehreren Lieferscheinen steht sie in der jeweiligen Zeile.
+  const only = (k: DocData['kind']) => { const r = (d.refs ?? []).filter((x) => x.kind === k); return r.length === 1 ? r[0].number : undefined }
   const plainTerms = termsText(d, totals.payable)
   const sk = refund ? undefined : skontoText(d)
   const intra = usedCases.includes('IC')
@@ -149,7 +151,7 @@ export function toSemantic(d: DocData, company: Company, number: string, target:
     profileId: target === 'xrechnung' ? XRECHNUNG_ID : EN16931_ID,
     number, typeCode: code, issueDate: d.date, dueDate: refund ? undefined : t(d.dueDate), currency: 'EUR',
     buyerReference: t(d.partner.leitwegId) ?? t(d.buyerReference) ?? t(d.partner.customerNo) ?? (target === 'xrechnung' ? number : undefined),
-    projectRef: t(d.projectRef), contractRef: t(d.contractRef), orderRef: t(d.orderRef),
+    projectRef: t(d.projectRef), contractRef: t(d.contractRef), orderRef: t(d.orderRef), salesOrderRef: only('order'), despatchRef: only('delivery'),
     notes, preceding: d.preceding ?? [],
     seller: party(sellerSrc, true, outside), buyer: party(buyerSrc, false, outside),
     deliverTo: shipTo ? { ...party(shipTo as Party, false, true), contact: undefined, endpoint: undefined, id: undefined } : undefined,

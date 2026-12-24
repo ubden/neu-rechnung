@@ -46,7 +46,7 @@ const fontFile = (path: string): unknown => { let f = fonts.get(path); if (!f) f
 /** Zeichnet einen Beleg als PDF/A-3b, bei ZUGFeRD mit eingebettetem XML. */
 export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
   const { data: d, company: c, template: t, number, dunning } = inp
-  const type = DOC_TYPES[d.kind]
+  const type = DOC_TYPES[d.kind], delivery = d.kind === 'delivery' && !dunning
   const tot = computeTotals(d)
   const bi = d.language === 'de-tr'
   const L = (de: string, tr: string) => (bi ? `${de} / ${tr}` : de)
@@ -130,20 +130,25 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
   text([c.name, c.street, `${c.zip ?? ''} ${c.city ?? ''}`.trim()].filter(Boolean).join(' · '), left, addrTop + mm(6), fit([c.name, c.street, `${c.zip ?? ''} ${c.city ?? ''}`.trim()].filter(Boolean).join(' · '), mm(80), { size: 6.8, color: muted }))
   const addrLines = (a: Party) => [a.name, a.contactName, a.street, a.street2, `${a.zip ?? ''} ${a.city ?? ''}`.trim(), a.country && a.country !== 'DE' ? countryName(a.country) : ''].filter(Boolean) as string[]
   let ay = addrTop + mm(11)
-  for (const [i, l] of addrLines(p).entries()) ay += text(l, left, ay, { width: mm(82), size: fs + 0.5, font: i === 0 ? 'S' : 'R' })
+  // Ein Lieferschein geht dorthin, wo die Ware ankommt.
+  const to = delivery && d.deliverTo?.name && d.deliverTo.city ? d.deliverTo : p
+  for (const [i, l] of addrLines(to).entries()) ay += text(l, left, ay, { width: mm(82), size: fs + 0.5, font: i === 0 ? 'S' : 'R' })
 
   // ---------- Angaben ----------
   const own = d.kind === 'self_billing'
-  const dates = d.periodStart && d.periodEnd ? `${fmtDate(d.periodStart)} – ${fmtDate(d.periodEnd)}` : fmtDate(d.serviceDate)
+  const dates = d.periodStart && d.periodEnd && d.periodStart !== d.periodEnd ? `${fmtDate(d.periodStart)} – ${fmtDate(d.periodEnd)}` : fmtDate(d.periodStart ?? d.serviceDate)
   const showVat = p.vatId && d.lines.some((l) => TAX[l.taxCase].category !== 'S')
+  // Vorgänger in der Belegkette. Bei einer Sammelrechnung stehen viele Lieferscheine nur in den Zeilen.
+  const chain = (k: 'quote' | 'order' | 'delivery', de: string, tr: string): [string, string | undefined] => { const r = (d.refs ?? []).filter((x) => x.kind === k); return [L(de, tr), r.length && r.length < 3 ? r.map((x) => x.number).join(', ') : undefined] }
   const infoRows = (dunning ? [
     [L('Nummer', 'No'), number], [L('Datum', 'Tarih'), fmtDate(d.date)], [L('Zahlbar bis', 'Son ödeme'), fmtDate(dunning.newDue)], [L('Kundennummer', 'Müşteri no'), p.customerNo],
   ] : [
-    [d.kind === 'quote' ? L('Angebotsnummer', 'Teklif no') : d.kind === 'proforma' ? L('Nummer', 'No') : own ? L('Gutschriftnummer', 'Gutschrift no') : L('Rechnungsnummer', 'Fatura no'), inp.draft ? 'ENTWURF' : number],
+    [d.kind === 'quote' ? L('Angebotsnummer', 'Teklif no') : ['proforma', 'order', 'delivery'].includes(d.kind) ? L('Nummer', 'No') : own ? L('Gutschriftnummer', 'Gutschrift no') : L('Rechnungsnummer', 'Fatura no'), inp.draft ? 'ENTWURF' : number],
     [L('Datum', 'Tarih'), fmtDate(d.date)],
-    [d.periodStart ? L('Leistungszeitraum', 'Hizmet dönemi') : L('Leistungsdatum', 'Hizmet tarihi'), dates || (type.isInvoice ? 'noch nicht erbracht' : '')],
+    [delivery ? L('Lieferdatum', 'Teslim tarihi') : d.kind === 'order' ? L('Liefertermin', 'Teslim tarihi') : d.periodStart && d.periodStart !== d.periodEnd ? L('Leistungszeitraum', 'Hizmet dönemi') : L('Leistungsdatum', 'Hizmet tarihi'), dates || (type.isInvoice ? 'noch nicht erbracht' : '')],
     [d.kind === 'quote' ? L('Gültig bis', 'Geçerlilik') : L('Fällig am', 'Vade'), fmtDate(d.kind === 'quote' ? d.validUntil : dec(tot.payable).gt(0) && d.kind !== 'credit_note' ? d.dueDate : undefined)],
     [L('Kundennummer', 'Müşteri no'), p.customerNo], [L('Ihre Referenz', 'Referansınız'), p.leitwegId || d.buyerReference], [L('Bestellnummer', 'Sipariş no'), d.orderRef],
+    chain('quote', 'Angebot', 'Teklif'), chain('order', 'Auftrag', 'Sipariş onayı'), chain('delivery', 'Lieferschein', 'İrsaliye'),
     [L('Vertrag', 'Sözleşme'), d.contractRef], [L('Projekt', 'Proje'), d.projectRef], [L('Ihre USt-IdNr.', 'KDV no'), showVat || own ? p.vatId : undefined],
     [own ? L('Steuernr. Leistender', 'Vergi no') : '', own && !p.vatId ? p.taxNumber : undefined], [L('Ansprechpartner', 'İlgili kişi'), c.contactName],
   ]).filter((r): r is [string, string] => Boolean(r[0] && r[1]))
@@ -163,6 +168,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
   const heading = dunning ? title : inp.draft ? title : `${title} ${number}`
   y += text(heading, left, y, { ...fit(heading, width - 2, { font: lay === 'minimal' ? 'S' : 'B', size: titleSize, color: lay === 'classic' || lay === 'minimal' ? ink : acc }), width })
   if (d.preceding?.length && !dunning) y += text(`${L('Bezug', 'İlgili fatura')}: ${d.preceding.map((r) => `${r.number}${r.date ? ` vom ${fmtDate(r.date)}` : ''}`).join(', ')}`, left, y + 1, { color: muted, width }) + 1
+  if (!delivery && !dunning && d.deliverTo?.name && d.deliverTo.city) y += text(`${L('Lieferadresse', 'Teslimat adresi')}: ${addrLines(d.deliverTo).join(', ')}`, left, y + 1, { color: muted, width }) + 1
   y += mm(3)
   if (t.info === 'row') {
     const cols = 4, cw = width / cols
@@ -227,8 +233,9 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
   }
 
   const taxCases = [...new Set(d.lines.map((l) => l.taxCase))]
-  const showTax = t.columns.tax || new Set(d.lines.map((l) => TAX[l.taxCase].rate)).size > 1
-  const showDisc = t.columns.discount || d.lines.some((l) => dec(l.discountPct).gt(0))
+  const showTax = !delivery && (t.columns.tax || new Set(d.lines.map((l) => TAX[l.taxCase].rate)).size > 1)
+  const showDisc = !delivery && (t.columns.discount || d.lines.some((l) => dec(l.discountPct).gt(0)))
+  const OPTIONAL = { optional: L('Wahlposition, nicht in der Summe enthalten', 'İsteğe bağlı, toplama dahil değil'), alternative: L('Alternativposition, nicht in der Summe enthalten', 'Alternatif, toplama dahil değil') }
   const nw = bi ? 1.12 : 1
 
   const blocks: Record<Block, () => void> = {
@@ -250,16 +257,17 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
       cols.push({ key: 'name', label: L('Beschreibung', 'Açıklama'), w: 0, align: 'left' })
       cols.push({ key: 'qty', label: L('Menge', 'Miktar'), w: mm(18 * nw), align: 'right' })
       if (t.columns.unit) cols.push({ key: 'unit', label: L('Einheit', 'Birim'), w: mm(17 * nw), align: 'left' })
-      cols.push({ key: 'price', label: L('Einzelpreis', 'Birim fiyat'), w: mm(24), align: 'right' })
+      if (!delivery) cols.push({ key: 'price', label: L('Einzelpreis', 'Birim fiyat'), w: mm(24), align: 'right' })
       if (showDisc) cols.push({ key: 'disc', label: L('Rabatt', 'İsk.'), w: mm(15), align: 'right' })
       if (showTax) cols.push({ key: 'tax', label: L('USt.', 'KDV'), w: mm(13), align: 'right' })
-      cols.push({ key: 'net', label: L('Netto', 'Net'), w: mm(25), align: 'right' })
+      if (!delivery) cols.push({ key: 'net', label: L('Netto', 'Net'), w: mm(25), align: 'right' })
       table(cols, d.lines.map((l, i) => ({
-        cells: { pos: String(i + 1), art: l.articleNo ?? '', name: l.name, qty: num(l.qty, 0, 4) + (t.columns.unit ? '' : ` ${unitLabel(l.unit)}`), unit: unitLabel(l.unit), price: num(l.unitPrice, 2, 6), disc: dec(l.discountPct).gt(0) ? `${num(l.discountPct!, 0, 2)} %` : '', tax: `${TAX[l.taxCase].rate} %`, net: num(tot.lines[i].net) },
-        sub: [l.description, l.deliveryNote && `Lieferschein ${l.deliveryNote}`, l.periodStart && `${fmtDate(l.periodStart)}${l.periodEnd ? ` – ${fmtDate(l.periodEnd)}` : ''}`].filter(Boolean).join('\n') || undefined,
+        cells: { pos: String(i + 1), art: l.articleNo ?? '', name: l.name, qty: num(l.qty, 0, 4) + (t.columns.unit ? '' : ` ${unitLabel(l.unit)}`), unit: unitLabel(l.unit), price: num(l.unitPrice, 2, 6), disc: dec(l.discountPct).gt(0) ? `${num(l.discountPct!, 0, 2)} %` : '', tax: `${TAX[l.taxCase].rate} %`, net: l.optional ? `(${num(tot.lines[i].net)})` : num(tot.lines[i].net) },
+        sub: [l.optional && OPTIONAL[l.optional], l.description, [l.deliveryNote && `Lieferschein ${l.deliveryNote}`, l.periodStart && `${fmtDate(l.periodStart)}${l.periodEnd && l.periodEnd !== l.periodStart ? ` – ${fmtDate(l.periodEnd)}` : ''}`].filter(Boolean).join(', ')].filter(Boolean).join('\n') || undefined,
       })))
     },
     totals: () => {
+      if (delivery) return
       const rows: [string, string, boolean?][] = []
       if (dunning) {
         rows.push([L('Offene Beträge', 'Açık tutar'), eur(dunning.items.reduce((s, i) => s.plus(i.open), dec('0')).toFixed(2))])
@@ -273,7 +281,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
         if (ship) rows.push([L('Versandkosten', 'Kargo'), eur(tot.shipping)])
         rows.push([L('Nettobetrag', 'Net tutar'), eur(tot.net)])
         for (const g of tot.groups) if (['S', 'Z'].includes(g.category)) rows.push([`${L('USt.', 'KDV')} ${g.rate} % ${tot.groups.length > 1 ? `auf ${eur(g.basis)}` : ''}`.trim(), eur(g.tax)])
-        rows.push([d.kind === 'quote' ? L('Angebotssumme', 'Teklif toplamı') : L('Gesamtbetrag', 'Genel toplam'), eur(tot.gross), true])
+        rows.push([d.kind === 'quote' ? L('Angebotssumme', 'Teklif toplamı') : d.kind === 'order' ? L('Auftragssumme', 'Sipariş toplamı') : L('Gesamtbetrag', 'Genel toplam'), eur(tot.gross), true])
       }
       const w = mm(bi ? 92 : 82), x = right - w, lh = fs + (compact ? 5 : 6.5), bigH = lh + 6
       space((rows.length - 1) * lh + bigH + 6)
@@ -289,13 +297,20 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
       y += mm(4)
     },
     notes: () => {
-      if (dunning) return
+      if (dunning || delivery) return
       const notes = [...new Set(taxCases.flatMap((k) => { const de = k === 'E4' && d.exemptionText ? d.exemptionText : TAX[k].noteDe; return de ? [bi && TAX[k].noteTr ? `${de} / ${TAX[k].noteTr}` : de] : [] }))]
       for (const n of notes) paragraph(n, { font: 'S' })
       if (d.retentionNotice) paragraph(RETENTION_NOTE)
     },
     payment: () => {
-      if (d.kind === 'quote') return
+      if (d.kind === 'quote' || d.kind === 'order') return
+      if (delivery) {
+        // Empfangsbestätigung zum Unterschreiben
+        space(mm(24)); y += mm(15)
+        for (const [k, x, w] of [[L('Ort, Datum', 'Yer, tarih'), left, mm(60)], [L('Ware vollständig erhalten, Unterschrift', 'Mal eksiksiz alındı, imza'), left + mm(70), width - mm(70)]] as const) { rule(x, y, x + w, muted); text(k, x, y + 3, { size: fs - 1.5, color: muted, width: w }) }
+        y += mm(9)
+        return
+      }
       const payable = dunning ? dunning.total : tot.payable
       const giro = !t.giro.enabled ? null : dunning
         ? giroPayload({ name: c.accountHolder || c.name, iban: c.iban ?? '', bic: c.bic, amount: payable, text: dunning.items.map((i) => i.number).join(' ') })

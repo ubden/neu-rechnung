@@ -14,5 +14,5 @@ export function sampleDoc(small = false): DocData {
     payment: 'transfer', eformat: 'zugferd', templateId: 'classic', language: 'de',
   }
 }
-export const partyOf = (c: Contact | Party): Party => { const { id: _i, eformat: _e, note: _n, ...p } = c as Contact; return p }
+export const partyOf = (c: Contact | Party): Party => { const { id: _i, eformat: _e, note: _n, cc: _c, ...p } = c as Contact; return p }
 export const partyText = (p: Party): string => [p.street, p.street2, [p.zip, p.city].filter(Boolean).join(' '), p.country !== 'DE' ? p.country : ''].filter(Boolean).join('\n')

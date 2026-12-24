@@ -3,6 +3,7 @@ import { SMTPServer } from 'smtp-server'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { AppError } from '../src/core/errors.ts'
 import { checkImap, checkSmtp, fetchMail, mailDraft, mailSettings, saveMailSettings, sendDocument } from '../src/service/mailer.ts'
+import { addFiles, getExtras } from '../src/service/extras.ts'
 import { listIncoming } from '../src/service/incoming.ts'
 import { doc, newValidator, partner } from './helpers.ts'
 import { fakeImap, mime } from './fake-imap.ts'
@@ -38,6 +39,25 @@ describe('SMTP', () => {
     expect(app.getDoc(id).sentAt).not.toBeNull()
     expect(await code(sendDocument(app, { docId: id, to: 'kaputt', subject: '', body: '' }))).toBe('email_invalid')
     expect(await code(checkSmtp(app, { ...s, smtp: { ...s.smtp, port: 1 } }, 'x'))).toBe('mail_connect')
+  })
+})
+
+describe('Kopien und Anlagen', () => {
+  it('schlägt CC und BCC vor, hängt nur Gewähltes an und nennt im Lieferschein keinen Betrag', async () => {
+    const app = newApp(), s = { ...mailSettings(app), fromAddress: user, bcc: 'archiv@test.de', smtp: { host: '127.0.0.1', port, secure: false, user, hasPassword: false } }
+    await saveMailSettings(app, s, { smtp: password })
+    const c = app.saveContact({ ...partner, cc: 'buchhaltung@test.de; chef@test.de' })
+    const id = await app.finalize(app.saveDraft(doc({ kind: 'delivery', eformat: 'pdf', contactId: c.id })))
+    addFiles(app, id, [{ name: 'Plan.pdf', bytes: new Uint8Array([1, 2]) }, { name: 'intern.txt', bytes: new Uint8Array([3]) }])
+    const d = mailDraft(app, { docId: id }), plan = d.extras[0].id
+    expect(d).toMatchObject({ cc: 'buchhaltung@test.de; chef@test.de', bcc: 'archiv@test.de' }); expect(d.body).toContain('Lieferschein'); expect(d.body).not.toMatch(/€|BETRAG|über/)
+    got.length = 0
+    expect(await code(sendDocument(app, { ...d, docId: id, cc: 'falsch', extras: [] }))).toBe('email_invalid'); expect(got).toHaveLength(0)
+    await sendDocument(app, { docId: id, to: d.to, cc: d.cc, bcc: d.bcc, subject: d.subject, body: d.body, extras: [plan] })
+    expect(got[0].cc && [got[0].cc].flat()[0].text).toBe('buchhaltung@test.de, chef@test.de'); expect(got[0].headers.has('bcc')).toBe(false)
+    expect(got[0].attachments.map((a) => a.filename)).toEqual(['Lieferschein_LS-2027-0001.pdf', 'Plan.pdf'])
+    expect(getExtras(app, id).files.map((f) => !!f.sent_at)).toEqual([true, false])
+    expect(app.getDoc(id).mails[0]).toMatchObject({ cc: 'buchhaltung@test.de, chef@test.de, archiv@test.de', files: '["Lieferschein_LS-2027-0001.pdf","Plan.pdf"]' })
   })
 })
 

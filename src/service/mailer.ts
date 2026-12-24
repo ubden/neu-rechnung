@@ -8,6 +8,7 @@ import { fetchImap, sendMail, testImap, testSmtp, type ImapConfig, type SmtpConf
 import type { App } from './app.ts'
 import { DEFAULT_MAIL } from './defaults.ts'
 import { dunningFile } from './dunning.ts'
+import { extraFile, getExtras } from './extras.ts'
 import { importFiles, type ImportResult } from './incoming.ts'
 import type { MailSettings } from './types.ts'
 
@@ -46,28 +47,36 @@ export async function checkSmtp(app: App, s: MailSettings, pw?: string): Promise
 export async function checkImap(app: App, s: MailSettings, pw?: string): Promise<{ folders: string[] }> { try { return await testImap(await imapCfg(app, s, pw)) } catch (e) { return mailError(e) } }
 
 const fill = (t: string, v: Record<string, string>) => t.replace(/\{([A-ZÄÖÜ]+)\}/g, (m, k: string) => v[k] ?? m)
-export function mailDraft(app: App, ref: { docId?: number; dunningId?: number }): { to: string; subject: string; body: string; files: string[] } {
-  const s = mailSettings(app), firma = app.company().name
+const list = (s?: string) => (s ?? '').split(/[;,]/).map((x) => x.trim()).filter(Boolean)
+export interface MailDraft { to: string; cc: string; bcc: string; subject: string; body: string; files: { name: string; size: number }[]; extras: { id: number; name: string; size: number; send: boolean }[] }
+export function mailDraft(app: App, ref: { docId?: number; dunningId?: number }): MailDraft {
+  const s = mailSettings(app), firma = app.company().name, copies = (contactId?: number) => ({ cc: app.listContacts().find((c) => c.id === contactId)?.cc ?? '', bcc: s.bcc ?? '' })
   if (ref.dunningId !== undefined) {
     const d = dunningFile(app, ref.dunningId), first = app.getDoc((JSON.parse(d.doc_ids) as number[])[0])
-    return { to: first.data.partner.email ?? '', subject: `${d.title} ${d.number}`, body: `Guten Tag,\n\nanbei erhalten Sie unser Schreiben ${d.number} zu offenen Rechnungen über ${fmtEur(d.total)}.\n\nMit freundlichen Grüßen\n${firma}`, files: [d.name] }
+    return { ...copies(first.data.contactId), extras: [], to: first.data.partner.email ?? '', subject: `${d.title} ${d.number}`, body: `Guten Tag,\n\nanbei erhalten Sie unser Schreiben ${d.number} zu offenen Rechnungen über ${fmtEur(d.total)}.\n\nMit freundlichen Grüßen\n${firma}`, files: [{ name: d.name, size: d.bytes.length }] }
   }
   const d = app.getDoc(ref.docId!)
   if (d.status !== 'final') throw new AppError('not_final')
   const v = { BELEGART: DOC_TYPES[d.kind].titleDe, NUMMER: d.number!, DATUM: fmtDate(d.date), BETRAG: fmtEur(d.gross), KUNDE: d.partner, FIRMA: firma, FÄLLIG: fmtDate(d.dueDate ?? '') }
-  return { to: d.data.partner.email ?? '', subject: fill(s.subject, v), body: fill(s.body, v), files: d.artifacts.map((a) => a.name) }
+  // Ein Lieferschein nennt keinen Betrag, auch nicht im Anschreiben.
+  const body = d.kind === 'delivery' ? s.body.replace(/ (über|in Höhe von) \{BETRAG\}/g, '').replaceAll('{BETRAG}', '') : s.body
+  return { ...copies(d.data.contactId), to: d.data.partner.email ?? '', subject: fill(s.subject, v), body: fill(body, v), files: d.artifacts.map((a) => ({ name: a.name, size: a.size })), extras: getExtras(app, d.id).files.map((f) => ({ id: f.id, name: f.name, size: f.size, send: !!f.send })) }
 }
-export async function sendDocument(app: App, m: { docId?: number; dunningId?: number; to: string; subject: string; body: string }): Promise<{ response: string }> {
-  const s = mailSettings(app), to = m.to.split(/[;,]/).map((x) => x.trim()).filter(Boolean)
-  if (!to.length || to.some((x) => !isEmail(x))) throw new AppError('email_invalid')
+export async function sendDocument(app: App, m: { docId?: number; dunningId?: number; to: string; cc?: string; bcc?: string; subject: string; body: string; extras?: number[] }): Promise<{ response: string }> {
+  const s = mailSettings(app), to = list(m.to), cc = list(m.cc), bcc = list(m.bcc)
+  if (!to.length || [...to, ...cc, ...bcc].some((x) => !isEmail(x))) throw new AppError('email_invalid')
   let files: { name: string; mime: string; bytes: Uint8Array }[]
   if (m.dunningId !== undefined) files = [dunningFile(app, m.dunningId)]
   else { const d = app.getDoc(m.docId!); if (d.status !== 'final') throw new AppError('not_final'); files = d.artifacts.map((a) => app.artifact(a.id)) }
+  const own = m.docId === undefined ? [] : getExtras(app, m.docId).files.filter((f) => m.extras?.includes(f.id))
+  files.push(...own.map((f) => extraFile(app, f.id)))
   try {
-    const r = await sendMail(await smtpCfg(app, s), { from: { name: s.fromName || app.company().name, address: s.fromAddress }, to: to.join(', '), bcc: s.bcc, subject: m.subject, text: m.body, attachments: files.map((f) => ({ filename: f.name, content: f.bytes, contentType: f.mime })) })
+    const r = await sendMail(await smtpCfg(app, s), { from: { name: s.fromName || app.company().name, address: s.fromAddress }, to: to.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), subject: m.subject, text: m.body, attachments: files.map((f) => ({ filename: f.name, content: f.bytes, contentType: f.mime })) })
     app.db.tx(() => {
-      app.db.run('INSERT INTO mail_log (doc_id, dunning_id, to_addr, subject, message_id, response, sent_at) VALUES (?,?,?,?,?,?,?)', m.docId ?? null, m.dunningId ?? null, to.join(', '), m.subject, r.messageId, r.response, new Date().toISOString())
-      app.db.audit('send', m.dunningId !== undefined ? 'dunning' : 'document', m.dunningId ?? m.docId!, { to, messageId: r.messageId })
+      const now = new Date().toISOString()
+      app.db.run('INSERT INTO mail_log (doc_id, dunning_id, to_addr, cc, subject, files, message_id, response, sent_at) VALUES (?,?,?,?,?,?,?,?,?)', m.docId ?? null, m.dunningId ?? null, to.join(', '), [...cc, ...bcc].join(', ') || null, m.subject, JSON.stringify(files.map((f) => f.name)), r.messageId, r.response, now)
+      for (const f of own) app.db.run('UPDATE doc_files SET sent_at = ? WHERE id = ?', now, f.id)
+      app.db.audit('send', m.dunningId !== undefined ? 'dunning' : 'document', m.dunningId ?? m.docId!, { to, cc, bcc, files: files.map((f) => f.name), messageId: r.messageId })
     })
     return { response: r.response }
   } catch (e) { return mailError(e) }

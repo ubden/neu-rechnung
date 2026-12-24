@@ -14,6 +14,8 @@ export function checkDraft(d: DocData, c: Company): FieldIssue[] {
   const e = type.isInvoice && d.eformat !== 'pdf'
   const xr = type.isInvoice && d.eformat.startsWith('xrechnung')
   const selfBilling = d.kind === 'self_billing'
+  // Ein Lieferschein zeigt weder Preise noch Steuern.
+  const priced = d.kind !== 'delivery'
   const p = d.partner
 
   if (!p.name?.trim()) err('partner.name', 'required')
@@ -47,16 +49,18 @@ export function checkDraft(d: DocData, c: Company): FieldIssue[] {
   d.lines.forEach((l, i) => {
     if (!l.name?.trim()) err(`lines.${i}.name`, 'required')
     if (dec(l.qty).eq(0)) err(`lines.${i}.qty`, 'qty_zero')
+    if (l.optional && d.kind !== 'quote') err(`lines.${i}.name`, 'optional_quote_only')
     if (dec(l.discountPct).lt(0) || dec(l.discountPct).gt(100)) err(`lines.${i}.discountPct`, 'percent_range')
   })
   const cases = new Set(d.lines.map((l) => l.taxCase))
-  if ([...cases].some(needsPartnerVatId) && !p.vatId && !(cases.has('RC13B') && p.registerId)) err('partner.vatId', 'vat_required_case')
-  if ([...cases].some((x) => ['RC13B', 'RC_EU', 'IC', 'EX', 'TRIANGLE'].includes(x)) && !(selfBilling ? p.vatId : c.vatId)) err('company.vatId', 'own_vat_required')
-  if (cases.has('IC') && p.country === 'DE') err('partner.country', 'ic_country')
-  if (cases.has('EX') && p.country === 'DE') warn('partner.country', 'export_country')
-  if (cases.has('O') && cases.size > 1) err('lines', 'o_mixed')
-  if (c.smallBusiness && !selfBilling && [...cases].some((x) => TAX[x].category === 'S')) err('lines', 'small_business_tax')
-  if (!c.smallBusiness && !selfBilling && cases.has('KU')) err('lines', 'not_small_business')
+  if (priced && d.lines.length && d.lines.every((l) => l.optional)) err('lines', 'all_optional')
+  if (priced && [...cases].some(needsPartnerVatId) && !p.vatId && !(cases.has('RC13B') && p.registerId)) err('partner.vatId', 'vat_required_case')
+  if (priced && [...cases].some((x) => ['RC13B', 'RC_EU', 'IC', 'EX', 'TRIANGLE'].includes(x)) && !(selfBilling ? p.vatId : c.vatId)) err('company.vatId', 'own_vat_required')
+  if (priced && cases.has('IC') && p.country === 'DE') err('partner.country', 'ic_country')
+  if (priced && cases.has('EX') && p.country === 'DE') warn('partner.country', 'export_country')
+  if (priced && cases.has('O') && cases.size > 1) err('lines', 'o_mixed')
+  if (priced && c.smallBusiness && !selfBilling && [...cases].some((x) => TAX[x].category === 'S')) err('lines', 'small_business_tax')
+  if (priced && !c.smallBusiness && !selfBilling && cases.has('KU')) err('lines', 'not_small_business')
 
   const totals = computeTotals(d)
   if (simple && dec(totals.gross).gt(LEGAL.smallInvoiceLimit)) err('lines', 'small_limit')
@@ -75,7 +79,7 @@ export function checkDraft(d: DocData, c: Company): FieldIssue[] {
       if (!isEmail(c.email)) err('company.email', 'required')
     }
   }
-  if (d.payment === 'direct_debit') {
+  if (type.isInvoice && d.payment === 'direct_debit') {
     if (!d.mandateRef) err('mandateRef', 'required')
     if (!c.creditorId) err('company.creditorId', 'required')
     if (!isIban(p.iban)) err('partner.iban', 'iban_invalid')

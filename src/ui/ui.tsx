@@ -8,7 +8,7 @@ import { isKey, useT } from './i18n/index.ts'
 export const cx = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(' ')
 export { fmtDate, fmtEur, fmtNum }
 /** Erstattungen stehen im Beleg mit positivem Betrag, mindern in Listen aber die Summe. */
-export const listAmount = (d: { kind: string; gross: string }) => fmtEur(d.kind === 'credit_note' && !d.gross.startsWith('-') ? `-${d.gross}` : d.gross)
+export const listAmount = (d: { kind: string; gross: string }) => d.kind === 'delivery' ? '' : fmtEur(d.kind === 'credit_note' && !d.gross.startsWith('-') ? `-${d.gross}` : d.gross)
 
 // ---- Meldungen ----
 type Toast = { id: number; text: string; bad?: boolean }
@@ -144,14 +144,14 @@ export function Page({ title, sub, actions, children, wide }: { title: ReactNode
   return <div className={cx('page', wide && 'wide')}><header className="page-head"><div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{actions && <div className="actions">{actions}</div>}</header>{children}</div>
 }
 export function Empty({ title, body, children, icon: Icon }: { title: string; body: string; children?: ReactNode; icon?: LucideIcon }) { return <div className="empty">{Icon && <Icon size={30} strokeWidth={1.4} aria-hidden />}<h2>{title}</h2><p>{body}</p>{children && <div className="actions">{children}</div>}</div> }
-const TONE: Record<string, string> = { draft: 'dim', open: 'info', overdue: 'bad', partial: 'warn', paid: 'good', cancelled: 'dim', corrected: 'dim', settled: 'dim', none: 'dim', new: 'info', checked: 'good', rejected: 'bad', ignored: 'dim' }
+const TONE: Record<string, string> = { draft: 'dim', open: 'info', overdue: 'bad', partial: 'warn', paid: 'good', cancelled: 'dim', corrected: 'dim', settled: 'dim', none: 'dim', pending: 'info', in_progress: 'warn', delivered: 'info', unbilled: 'warn', declined: 'dim', new: 'info', checked: 'good', rejected: 'bad', ignored: 'dim' }
 export function Badge({ status, prefix = 'st' }: { status: string; prefix?: 'st' | 'in' }) { const { t } = useT(), k = `${prefix}_${status}`; return <span className={cx('badge', TONE[status])}>{TONE[status] === 'good' && <Check size={12} strokeWidth={3} aria-hidden />}{isKey(k) ? t(k) : status}</span> }
-export function Drop({ onFiles, onPick, compact }: { onFiles: (f: { name: string; bytes: Uint8Array }[]) => void; onPick?: () => void; compact?: boolean }) {
+export function Drop({ onFiles, onPick, compact, title, body, accept = '.xml,.pdf,.eml' }: { onFiles: (f: { name: string; bytes: Uint8Array }[]) => void; onPick?: () => void; compact?: boolean; title?: string; body?: string; accept?: string }) {
   const { t } = useT(), [over, set] = useState(false), input = useRef<HTMLInputElement>(null)
   const read = async (l: FileList | null) => { if (l?.length) onFiles(await Promise.all([...l].map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })))) }
   return <div className={cx('drop', over && 'over', compact && 'compact')} onDragOver={(e) => { e.preventDefault(); set(true) }} onDragLeave={() => set(false)} onDrop={(e) => { e.preventDefault(); set(false); void read(e.dataTransfer.files) }}>
-    <div><b>{t('drop_t')}</b><span>{t('drop_b')}</span></div><Button onClick={() => (onPick ? onPick() : input.current?.click())}>{t('drop_pick')}</Button>
-    <input ref={input} type="file" hidden multiple accept=".xml,.pdf,.eml" onChange={(e) => { void read(e.target.files); e.target.value = '' }} />
+    <div><b>{title ?? t('drop_t')}</b><span>{body ?? t('drop_b')}</span></div><Button onClick={() => (onPick ? onPick() : input.current?.click())}>{t('drop_pick')}</Button>
+    <input ref={input} type="file" hidden multiple accept={accept} onChange={(e) => { void read(e.target.files); e.target.value = '' }} />
   </div>
 }
 export const useDebounced = <T,>(v: T, ms: number): T => { const [x, set] = useState(v); useEffect(() => { const h = setTimeout(() => set(v), ms); return () => clearTimeout(h) }, [v, ms]); return x }

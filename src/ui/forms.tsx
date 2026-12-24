@@ -16,7 +16,7 @@ export function useIssue() {
     const k = `i_${i.code}`, text = isKey(k) ? t(k, i.params) : i.code
     if (!withField || /^[A-ZÄÖÜ„"0-9§]/.test(text)) return text
     const [a, b, c] = i.field.split('.'), F: Record<string, Key> = { name: 'c_company', street: 'c_street', zip: 'c_zip', city: 'c_city', email: 'c_email', vatId: 'c_vat', taxNumber: 'c_taxno', phone: 'c_phone', iban: 'c_iban', bic: 'c_bic', country: 'c_country', leitwegId: 'c_leitweg', contactName: 'co_contact', creditorId: 'co_creditor', dueDate: 'ed_due', date: 'ed_date', mandateRef: 'ed_mandate', skonto: 'ed_skonto', qty: 'ed_qty', discountPct: 'ed_discount', unitPrice: 'ed_price', serviceDate: 'ed_service' }
-    if (a === 'lines' && b) return `${t('ed_lines')} ${Number(b) + 1}: ${t(c === 'name' ? 'ed_line_name' : F[c] ?? 'ed_lines')} ${text}`
+    if (a === 'lines' && b) return `${t('line_n', { n: Number(b) + 1 })}: ${t(c === 'name' ? 'ed_line_name' : F[c] ?? 'ed_lines')} ${text}`
     const owner = a === 'company' ? `${t('company_prefix')}: ` : a === 'partner' ? `${t('partner')}: ` : ''
     return `${owner}${t(F[b ?? a] ?? 'ed_lines')} ${text}`
   }

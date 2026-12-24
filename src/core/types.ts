@@ -4,7 +4,7 @@ export type DocKind =
   | 'invoice' | 'recurring_invoice' | 'collective' | 'small'
   | 'cancellation' | 'correction' | 'credit_note' | 'self_billing'
   | 'partial' | 'prepayment' | 'part_invoice' | 'partial_final' | 'final'
-  | 'proforma' | 'quote'
+  | 'proforma' | 'quote' | 'order' | 'delivery'
 
 export type EFormat = 'zugferd' | 'xrechnung-cii' | 'xrechnung-ubl' | 'pdf'
 
@@ -64,6 +64,10 @@ export interface DocLine {
   deliveryNote?: string
   /** Abzugszeile einer Abschlagsrechnung in der Schlussrechnung */
   deductionOf?: string
+  /** Nur im Angebot: steht mit Preis da, zählt aber nicht zur Summe */
+  optional?: 'optional' | 'alternative'
+  /** Kennungen der Zeilen, aus denen diese entstand. Daraus ergibt sich, was schon geliefert und berechnet ist. */
+  trace?: string[]
 }
 
 export interface DocRef { id?: number; number: string; date: string }
@@ -95,6 +99,8 @@ export interface DocData {
   preceding?: DocRef[]
   /** Herkunft ohne rechtlichen Bezug, z. B. das Angebot hinter einer Rechnung */
   sourceIds?: number[]
+  /** Vorgänger in der Belegkette für den Ausdruck, z. B. Auftrag und Lieferschein */
+  refs?: { kind: DocKind; number: string; date: string }[]
   reason?: string
   intro?: string
   closing?: string

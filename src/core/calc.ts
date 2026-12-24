@@ -27,8 +27,8 @@ export function computeTotals(d: Pick<DocData, 'lines' | 'docDiscountPct' | 'shi
     const raw = r2(dec(l.qty).times(dec(l.unitPrice)))
     const discount = r2(raw.times(dec(l.discountPct)).div(100))
     const net = raw.minus(discount)
-    lineNet = lineNet.plus(net)
-    add(l.taxCase, net)
+    // Wahl- und Alternativpositionen eines Angebots zeigen ihren Preis, zählen aber nicht mit.
+    if (!l.optional) { lineNet = lineNet.plus(net); add(l.taxCase, net) }
     return { id: l.id, net: m2(net), discount: m2(discount) }
   })
 

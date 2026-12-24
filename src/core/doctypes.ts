@@ -5,7 +5,7 @@ export interface DocTypeDef {
   /** BT-3 nach UNTDID 1001, zulässig nach BR-DE-17 */
   code: string | null
   constructionCode?: string
-  series: 'invoice' | 'self_billing' | 'quote' | 'proforma'
+  series: 'invoice' | 'self_billing' | 'quote' | 'order' | 'delivery' | 'proforma'
   needsPreceding: boolean
   titleDe: string
   titleTr: string
@@ -34,6 +34,8 @@ export const DOC_TYPES: Record<DocKind, DocTypeDef> = {
   final: def('final', '380', 'Schlussrechnung', 'Kesin hesap faturası', { constructionCode: '877', needsPreceding: true }),
   proforma: def('proforma', null, 'Proforma-Rechnung', 'Proforma fatura', { series: 'proforma' }),
   quote: def('quote', null, 'Angebot', 'Teklif', { series: 'quote' }),
+  order: def('order', null, 'Auftragsbestätigung', 'Sipariş onayı', { series: 'order' }),
+  delivery: def('delivery', null, 'Lieferschein', 'İrsaliye', { series: 'delivery' }),
 }
 
 

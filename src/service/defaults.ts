@@ -1,4 +1,5 @@
 import type { TaxCase } from '../core/types.ts'
+import { MODULES } from '../core/modules.ts'
 import type { MailSettings, Prefs } from './types.ts'
 
 export type AccountKey = TaxCase | 'ADV19' | 'ADV7' | 'ADV0'
@@ -9,7 +10,8 @@ export const ACCOUNTS: Record<'SKR03' | 'SKR04', Record<AccountKey, string>> = {
 }
 export const DEFAULT_PREFS: Prefs = {
   uiLanguage: 'de', theme: 'system', paymentDays: 14, defaultTemplate: 'classic', defaultEFormat: 'zugferd', docLanguage: 'de',
-  numberFormats: { invoice: 'RE-{YYYY}-{NNNN}', self_billing: 'GS-{YYYY}-{NNNN}', quote: 'AN-{YYYY}-{NNNN}', proforma: 'PF-{YYYY}-{NNNN}', dunning: 'MA-{YYYY}-{NNNN}' },
+  numberFormats: { invoice: 'RE-{YYYY}-{NNNN}', self_billing: 'GS-{YYYY}-{NNNN}', quote: 'AN-{YYYY}-{NNNN}', order: 'AB-{YYYY}-{NNNN}', delivery: 'LS-{YYYY}-{NNNN}', proforma: 'PF-{YYYY}-{NNNN}', dunning: 'MA-{YYYY}-{NNNN}' },
+  modules: [...MODULES], fileName: '{BELEGART}_{NUMMER}',
   baseRate: '',
   datev: { consultant: '', client: '', chart: 'SKR03', accountLength: 4, fiscalYearStart: '01-01', debtor: '10000', accounts: {} },
 }

@@ -34,8 +34,10 @@ export function writeUbl(i: SemInvoice): string {
     tx('cbc:CustomizationID', i.profileId), tx('cbc:ProfileID', PROCESS_ID), tx('cbc:ID', i.number), tx('cbc:IssueDate', i.issueDate),
     credit ? '' : tx('cbc:DueDate', i.dueDate), tx(credit ? 'cbc:CreditNoteTypeCode' : 'cbc:InvoiceTypeCode', i.typeCode), ...note,
     tx('cbc:DocumentCurrencyCode', i.currency), tx('cbc:BuyerReference', i.buyerReference), period(i.periodStart, i.periodEnd),
-    el('cac:OrderReference', tx('cbc:ID', i.orderRef)),
+    // UBL verlangt zur Auftragsnummer des Verkäufers immer auch die Bestellnummer des Käufers.
+    el('cac:OrderReference', tx('cbc:ID', i.orderRef), i.orderRef && tx('cbc:SalesOrderID', i.salesOrderRef)),
     ...i.preceding.map((r) => el('cac:BillingReference', el('cac:InvoiceDocumentReference', tx('cbc:ID', r.number), tx('cbc:IssueDate', r.date)))),
+    el('cac:DespatchDocumentReference', tx('cbc:ID', i.despatchRef)),
     el('cac:ContractDocumentReference', tx('cbc:ID', i.contractRef)),
     credit
       ? i.projectRef ? el('cac:AdditionalDocumentReference', tx('cbc:ID', i.projectRef), tx('cbc:DocumentTypeCode', '50')) : ''

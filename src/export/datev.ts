@@ -44,7 +44,7 @@ export function bookingBatch(h: DatevHeader, bookings: Booking[]): Uint8Array {
   const stamp = `${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}${p(t.getHours())}${p(t.getMinutes())}${p(t.getSeconds())}${p(t.getMilliseconds(), 3)}`
   const header = ['"EXTF"', '700', '21', '"Buchungsstapel"', '13', stamp, '', '"RE"', '""', '""', h.consultant, h.client, ymd(h.fiscalYearStart), String(h.accountLength), ymd(h.from), ymd(h.to), q(h.label.replace(/[^\w.\-/ ]/g, '').slice(0, 30)), '""', '1', '0', '0', '"EUR"', '', '""', '', '', q(h.chart.slice(3)), '', '', '""', '"Neu-Rechnung"']
   const rows = bookings.map((b) => {
-    const r = COLUMNS.map((_, i) => (TEXT.has(i + 1) ? '""' : '')), negative = b.amount.startsWith('-'), set = (n: string, v: string) => { r[at(n)] = v }
+    const r = COLUMNS.map((_, i): string => (TEXT.has(i + 1) ? '""' : '')), negative = b.amount.startsWith('-'), set = (n: string, v: string) => { r[at(n)] = v }
     set('Umsatz (ohne Soll/Haben-Kz)', b.amount.replace('-', '').replace('.', ',')); set('Soll/Haben-Kennzeichen', negative ? '"H"' : '"S"'); set('WKZ Umsatz', '"EUR"')
     set('Konto', b.account); set('Gegenkonto (ohne BU-Schlüssel)', b.contra); set('Belegdatum', `${b.date.slice(8, 10)}${b.date.slice(5, 7)}`)
     set('Belegfeld 1', q(belegfeld(b.ref))); set('Belegfeld 2', q(belegfeld(b.ref2 ?? '', 12))); set('Buchungstext', q(b.text.slice(0, 60)))

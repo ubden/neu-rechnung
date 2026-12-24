@@ -5,7 +5,6 @@ import { fmtDate } from '../core/format.ts'
 import { sha256 } from '../db/db.ts'
 import { renderPdf, type DunningInfo } from '../pdf/render.ts'
 import type { App } from './app.ts'
-import { safeName } from './zip.ts'
 
 export interface DunningInput { docIds: number[]; level: 1 | 2 | 3; date: string; newDue: string; withInterest: boolean; fee: string; text?: string }
 const TITLES = ['', 'Zahlungserinnerung', '1. Mahnung', '2. Mahnung und letzte Zahlungsaufforderung']
@@ -57,8 +56,8 @@ export function createDunning(app: App, i: DunningInput): Promise<number> {
 }
 export const listDunnings = (app: App) => app.db.all<{ id: number; number: string; level: number; date: string; new_due: string; partner: string; doc_ids: string; total: string }>('SELECT id, number, level, date, new_due, partner, doc_ids, total FROM dunnings ORDER BY id DESC')
 export function dunningFile(app: App, id: number) {
-  const d = app.db.get<{ number: string; level: number; bytes: Uint8Array; doc_ids: string; partner: string; total: string }>('SELECT number, level, bytes, doc_ids, partner, total FROM dunnings WHERE id = ?', id)
+  const d = app.db.get<{ number: string; date: string; level: number; bytes: Uint8Array; doc_ids: string; partner: string; total: string }>('SELECT number, date, level, bytes, doc_ids, partner, total FROM dunnings WHERE id = ?', id)
   if (!d) throw new AppError('not_found')
-  return { ...d, name: `${d.level > 1 ? 'Mahnung' : 'Zahlungserinnerung'}_${safeName(d.number)}.pdf`, title: TITLES[d.level], mime: 'application/pdf' }
+  return { ...d, name: `${app.fileName(d.level > 1 ? 'Mahnung' : 'Zahlungserinnerung', d.number, d.date, { name: d.partner, country: 'DE' })}.pdf`, title: TITLES[d.level], mime: 'application/pdf' }
 }
 export const todayPlus = (n: number) => { const d = new Date(`${localToday()}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }

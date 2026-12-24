@@ -50,6 +50,19 @@ const MIGRATIONS: string[] = [
   CREATE TRIGGER audit_locked_d BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   CREATE TRIGGER sequences_forward BEFORE UPDATE ON sequences WHEN NEW.next < OLD.next BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   `,
+  `
+  CREATE TABLE doc_notes (doc_id INTEGER PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE, text TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
+  CREATE TABLE doc_files (id INTEGER PRIMARY KEY, doc_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE, name TEXT NOT NULL, mime TEXT NOT NULL, sha256 TEXT NOT NULL, bytes BLOB NOT NULL, send INTEGER NOT NULL DEFAULT 0, sent_at TEXT, created_at TEXT NOT NULL) STRICT;
+  CREATE INDEX doc_files_doc ON doc_files(doc_id);
+  -- Abgelehnte Angebote, stornierte Aufträge und Lieferscheine. Der Beleg selbst bleibt unverändert.
+  CREATE TABLE doc_voids (doc_id INTEGER PRIMARY KEY REFERENCES documents(id), at TEXT NOT NULL) STRICT;
+  ALTER TABLE mail_log ADD COLUMN cc TEXT;
+  ALTER TABLE mail_log ADD COLUMN files TEXT;
+  CREATE INDEX doc_links_ref ON doc_links(ref_id);
+  -- Was ein Kunde per E-Mail bekommen hat, bleibt erhalten.
+  CREATE TRIGGER doc_files_locked_u BEFORE UPDATE OF doc_id, name, mime, sha256, bytes, created_at ON doc_files BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER doc_files_locked_d BEFORE DELETE ON doc_files WHEN OLD.sent_at IS NOT NULL BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  `,
 ]
 const APP_ID = 0x4e527231 // "NRr1"
 
@@ -97,6 +110,7 @@ export class Db {
     for (const d of docs) if (finals.get(String(d.id)) !== this.docHash(d.id)) problems.push(`document:${d.number}`)
     if (finals.size !== docs.length) problems.push('documents:count')
     for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM artifacts')) if (sha256(a.bytes) !== a.sha256) problems.push(`artifact:${a.id}`)
+    for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM doc_files')) if (sha256(a.bytes) !== a.sha256) problems.push(`file:${a.id}`)
     for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM incoming')) if (sha256(a.bytes) !== a.sha256) problems.push(`incoming:${a.id}`)
     return { ok: problems.length === 0, entries: rows.length, documents: docs.length, problems }
   }

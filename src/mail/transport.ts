@@ -2,7 +2,7 @@
 import type { MessageStructureObject } from 'imapflow'
 
 export interface SmtpConfig { host: string; port: number; secure: boolean; user: string; password: string }
-export interface OutMail { from: { name: string; address: string }; to: string; bcc?: string; subject: string; text: string; attachments: { filename: string; content: Uint8Array; contentType: string }[] }
+export interface OutMail { from: { name: string; address: string }; to: string; cc?: string; bcc?: string; subject: string; text: string; attachments: { filename: string; content: Uint8Array; contentType: string }[] }
 const isLocal = (h: string) => ['127.0.0.1', 'localhost', '::1'].includes(h)
 
 async function smtp(c: SmtpConfig) {
@@ -17,7 +17,7 @@ export async function testSmtp(c: SmtpConfig): Promise<void> { const t = await s
 export async function sendMail(c: SmtpConfig, m: OutMail): Promise<{ messageId: string; response: string }> {
   const t = await smtp(c)
   try {
-    const r = await t.sendMail({ from: m.from, to: m.to, bcc: m.bcc || undefined, subject: m.subject, text: m.text, attachments: m.attachments.map((a) => ({ ...a, content: Buffer.from(a.content) })) })
+    const r = await t.sendMail({ from: m.from, to: m.to, cc: m.cc || undefined, bcc: m.bcc || undefined, subject: m.subject, text: m.text, attachments: m.attachments.map((a) => ({ ...a, content: Buffer.from(a.content) })) })
     return { messageId: r.messageId, response: r.response }
   } finally { t.close() }
 }

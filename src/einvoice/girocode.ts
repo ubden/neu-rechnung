@@ -1,5 +1,6 @@
 import type { Company, DocData } from '../core/types.ts'
 import { dec } from '../core/calc.ts'
+import { DOC_TYPES } from '../core/doctypes.ts'
 import { cleanIban, isIban } from '../core/ids.ts'
 
 /** EPC-QR-Code (GiroCode) nach EPC069-12, Version 002, UTF-8, SEPA-Überweisung */
@@ -14,7 +15,7 @@ export function giroPayload(o: { name: string; iban: string; bic?: string; amoun
 
 /** GiroCode nur, wenn der Empfänger tatsächlich überweisen soll */
 export function giroForDocument(d: DocData, company: Company, number: string, payable: string): string | null {
-  if (d.payment !== 'transfer' || ['cancellation', 'credit_note', 'self_billing', 'quote', 'proforma'].includes(d.kind)) return null
+  if (d.payment !== 'transfer' || !DOC_TYPES[d.kind].isInvoice || ['cancellation', 'credit_note', 'self_billing'].includes(d.kind)) return null
   if (dec(payable).lte(0) || !company.iban) return null
   return giroPayload({ name: company.accountHolder || company.name, iban: company.iban, bic: company.bic, amount: payable, text: number })
 }
