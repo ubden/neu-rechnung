@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { basename } from 'node:path'
-import type { DocData, DocKind } from '../core/types.ts'
+import type { Company, DocData, DocKind } from '../core/types.ts'
 import { localToday } from '../core/calc.ts'
 import { DOC_TYPES } from '../core/doctypes.ts'
 import { AppError } from '../core/errors.ts'
@@ -48,7 +48,7 @@ export function createApi(app: App, host: Host) {
 
     docs: (f?: Parameters<App['listDocs']>[0]) => app.listDocs(f), doc: (id: number) => app.getDoc(id), docNew: (kind: DocKind) => app.newDraft(kind),
     docSave: (d: DocData, id?: number) => app.saveDraft(d, id), docDelete: (id: number) => app.deleteDraft(id), docCheck: (d: DocData) => app.check(d),
-    docPreview: (d: DocData, tpl?: Partial<Template>) => app.preview(d, tpl),
+    docPreview: (d: DocData, tpl?: Partial<Template>, as?: Company) => app.preview(d, tpl, as),
     docFinalize: (id: number) => app.finalize(id), docFollowUp: (id: number, kind: DocKind | 'copy', partials?: number[]) => app.createFollowUp(id, kind, partials),
     docPartials: (contactId: number | undefined, partner: string) => app.partialsFor(contactId, partner),
     docNumberPreview: (kind: DocKind, date: string) => app.peekNumber(DOC_TYPES[kind].series, date).number,

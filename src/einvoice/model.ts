@@ -3,7 +3,7 @@ import type { Company, DocData, DocRef, Party, Totals } from '../core/types.ts'
 import { computeTotals, dec, m2, plain, r2 } from '../core/calc.ts'
 import { TAX } from '../core/tax.ts'
 import { DOC_TYPES, typeCode } from '../core/doctypes.ts'
-import { cleanIban, cleanVatId } from '../core/ids.ts'
+import { cleanIban, cleanVatId, formatIban } from '../core/ids.ts'
 
 export const XRECHNUNG_ID = 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0'
 export const EN16931_ID = 'urn:cen.eu:en16931:2017'
@@ -64,6 +64,8 @@ export function termsText(d: DocData, payable: string): string {
   else if (d.payment === 'direct_debit') parts.push(`Der Betrag wird per SEPA-Lastschrift eingezogen${d.dueDate ? ` (Fälligkeit ${deDate(d.dueDate)})` : ''}.`)
   else if (d.payment === 'cash') parts.push('Betrag bar erhalten.')
   else if (d.payment === 'card') parts.push('Betrag per Karte oder Online-Zahlung.')
+  // Gutschrift nach § 14 Abs. 2 UStG: Hier zahlt der Aussteller an den Empfänger.
+  else if (d.kind === 'self_billing') parts.push(`Wir überweisen den Betrag ${d.dueDate ? `bis ${deDate(d.dueDate)}` : 'umgehend'}${d.partner.iban ? ` auf Ihr Konto ${formatIban(d.partner.iban)}` : ''}.`)
   else if (d.dueDate) parts.push(`Zahlbar bis ${deDate(d.dueDate)} ohne Abzug.`)
   else parts.push('Zahlbar sofort ohne Abzug.')
   return parts.join(' ')

@@ -78,6 +78,22 @@ describe('Belegketten', () => {
     expect(await code(() => app.finalize(second))).toBe('check_failed')
     expect(await code(() => app.createFollowUp(id, 'correction'))).toBe('already_cancelled')
   })
+  it('gibt nie mehr zurück, als berechnet wurde', async () => {
+    const app = newApp(), id = await mk(app, { lines: [line({ qty: '4', unitPrice: '100' })] }), part = (qty: string) => { const x = app.createFollowUp(id, 'credit_note'), d = app.getDoc(x).data; return app.saveDraft({ ...d, lines: d.lines.map((l) => ({ ...l, qty })) }, x) }
+    const storno = app.createFollowUp(id, 'cancellation'), sd = app.getDoc(storno).data, codes = (x: number) => app.check(app.getDoc(x).data).issues.filter((i) => i.severity === 'error').map((i) => i.code)
+    app.saveDraft({ ...sd, lines: sd.lines.map((l) => ({ ...l, qty: '-1' })) }, storno)
+    expect(codes(storno)).toEqual(['cancel_differs'])
+    await app.finalize(part('3'))
+    expect(app.getDoc(id).open).toBe('119.00')
+    app.saveDraft(sd, storno)
+    expect(codes(storno)).toEqual(['already_credited'])
+    expect(await code(() => app.createFollowUp(id, 'cancellation'))).toBe('already_credited')
+    const over = part('2')
+    expect(codes(over)).toEqual(['credit_exceeds'])
+    expect(await code(() => app.finalize(over))).toBe('check_failed')
+    await app.finalize(part('1'))
+    expect([app.getDoc(id).open, app.getDoc(id).payStatus]).toEqual(['0.00', 'paid'])
+  })
   it('übernimmt Zahlungen in die Rechnungskorrektur und mindert durch Erstattung', async () => {
     const app = newApp(), id = await mk(app, { lines: [line({ qty: '1', unitPrice: '1000' })] })
     app.addPayment({ docId: id, date: '2027-01-20', amount: '500', type: 'payment' })

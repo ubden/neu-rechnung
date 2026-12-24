@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:net'
 /** Kleiner IMAP-Server für Tests. Merkt sich alle Befehle, damit geprüft werden kann, dass nur gelesen wird. */
-export async function fakeImap(o: { user: string; password: string; mails: string[] }): Promise<{ port: number; commands: string[]; server: Server; mails: string[] }> {
+export async function fakeImap(o: { user: string; password: string; mails: string[]; port?: number }): Promise<{ port: number; commands: string[]; server: Server; mails: string[] }> {
   const commands: string[] = [], mails = o.mails
   const structure = (m: string) => {
     const part = (h: string): string => { const n = h.match(/filename="?([^"\r\n]+)/)?.[1], [t, s] = (h.match(/Content-Type: ([\w/-]+)/)?.[1] ?? 'text/plain').split('/'); return `("${t}" "${s}" ${n ? `("name" "${n}")` : 'NIL'} NIL NIL "base64" 100${t === 'text' ? ' 1' : ''} NIL ${n ? `("attachment" ("filename" "${n}"))` : 'NIL'} NIL NIL)` }
@@ -39,7 +39,7 @@ export async function fakeImap(o: { user: string; password: string; mails: strin
       }
     })
   })
-  await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
+  await new Promise<void>((ok) => server.listen(o.port ?? 0, '127.0.0.1', ok))
   return { port: (server.address() as { port: number }).port, commands, server, mails }
 }
 export const mime = (from: string, id: string, files: { name: string; type: string; bytes: Uint8Array }[]) =>

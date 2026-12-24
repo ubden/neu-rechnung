@@ -12,8 +12,10 @@ import { importFiles, type ImportResult } from './incoming.ts'
 import type { MailSettings } from './types.ts'
 
 type Passwords = { smtp?: string; imap?: string }
+/** Vor der ersten Einrichtung steht die Adresse der Firma schon im Formular. */
+const prefill = (mail: string): Partial<MailSettings> => ({ fromAddress: mail, smtp: { ...DEFAULT_MAIL.smtp, user: mail }, imap: { ...DEFAULT_MAIL.imap, user: mail } })
 export function mailSettings(app: App): MailSettings {
-  const s = app.setting<Partial<MailSettings>>('mail') ?? {}, pw = app.setting<Passwords>('mail_secrets') ?? {}
+  const s = app.setting<Partial<MailSettings>>('mail') ?? prefill(app.state().company?.email ?? ''), pw = app.setting<Passwords>('mail_secrets') ?? {}
   return { ...DEFAULT_MAIL, ...s, smtp: { ...DEFAULT_MAIL.smtp, ...s.smtp, hasPassword: !!pw.smtp }, imap: { ...DEFAULT_MAIL.imap, ...s.imap, hasPassword: !!pw.imap } }
 }
 export async function saveMailSettings(app: App, s: MailSettings, passwords: Passwords = {}): Promise<MailSettings> {

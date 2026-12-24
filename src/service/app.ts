@@ -243,13 +243,21 @@ export class App {
       if (r.id === undefined) continue
       const taken = this.db.get<{ number: string }>("SELECT d.number FROM doc_links l JOIN documents d ON d.id = l.doc_id WHERE l.ref_id = ? AND l.kind IN ('cancellation','correction')", r.id)
       if (taken && ['cancellation', 'correction', 'credit_note'].includes(d.kind)) issues.push({ field: `preceding.${i}`, code: 'already_cancelled', severity: 'error', params: { number: taken.number } })
+      if (taken || !['cancellation', 'correction', 'credit_note'].includes(d.kind)) continue
+      // Mehr als der ursprüngliche Betrag darf nie zurückgehen: Storno ganz oder gar nicht, Erstattungen zusammen höchstens in Rechnungshöhe.
+      const src = this.db.get<{ gross: string }>('SELECT gross FROM documents WHERE id = ?', r.id)
+      const credits = this.db.all<{ number: string; gross: string }>("SELECT d.number, d.gross FROM doc_links l JOIN documents d ON d.id = l.doc_id WHERE l.ref_id = ? AND l.kind = 'credit_note'", r.id)
+      const rest = dec(src?.gross).minus(credits.reduce((s, x) => s.plus(dec(x.gross)), dec(0)))
+      if (d.kind === 'credit_note') { if (src && d.preceding!.length === 1 && dec(totals.gross).gt(rest)) issues.push({ field: 'lines', code: 'credit_exceeds', severity: 'error', params: { rest: m2(rest).replace('.', ',') } }) }
+      else if (credits.length) issues.push({ field: `preceding.${i}`, code: 'already_credited', severity: 'error', params: { number: credits.map((x) => x.number).join(', ') } })
+      else if (d.kind === 'cancellation' && src && !dec(totals.gross).eq(dec(src.gross).neg())) issues.push({ field: 'lines', code: 'cancel_differs', severity: 'error', params: { gross: m2(dec(src.gross).neg()).replace('.', ',') } })
     }
     return { issues, totals, obligation: ob }
   }
 
-  async preview(d: DocData, tpl?: Partial<Template>): Promise<Uint8Array> {
+  async preview(d: DocData, tpl?: Partial<Template>, as?: Company): Promise<Uint8Array> {
     const template = tpl ? { ...sanitizeTemplate(tpl as Partial<Template> & Record<string, unknown>), id: 'preview' } : this.template(d.templateId)
-    const c = this.setting<Company>('company') ?? { name: 'Ihre Firma', country: 'DE', smallBusiness: false, turnoverAbove800k: false }
+    const c = as ?? this.setting<Company>('company') ?? { name: 'Ihre Firma', country: 'DE', smallBusiness: false, turnoverAbove800k: false }
     return renderPdf({ data: d, company: c, number: 'ENTWURF', template, fontsDir: this.opt.fontsDir, draft: true })
   }
 
@@ -305,8 +313,8 @@ export class App {
     if (type.isInvoice && row.kind === 'quote' && !d.serviceDate) d.serviceDate = d.date
     if (!type.isInvoice) d.eformat = 'pdf'
     if (['cancellation', 'correction', 'credit_note'].includes(d.kind)) {
-      const bad = this.check(d).issues.find((i) => i.code === 'already_cancelled')
-      if (bad) throw new AppError('already_cancelled', bad.params?.number)
+      const bad = this.check(d).issues.find((i) => i.code === 'already_cancelled' || i.code === 'already_credited')
+      if (bad) throw new AppError(bad.code, bad.params?.number)
     }
     return this.saveDraft(d)
   }

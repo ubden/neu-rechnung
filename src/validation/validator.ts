@@ -1,9 +1,8 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { closeSync, openSync, readFileSync, readSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { XmlDocument, XsdValidator } from 'libxml2-wasm'
-import { xmlRegisterFsInputProviders } from 'libxml2-wasm/lib/nodejs.mjs'
+import { XmlDocument, xmlRegisterInputProvider, XsdValidator } from 'libxml2-wasm'
 import type { ParsedInvoice, RuleMessage, Severity, ValidationReport } from '../core/types.ts'
 import { checkContent } from '../core/check.ts'
 import { extractXml, isPdf } from '../einvoice/pdf-extract.ts'
@@ -11,7 +10,17 @@ import { readCii, readUbl } from '../einvoice/read.ts'
 import { RULES_LABEL, RULES_VERSION } from './label.ts'
 
 const SaxonJS = createRequire(import.meta.url)('saxon-js')
-xmlRegisterFsInputProviders()
+
+// Schemas binden weitere Dateien ein. Der Dateizugriff der Bibliothek lehnt Windows-Pfade ab, deshalb ein eigenes Schema "nrxsd://<Nr>/…".
+// Es sieht nur den Regelordner: Eine Rechnung kann darüber keine andere Datei des Rechners lesen.
+const roots: string[] = []
+const schemaFile = (url: string): string | null => { const m = /^nrxsd:\/\/(\d+)\/((?:[\w-]+\/)*[\w.-]+\.xsd)$/.exec(url); return m && roots[Number(m[1])] ? join(roots[Number(m[1])], m[2]) : null }
+xmlRegisterInputProvider({
+  match: (url) => schemaFile(url) !== null,
+  open: (url) => { try { return openSync(schemaFile(url)!, 'r') } catch { return undefined } },
+  read: (fd: number, buf) => { try { return readSync(fd, buf, 0, buf.byteLength, null) } catch { return -1 } },
+  close: (fd: number) => { try { closeSync(fd) } catch { /* schon geschlossen */ } return true },
+})
 
 const MAX_BYTES = 25 * 1024 * 1024
 const CII_NS = 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100'
@@ -29,9 +38,11 @@ export class Validator {
 
   private rulesDir: string
   private sefDir: string
+  private root: number
   constructor(rulesDir: string, sefDir: string) {
     this.rulesDir = rulesDir
     this.sefDir = sefDir
+    this.root = roots.push(join(rulesDir, RULES_VERSION, 'xsd')) - 1
     this.scenarios = JSON.parse(readFileSync(join(sefDir, RULES_VERSION, 'scenarios.json'), 'utf8'))
   }
 
@@ -46,8 +57,7 @@ export class Validator {
   private schema(rel: string): XsdValidator {
     let v = this.xsd.get(rel)
     if (!v) {
-      const path = join(this.rulesDir, RULES_VERSION, 'xsd', rel)
-      using doc = XmlDocument.fromBuffer(readFileSync(path), { url: path })
+      using doc = XmlDocument.fromBuffer(readFileSync(join(this.rulesDir, RULES_VERSION, 'xsd', rel)), { url: `nrxsd://${this.root}/${rel}` })
       v = XsdValidator.fromDoc(doc)
       this.xsd.set(rel, v)
     }
@@ -108,8 +118,11 @@ export class Validator {
       report.profile = prof.label
 
       const rel = isCii ? 'cii/CrossIndustryInvoice_100pD16B.xsd' : `ubl/maindoc/UBL-${name}-2.1.xsd`
-      try { this.schema(rel).validate(doc) } catch (e) {
-        const details = (e as { details?: { message: string; line?: number }[] }).details ?? [{ message: (e as Error).message }]
+      // Fehlt eine Regeldatei, ist das eine Störung im Programm und kein Fehler der Rechnung. Sie wird deshalb nicht abgefangen.
+      const xsd = this.schema(rel)
+      try { xsd.validate(doc) } catch (e) {
+        const { details } = e as { details?: { message: string; line?: number }[] }
+        if (!details) throw e
         for (const x of details.slice(0, 50)) {
           const text = x.message.trim().replace(/\{urn:[^}]+\}/g, '')
           // EXTENDED nutzt Elemente neuerer CII-Fassungen, die das D16B-Schema der EN 16931 nicht kennt.

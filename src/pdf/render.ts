@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import * as fontkit from 'fontkit'
 import PDFDocument from 'pdfkit'
 import QRCode from 'qrcode'
 import type { Company, DocData, Party } from '../core/types.ts'
@@ -38,6 +39,10 @@ const onAccent = (hex: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? '#1a1d21' : '#ffffff'
 }
 
+// Schriften bleiben geöffnet, das halbiert die Zeit für jede weitere Vorschau.
+const fonts = new Map<string, unknown>()
+const fontFile = (path: string): unknown => { let f = fonts.get(path); if (!f) fonts.set(path, f = fontkit.create(readFileSync(path))); return f }
+
 /** Zeichnet einen Beleg als PDF/A-3b, bei ZUGFeRD mit eingebettetem XML. */
 export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
   const { data: d, company: c, template: t, number, dunning } = inp
@@ -48,13 +53,13 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
   const fdir = join(inp.fontsDir, t.font)
   const title = dunning ? dunning.title : L(type.titleDe, type.titleTr)
   const doc = new PDFDocument({
-    size: 'A4', margin: 0, bufferPages: true, pdfVersion: '1.7', subset: 'PDF/A-3b', lang: 'de-DE', font: join(fdir, 'Regular.ttf'), autoFirstPage: false,
+    size: 'A4', margin: 0, bufferPages: true, pdfVersion: '1.7', subset: 'PDF/A-3b', lang: 'de-DE', font: fontFile(join(fdir, 'Regular.ttf')) as unknown as string, autoFirstPage: false,
     info: { Title: `${title} ${number}`.trim(), Author: c.name, Creator: 'Neu-Rechnung', Producer: 'Neu-Rechnung (PDFKit)', CreationDate: inp.createdAt ?? new Date() },
   } as PDFKit.PDFDocumentOptions)
   const chunks: Buffer[] = []
   doc.on('data', (b: Buffer) => chunks.push(b))
   const finished = new Promise<Uint8Array>((ok, bad) => { doc.on('end', () => ok(new Uint8Array(Buffer.concat(chunks)))); doc.on('error', bad) })
-  doc.registerFont('R', readFileSync(join(fdir, 'Regular.ttf'))); doc.registerFont('S', readFileSync(join(fdir, 'SemiBold.ttf'))); doc.registerFont('B', readFileSync(join(fdir, 'Bold.ttf')))
+  for (const [k, file] of [['R', 'Regular'], ['S', 'SemiBold'], ['B', 'Bold']]) doc.registerFont(k, fontFile(join(fdir, `${file}.ttf`)) as unknown as Buffer)
 
   const fs = t.fontSize, ink = t.textColor, acc = t.accent, muted = mix(ink, 0.4), hair = mix(ink, 0.82)
   const left = mm(25), right = W - mm(20), width = right - left
@@ -80,6 +85,8 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
     if (t.letterhead) doc.image(Buffer.from(t.letterhead.split(',')[1], 'base64'), 0, 0, { width: W, height: H })
     if (lay === 'modern') doc.rect(0, 0, W, mm(3.5)).fill(acc)
     if (lay === 'craft') doc.rect(0, 0, mm(6), H).fill(acc)
+    // Zuerst gezeichnet, damit der Vermerk hinter dem Text liegt.
+    if (inp.draft) { doc.save(); doc.rotate(-38, { origin: [W / 2, H / 2] }); text('ENTWURF', 0, H / 2 + 20, { font: 'B', size: 92, color: '#f0f2f3', width: W, align: 'center' }); doc.restore() }
   }
   const newPage = () => {
     doc.addPage({ size: 'A4', margin: 0 })
@@ -186,8 +193,8 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
       doc.font('S').fontSize(fs - 1.2)
       const head = Math.max(...k.label.split(/(?<=\/) /).map((s) => doc.widthOfString(s)))
       doc.font('R').fontSize(fs)
-      const body = Math.max(0, ...rows.map((r) => doc.widthOfString(r.cells[k.key] || '')))
-      k.w = Math.min(Math.max(head, body * (k.align === 'right' ? 1.06 : 1)) + 2 * pad + 1.5, mm(45))
+      const body = Math.max(0, ...rows.map((r) => doc.widthOfString(r.cells[k.key] || '', k.align === 'right' ? { features: ['tnum'] } : {})))
+      k.w = Math.min(Math.max(head, body) + 2 * pad + 2, mm(45))
     }
     flex.w = width - cols.reduce((s, k) => s + (k === flex ? 0 : k.w), 0)
     const header = () => {
@@ -328,7 +335,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
   }
   for (const b of t.blocks) blocks[b]()
 
-  // ---------- Fuß, Falzmarken und Entwurfsvermerk auf allen Seiten ----------
+  // ---------- Fuß und Falzmarken auf allen Seiten ----------
   const range = doc.bufferedPageRange()
   const defs: Record<string, string[]> = {
     address: [c.name, c.street, `${c.zip ?? ''} ${c.city ?? ''}`.trim(), c.website].filter(Boolean) as string[],
@@ -349,7 +356,6 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
     }
     if (t.pageNumbers && (range.count > 1 || !compact)) text(`Seite ${i + 1} von ${range.count}`, left, H - mm(8), { size: 7, color: muted, width, align: 'right' })
     if (t.foldMarks && i === 0) for (const f of [105, 148.5, 210]) { const x = lay === 'craft' ? mm(7) : mm(4); doc.moveTo(x, mm(f)).lineTo(x + mm(f === 148.5 ? 5 : 3), mm(f)).lineWidth(0.4).strokeColor(muted).stroke() }
-    if (inp.draft) { doc.save(); doc.rotate(-38, { origin: [W / 2, H / 2] }); text('ENTWURF', 0, H / 2 - 50, { font: 'B', size: 100, color: '#eceef0', width: W, align: 'center' }); doc.restore() }
   }
 
   if (inp.xml) {
