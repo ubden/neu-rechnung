@@ -8,7 +8,7 @@ import { computeTotals, dec, lineGross, m2, r2 } from '../core/calc.ts'
 import { DOC_TYPES } from '../core/doctypes.ts'
 import { fmtDate, fmtEur, fmtNum } from '../core/format.ts'
 import { formatIban } from '../core/ids.ts'
-import { TAX } from '../core/tax.ts'
+import { taxOf } from '../core/tax.ts'
 import { unitLabel } from '../core/units.ts'
 import { giroForDocument, giroPayload } from '../einvoice/girocode.ts'
 import { laborNote } from '../core/labor.ts'
@@ -140,7 +140,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
   // ---------- Angaben ----------
   const own = d.kind === 'self_billing'
   const dates = d.periodStart && d.periodEnd && d.periodStart !== d.periodEnd ? `${fmtDate(d.periodStart)} – ${fmtDate(d.periodEnd)}` : fmtDate(d.periodStart ?? d.serviceDate)
-  const showVat = p.vatId && d.lines.some((l) => TAX[l.taxCase].category !== 'S')
+  const showVat = p.vatId && d.lines.some((l) => taxOf(l.taxCase).category !== 'S')
   // Vorgänger in der Belegkette. Bei einer Sammelrechnung stehen viele Lieferscheine nur in den Zeilen.
   const chain = (k: 'quote' | 'order' | 'delivery', de: string, tr: string): [string, string | undefined] => { const r = (d.refs ?? []).filter((x) => x.kind === k); return [L(de, tr), r.length && r.length < 3 ? r.map((x) => x.number).join(', ') : undefined] }
   const infoRows = (dunning ? [
@@ -236,7 +236,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
   }
 
   const taxCases = [...new Set(d.lines.map((l) => l.taxCase))]
-  const showTax = !delivery && (t.columns.tax || new Set(d.lines.map((l) => TAX[l.taxCase].rate)).size > 1)
+  const showTax = !delivery && (t.columns.tax || new Set(d.lines.map((l) => taxOf(l.taxCase).rate)).size > 1)
   const showDisc = !delivery && (t.columns.discount || d.lines.some((l) => dec(l.discountPct).gt(0)))
   const OPTIONAL = { optional: L('Wahlposition, nicht in der Summe enthalten', 'İsteğe bağlı, toplama dahil değil'), alternative: L('Alternativposition, nicht in der Summe enthalten', 'Alternatif, toplama dahil değil') }
   const nw = bi ? 1.12 : 1
@@ -265,7 +265,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
       if (showTax) cols.push({ key: 'tax', label: L('USt.', 'KDV'), w: mm(13), align: 'right' })
       if (!delivery) cols.push({ key: 'net', label: gross ? L('Brutto', 'Brüt') : L('Netto', 'Net'), w: mm(25), align: 'right' })
       table(cols, d.lines.map((l, i) => ({
-        cells: { pos: String(i + 1), art: l.articleNo ?? '', name: l.name, qty: num(l.qty, 0, 4) + (t.columns.unit ? '' : ` ${unitLabel(l.unit)}`), unit: unitLabel(l.unit), price: gross ? num(m2(r2(lineGross(l)))) : num(l.unitPrice, 2, 6), disc: dec(l.discountPct).gt(0) ? `${num(l.discountPct!, 0, 2)} %` : '', tax: `${TAX[l.taxCase].rate} %`, net: ((v: string) => (l.optional ? `(${num(v)})` : num(v)))(gross ? tot.lines[i].gross! : tot.lines[i].net) },
+        cells: { pos: String(i + 1), art: l.articleNo ?? '', name: l.name, qty: num(l.qty, 0, 4) + (t.columns.unit ? '' : ` ${unitLabel(l.unit)}`), unit: unitLabel(l.unit), price: gross ? num(m2(r2(lineGross(l)))) : num(l.unitPrice, 2, 6), disc: dec(l.discountPct).gt(0) ? `${num(l.discountPct!, 0, 2)} %` : '', tax: `${taxOf(l.taxCase).rate} %`, net: ((v: string) => (l.optional ? `(${num(v)})` : num(v)))(gross ? tot.lines[i].gross! : tot.lines[i].net) },
         sub: [l.optional && OPTIONAL[l.optional], l.description, [l.deliveryNote && `Lieferschein ${l.deliveryNote}`, l.periodStart && `${fmtDate(l.periodStart)}${l.periodEnd && l.periodEnd !== l.periodStart ? ` – ${fmtDate(l.periodEnd)}` : ''}`].filter(Boolean).join(', ')].filter(Boolean).join('\n') || undefined,
       })))
     },
@@ -303,7 +303,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
     },
     notes: () => {
       if (dunning || delivery) return
-      const notes = [...new Set(taxCases.flatMap((k) => { const de = k === 'E4' && d.exemptionText ? d.exemptionText : TAX[k].noteDe; return de ? [bi && TAX[k].noteTr ? `${de} / ${TAX[k].noteTr}` : de] : [] }))]
+      const notes = [...new Set(taxCases.flatMap((k) => { const de = k === 'E4' && d.exemptionText ? d.exemptionText : taxOf(k).noteDe; return de ? [bi && taxOf(k).noteTr ? `${de} / ${taxOf(k).noteTr}` : de] : [] }))]
       for (const n of notes) paragraph(n, { font: 'S' })
       if (d.retentionNotice) paragraph(RETENTION_NOTE)
       const labor = laborNote(d)

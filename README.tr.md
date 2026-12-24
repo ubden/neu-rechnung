@@ -21,6 +21,7 @@ Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz
 - **Hızlı satış:** ürünü okutun veya dokunun, kartla, GiroCode ile ya da faturayla satın. Belge A4 veya 80 ve 58 mm fiş olarak basılır, iade birkaç tıkla biter.
 - **Kart cihazı ve para çekmecesi:** Ayarlar, Cihazlar altında bir kez bağlanır. Tutar kart cihazına kendiliğinden gider, ödeme geçince belge hazırdır; iade, iptal ve açık faturalarda da böyledir. Bağlantı koparsa program ödemenin geçip geçmediğini cihaza sorar. Çekmece nakitte kendiliğinden açılır.
 - **Nakit kasa** (siz açana kadar kapalıdır): banknota dokunun, para üstü ekranda. Her işlem bir TSE ile imzalanır: Epson’un USB belleği ya da microSD kartı veya fiskaly’nin bulut TSE’si. Fişte QR kod bulunur. Bozuk para, nakit gider, gün sonu, vergi dairesine bildirim bilgileri, TSE verileriyle DSFinV-K 2.4 dışa aktarması ve DATEV için kasa defteri de içindedir. Koşullar [Sınırlar](#sınırlar) bölümünde.
+- **Online mağazalar** (siz açana kadar kapalıdır): Shopify ve Amazon siparişleri kendiliğinden gelir. Tek tıkla hazır olan bütün faturalar kesilir, müşteriye e-postayla gider ya da Amazon’daki müşteri hesabına yüklenir. İadelerden iade faturası oluşur. Program belirsiz durumda tahmin yürütmez, nedenini yazıp size gösterir. Diğer AB ülkelerine satışta varış ülkesinin vergi oranı kullanılır, OSS bildirimi için rakamlar hazırdır. Amazon için kayıt olmadan da çalışır, Seller Central raporu yeterlidir.
 - **Stok:** satış ve irsaliye stoktan düşer, tedarikçinin e-faturası isterseniz stoğa ekler. El okuyucusuyla sayım, azalan ürün uyarısı ve değeriyle birlikte envanter listesi vardır.
 - **Etiketler:** barkodlu, birim fiyatlı (Grundpreis) ve depozitolu fiyat etiketleri; yaygın A4 kâğıtları ve etiket yazıcıları hazır gelir. Yarım kalan kâğıtta program boş yerden devam eder. Kendi tasarımınızı fareyle yaparsınız.
 - **Çalışma süresi:** “8-12, 13-16:30” yazın ya da sayacı başlatın. Müşteri, iş ve saat ücreti son kullanımdan hazır gelir. Açık süreler birkaç tıkla süre dökümü ekli faturaya dönüşür, isterseniz önce müşteriye imzalatacağınız sayfayı basarsınız.
@@ -72,7 +73,7 @@ Vergi durumları: %19, %7, %0 (§ 12 Abs. 3), küçük işletme (§ 19), vergini
 
 KoSIT'in XRechnung 3.0.2 için resmi kuralları (31.08.2026 sürümü), EN 16931 kuralları 1.3.16 ve XML şemaları kullanılır. Hepsi kendi bilgisayarınızda çalışır.
 
-24.12.2026 itibarıyla:
+25.12.2026 itibarıyla:
 
 - Bütün belge türlerini ve vergi durumlarını kapsayan 108 örnek faturanın 108'i [resmi KoSIT doğrulayıcısından](https://github.com/itplr-kosit/validator) da geçti.
 - Resmi XRechnung test paketinde yanlış alarm yok.
@@ -88,7 +89,7 @@ Her şey kendi bilgisayarınızda tek klasörde durur:
 | macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
 | Linux | `~/.config/Neu-Rechnung/Daten` |
 
-- Kullanım verisi toplanmaz. Program yalnızca kendi posta sunucunuza ve, siz açarsanız, kendi bulut deponuza, kasanın TSE’sine ve kart cihazına bağlanır. Ağınızda cihaz aramasını yalnızca siz düğmeye basınca yapar.
+- Kullanım verisi toplanmaz. Program yalnızca kendi posta sunucunuza ve, siz açarsanız, kendi bulut deponuza, kasanın TSE’sine, kart cihazına ve Shopify ya da Amazon’a bağlanır. Ağınızda cihaz aramasını yalnızca siz düğmeye basınca yapar.
 - E-posta parolalarını işletim sistemi şifreler. Yalnızca o bilgisayarda geçerlidirler, başka bilgisayara geçince yeniden girilmeleri gerekir.
 - Kesilen belgeler, ödemeler ve gelen dosyalar değiştirmeye ve silmeye karşı kilitlidir. Zincirleme kayıt, veritabanına yapılan müdahaleyi belli eder.
 - **Yedek almak sizin sorumluluğunuzdadır.** Ayarlar → Yedekleme bölümünde ikinci bir diskte klasör seçin, her gün otomatik kopya alınır. İsterseniz aynı yerden buluta yedeklemeyi kurun: veriler yüklenmeden önce AES-256 ile şifrelenir, anahtar sizde kalır. Kurtarma dosyası olmadan yedeği kimse açamaz, bu yüzden onu bilgisayardan ayrı bir yerde saklayın.
@@ -97,7 +98,7 @@ Her şey kendi bilgisayarınızda tek klasörde durur:
 
 ## Sınırlar
 
-- Program vergi danışmanlığı yerine geçmez ve GoBD sertifikası yoktur. Yasal durum 24.12.2026 tarihine göre işlendi. İş akışınızı bir Steuerberater'e kontrol ettirin.
+- Program vergi danışmanlığı yerine geçmez ve GoBD sertifikası yoktur. Yasal durum 25.12.2026 tarihine göre işlendi. İş akışınızı bir Steuerberater'e kontrol ettirin.
 - Microsoft 365 ve Outlook.com, parolayla posta almaya izin vermez. Bu faturaları dosya olarak kaydedip gelen kutusuna sürükleyin.
 - DATEV dosyası, yayımlanmış biçim tanımına (EXTF 700) göre üretilir. Kestiğiniz faturaları içerir; § 14 Abs. 2 UStG Gutschrift belgeleri ve gelen faturalar içinde yoktur. İlk gerçek kullanımdan önce mali müşavirinizle deneme aktarımı yapın.
 - Gelir ve gider özeti vergi beyannamesi değildir, bilançonun yerini de tutmaz. Satır numaraları 2025 ve 2026 formlarına göredir. Şirket aracının özel kullanımı, karşılıklar ve özel amortismanlar yoktur.
@@ -107,6 +108,12 @@ Her şey kendi bilgisayarınızda tek klasörde durur:
 - **Kasa, TSE’ler, kart cihazları ve para çekmecesi şimdiye kadar yalnızca taklitlerle denendi, gerçek cihaz ya da erişimle değil.** Önce ayrı bir deneme firmasında, fiskaly’de test anahtarıyla ya da Epson’un geliştirici TSE’siyle deneyin, gerçek nakit işlemeden önce kurulumu ve dışa aktarmayı mali müşavirinize gösterin. DSFinV-K dosyaları yayımlanmış tanıma göre kontrol edildi, vergi idaresinin denetim yazılımıyla değil. 2029’dan itibaren tutulan kayıtlar için daha yeni bir sürüm zorunludur.
 - Kart cihazı ağa bağlı olmalı ve kasalar için ZVT arabirimini sunmalıdır, bunu ödeme kuruluşunuz açar. SumUp Solo da çalışır. Yalnızca seri ya da USB kablosu olan cihazlar desteklenmez.
 - Para çekmecesi fiş yazıcısına bağlı olmalıdır. Kendi USB bağlantısı olan çekmeceler çalışmaz.
+- **Shopify ve Amazon şimdiye kadar yalnızca taklitlerle denendi, gerçek hesapla değil.** Az sayıda siparişle başlayın ve “Faturaları kendiliğinden kes” seçeneğini önce kapalı bırakın.
+- Shopify, Dev Dashboard’da kendi uygulamanızı ister, adımlar programda yazılıdır. Son 60 günün siparişlerini verir. İş müşterisinin vergi numarası (USt-IdNr.) yalnızca müşteri kaydında ya da firma konumunda yazılıysa gelir.
+- Amazon’dan otomatik alma için “Profesyonel” satıcı hesabı ve ad ile adresler için Amazon’un onayı gerekir. Kararı Amazon verir ve başka koşulların yanında şifreli disk [ister](https://developer.amazonservices.com/policy-update-for-sp-api). Faturaları sizin yerinize Amazon kesiyorsa (KDV hesaplama hizmeti) bu modülü kullanmayın, yoksa iki fatura oluşur.
+- İadelerde Amazon yalnızca kendi kayıtlarını bildirir. Program tutarı önerir, siz onaylarsınız. İade faturaları Amazon’a yüklenmez.
+- Mağaza ödemeleri ve kesintileri banka hesabıyla eşleştirilmez, Shopify’a stok bildirilmez. Siparişler, program o firmayla açıkken alınır.
+- Yurt dışındaki depolardan giden mal (örneğin Amazon’un Polonya’dan gönderdiği) yalnızca incelemeniz için gösterilir. OSS bildirimini siz yaparsınız.
 - Her firmanın bir kasası vardır. Bahşiş, hediye çeki ve birden çok kasiyer yoktur.
 - Etiket ve fişlerin ölçüsü PDF üzerinde sınandı, her etiket ve fiş yazıcısında değil. Önce tek etiket basın. Eski fiyat ve son 30 günün en düşük fiyatı (§ 11 PAngV), programda kayıtlı fiyatlara dayanır.
 - Çalışma süreleri müşteriye fatura kesmek içindir, çalışanlar için yasal mesai kaydının yerini tutmaz.
@@ -124,4 +131,4 @@ Hata ve istekleri [Issue](../../issues) olarak yazın; gerçek fatura veya müş
 
 [Apache-2.0](LICENSE). Doğrulama için Saxonica'nın SaxonJS yazılımı kullanılır; ücretsizdir ama açık kaynak değildir. Üçüncü taraf bileşenlerin tamamı [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) dosyasında.
 
-DATEV, Epson, fiskaly, SumUp, ZUGFeRD ve XRechnung adları kendi sahiplerine aittir. Bu projenin onlarla bağlantısı yoktur.
+Amazon, DATEV, Epson, fiskaly, Shopify, SumUp, ZUGFeRD ve XRechnung adları kendi sahiplerine aittir. Bu projenin onlarla bağlantısı yoktur.

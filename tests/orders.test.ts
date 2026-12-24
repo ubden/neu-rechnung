@@ -139,11 +139,11 @@ describe('Belege', () => {
 
 describe('Module', () => {
   it('blendet nur aus und kennt für jede Betriebsart eine Auswahl', () => {
-    // Eine Kasse mit Bargeld bringt Pflichten mit sich und bleibt deshalb aus, bis sie jemand einschaltet.
-    expect(newApp().prefs().modules).toEqual(MODULES.filter((m) => m !== 'till'))
-    expect((Object.keys(TRADES) as (keyof typeof TRADES)[]).some((t) => tradeModules(t, []).includes('till'))).toBe(false)
+    // Eine Kasse mit Bargeld bringt Pflichten mit sich, ein Onlineshop braucht eine Verbindung. Beide bleiben aus, bis sie jemand einschaltet.
+    expect(newApp().prefs().modules).toEqual(MODULES.filter((m) => m !== 'till' && m !== 'shops'))
+    expect((Object.keys(TRADES) as (keyof typeof TRADES)[]).some((t) => tradeModules(t, []).some((m) => m === 'till' || m === 'shops'))).toBe(false)
     expect([tradeModules('trade', ['till']).includes('till'), toggled(['quotes'], 'till', true), toggled(['quotes', 'quick_sale', 'till'], 'quick_sale', false)]).toEqual([true, ['quotes', 'quick_sale', 'till'], ['quotes']])
-    expect((Object.keys(TRADES) as (keyof typeof TRADES)[]).map((t) => tradeOf([...TRADES[t], 'till']))).toEqual(['service', 'craft', 'trade', 'all'])
+    expect((Object.keys(TRADES) as (keyof typeof TRADES)[]).map((t) => tradeOf([...TRADES[t], 'till', 'shops']))).toEqual(['service', 'craft', 'trade', 'all'])
     expect([kindOn('invoice', []), kindOn('cancellation', []), kindOn('order', []), kindOn('order', ['orders'])]).toEqual([true, true, false, true])
     const app = newApp(); app.savePrefs({ modules: ['orders', 'gibt-es-nicht' as never] }); expect(app.prefs().modules).toEqual(['orders'])
   })

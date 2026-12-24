@@ -3,7 +3,7 @@ import { computeTotals, dec, lineGross, m2, r2 } from '../core/calc.ts'
 import { DOC_TYPES } from '../core/doctypes.ts'
 import { fmtDate, fmtNum } from '../core/format.ts'
 import { formatIban } from '../core/ids.ts'
-import { TAX } from '../core/tax.ts'
+import { taxOf } from '../core/tax.ts'
 import { unitLabel } from '../core/units.ts'
 import { giroForDocument } from '../einvoice/girocode.ts'
 import { termsText } from '../einvoice/model.ts'
@@ -26,12 +26,12 @@ export async function renderReceipt(inp: { data: DocData; company: Company; numb
     if (d.reason) line(d.reason)
     if (d.partner.name) { r.y += 3; line([d.partner.name, d.partner.street, `${d.partner.zip ?? ''} ${d.partner.city ?? ''}`.trim()].filter(Boolean).join('\n')) }
     rule()
-    const rates = [...new Set(d.lines.map((l) => TAX[l.taxCase].rate))].sort((a, b) => Number(b) - Number(a)), mark = (r: string) => (rates.length > 1 ? ` ${'ABCDE'[rates.indexOf(r)]}` : '')
+    const rates = [...new Set(d.lines.map((l) => taxOf(l.taxCase).rate))].sort((a, b) => Number(b) - Number(a)), mark = (r: string) => (rates.length > 1 ? ` ${'ABCDE'[rates.indexOf(r)]}` : '')
     for (const [i, l] of d.lines.entries()) {
       const price = gross ? m2(r2(lineGross(l))) : l.unitPrice, sum = gross ? tot.lines[i].gross! : tot.lines[i].net, one = dec(l.qty).eq(1) && l.unit === 'C62'
       const how = `${num(l.qty, 0, 4)} ${l.unit === 'C62' ? '×' : `${unitLabel(l.unit)} ×`} ${eur(price)}`, disc = dec(l.discountPct).gt(0) ? `Rabatt ${num(l.discountPct!, 0, 2)} %` : ''
-      if (one && !disc) pair(l.name, eur(sum) + mark(TAX[l.taxCase].rate), { f: 'S' })
-      else { line(l.name, { f: 'S' }); pair([how, disc].filter(Boolean).join(', '), eur(sum) + mark(TAX[l.taxCase].rate)) }
+      if (one && !disc) pair(l.name, eur(sum) + mark(taxOf(l.taxCase).rate), { f: 'S' })
+      else { line(l.name, { f: 'S' }); pair([how, disc].filter(Boolean).join(', '), eur(sum) + mark(taxOf(l.taxCase).rate)) }
       if (l.description) line(l.description, { size: fs - 1 })
       r.y += 2.5
     }
@@ -40,7 +40,7 @@ export async function renderReceipt(inp: { data: DocData; company: Company; numb
     if (tot.shown) { extra('Rabatt', 'İskonto', m2(dec(tot.shown.docDiscount).neg())); extra('Versand', 'Kargo', tot.shown.shipping) } else { extra('Rabatt', 'İskonto', m2(dec(tot.docDiscount).neg())); extra('Versand', 'Kargo', tot.shipping) }
     pair(L('Summe', 'Toplam'), eur(tot.gross), { f: 'B', size: fs + 4 }); r.y += 3
     for (const g of tot.groups) if (['S', 'Z'].includes(g.category)) pair(`${rates.length > 1 ? `${'ABCDE'[rates.indexOf(g.rate)]}: ` : ''}${gross ? 'enthaltene ' : ''}USt. ${g.rate} % auf ${eur(g.basis)}`, eur(g.tax), { size: fs - 0.5 })
-    for (const n of new Set(d.lines.map((l) => (l.taxCase === 'E4' && d.exemptionText ? d.exemptionText : TAX[l.taxCase].noteDe)).filter(Boolean))) { r.y += 2; line(n!, { size: fs - 0.5 }) }
+    for (const n of new Set(d.lines.map((l) => (l.taxCase === 'E4' && d.exemptionText ? d.exemptionText : taxOf(l.taxCase).noteDe)).filter(Boolean))) { r.y += 2; line(n!, { size: fs - 0.5 }) }
     rule()
     if (d.till?.pays.length) rollPays(r, d.till); else line(termsText(d, payable), { f: 'S' })
     if (d.card) rollCard(r, d.card)

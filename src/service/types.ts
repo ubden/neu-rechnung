@@ -6,6 +6,7 @@ import type { Goods } from '../core/goods.ts'
 import type { CloudNotice } from './cloud.ts'
 import type { SaleInput } from './sale.ts'
 import type { CardStep } from '../devices/card.ts'
+import type { ShopId, ShopIssue } from '../shops/order.ts'
 import type { LabelPrefs } from '../core/labels.ts'
 import type { TimeEntry, TimeGroup } from '../core/worktime.ts'
 import type { MeasureData, OpeningRule } from '../core/measure.ts'
@@ -21,6 +22,8 @@ export interface Prefs {
   numberFormats: { invoice: string; self_billing: string; quote: string; order: string; delivery: string; proforma: string; dunning: string }
   /** Eingeschaltete Module, siehe core/modules.ts */
   modules: ModuleId[]
+  /** Verkäufe an Privatkunden in anderen EU-Ländern mit deren Steuersatz, gemeldet über das One-Stop-Shop-Verfahren */
+  oss: boolean
   /** Muster für Dateinamen von PDF und XML, siehe core/filename.ts */
   fileName: string
   /** Basiszinssatz in Prozent, vom Nutzer gepflegt (ändert sich zum 1.1. und 1.7.) */
@@ -80,7 +83,25 @@ export interface IncomingDetail extends IncomingSummary { parsed: ParsedInvoice 
 export interface Recurring { id: number; name: string; interval: 'monthly' | 'quarterly' | 'halfyearly' | 'yearly'; anchor_day: number; next_date: string; end_date: string | null; active: number; data: DocData }
 /** Eine Firma im Programm. Jede hat ihre eigene Datenbank, eigene Einstellungen und eigene Sicherungen. */
 export interface CompanyInfo { id: string; name: string; active: boolean }
-export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; timer: Timer | null; /** Kasse eingeschaltet: `setup` ohne TSE, `ready` betriebsbereit */ till: 'setup' | 'ready' | null; /** Angeschlossenes Kartengerät */ card: CardDevice['provider'] | null; companies: CompanyInfo[] }
+export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; /** Bestellungen aus Onlineshops, bei denen etwas zu tun ist */ shopOpen: number; /** Shop, dessen Zugang erneuert werden muss */ shopFault: ShopId | null; /** Shop, dessen Rechnungen nicht hinausgehen */ shopHold: ShopId | null; timer: Timer | null; /** Kasse eingeschaltet: `setup` ohne TSE, `ready` betriebsbereit */ till: 'setup' | 'ready' | null; /** Angeschlossenes Kartengerät */ card: CardDevice['provider'] | null; companies: CompanyInfo[] }
+
+/** Verbindung zu einem Onlineshop */
+export interface ShopLink {
+  shop: ShopId; name: string; /** Adresse des Shops und Client ID, damit beim Erneuern nur das Geheimnis fehlt */ address?: string; client?: string; /** Bestellungen ab diesem Tag */ from: string; lastOk: string | null; error: { code: string; detail?: string } | null; /** Warum geschriebene Rechnungen gerade nicht hinausgehen */ hold: { code: string; detail?: string } | null; /** Fehlende Berechtigungen */ missing: string[]; /** Der Anbieter gibt Namen und Anschriften nicht frei */ blind: boolean
+  /** Rechnungen von selbst schreiben */ auto: boolean; /** Gleich an den Kunden schicken: bei Shopify per E-Mail, bei Amazon in das Kundenkonto */ send: boolean
+}
+export interface ShopState { links: ShopLink[]; /** Gibt es schon Bestellungen? */ any: boolean; /** E-Mail-Versand ist eingerichtet */ mail: boolean }
+export type ShopStart = 'today' | 'month' | 'days60'
+export interface ShopInput { shop: ShopId; address?: string; id: string; secret: string; refresh?: string; start: ShopStart }
+export interface ShopRefundRow { ref: string; at: string; gross: string; guess: boolean; /** Ohne Geld zurück: Die unbezahlte Bestellung ist kleiner geworden */ less: boolean; draft: number | null }
+export interface ShopRow {
+  id: number; shop: ShopId; number: string; date: string; buyer: string; land: string; gross: string; currency: string; items: number; paid: boolean; sent: string | null; /** Der Versandtag ist nur geschätzt (`true`) oder von Hand eingetragen (`false`) */ guessed: boolean | null
+  /** `draft`: ein Entwurf liegt im Editor, `late`: nach der Rechnung storniert oder gewachsen (`more`) */ state: 'ready' | 'check' | 'wait' | 'draft' | 'late' | 'billed' | 'skipped' | 'cancelled'; more: string | null; why: ShopIssue | null; detail: string | null; error: { code: string; detail?: string } | null
+  /** Warum keine Rechnung nötig ist. `gone`: storniert, während ein Entwurf offen ist */ off: 'test' | 'theirs' | 'gone' | null; docId: number | null; docNumber: string | null; /** Die Rechnung ist storniert */ voided: boolean; delivery: 'queued' | 'sent' | 'done' | 'failed' | null; deliveryError: { code: string; detail?: string } | null; refunds: ShopRefundRow[]
+}
+export interface ShopSync { added: number; billed: number; errors: { shop: ShopId; code: string; detail?: string }[] }
+/** Umsätze für die Meldung im One-Stop-Shop */
+export interface OssRow { country: string; rate: string; net: string; tax: string; /** Früheres Quartal, das eine Erstattung berichtigt */ fixes: string | null }
 
 /** Laufende Zeitmessung. Sie steht in der Datenbank und übersteht einen Neustart. */
 export interface Timer { contactId: number | null; customer: string; project: string; activity: string; productId: number | null; note: string; person: string; rate: string; billable: boolean; at: string }

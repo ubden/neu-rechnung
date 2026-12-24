@@ -3,14 +3,14 @@ import type { DocData, DocLine } from './types.ts'
 import { computeTotals, dec, m2, r2, taxIn } from './calc.ts'
 import { DOC_TYPES } from './doctypes.ts'
 import { fmtEur } from './format.ts'
-import { TAX } from './tax.ts'
+import { taxOf } from './tax.ts'
 
 /** Arbeitskosten für § 35a EStG. Stunden zählen von selbst voll, andere Zeilen mit ihrem Anteil in Prozent. */
 export const laborPct = (l: Pick<DocLine, 'labor' | 'unit' | 'deductionOf'>): Big => (l.labor ? dec(l.labor) : new Big(['HUR', 'MIN'].includes(l.unit) && !l.deductionOf ? 100 : 0))
 /** Arbeitskosten je Steuersatz, netto oder bei Endpreisen brutto, nach Rabatten */
 function perRate(d: DocData): Map<string, Big> {
   const t = computeTotals(d), keep = new Big(100).minus(dec(d.docDiscountPct)).div(100), out = new Map<string, Big>()
-  d.lines.forEach((l, i) => { const p = laborPct(l), rate = TAX[l.taxCase].rate; if (!l.optional && !p.eq(0)) out.set(rate, (out.get(rate) ?? new Big(0)).plus(dec(d.prices === 'gross' ? t.lines[i].gross : t.lines[i].net).times(p).div(100).times(keep))) })
+  d.lines.forEach((l, i) => { const p = laborPct(l), rate = taxOf(l.taxCase).rate; if (!l.optional && !p.eq(0)) out.set(rate, (out.get(rate) ?? new Big(0)).plus(dec(d.prices === 'gross' ? t.lines[i].gross : t.lines[i].net).times(p).div(100).times(keep))) })
   return out
 }
 export function laborCost(d: DocData): { net: string; tax: string; gross: string } | null {

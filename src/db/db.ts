@@ -181,6 +181,22 @@ export const MIGRATIONS: string[] = [
   CREATE TRIGGER card_ops_locked_u BEFORE UPDATE ON card_ops WHEN OLD.state IN ('booked','failed') OR NEW.id <> OLD.id OR NEW.kind <> OLD.kind OR NEW.provider <> OLD.provider OR NEW.amount <> OLD.amount OR NEW.created_at <> OLD.created_at BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   CREATE TRIGGER card_ops_locked_d BEFORE DELETE ON card_ops BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   `,
+  `
+  -- Bestellungen aus Onlineshops. Steht die Rechnung, bleiben hier nur Nummern und Beträge: Name und Anschrift stehen dann im Beleg.
+  CREATE TABLE shop_orders (
+    id INTEGER PRIMARY KEY, shop TEXT NOT NULL, ref TEXT NOT NULL, number TEXT NOT NULL, date TEXT NOT NULL, gross TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('open','billed','skipped','cancelled')), data TEXT NOT NULL,
+    doc_id INTEGER REFERENCES documents(id) ON DELETE SET NULL, error TEXT, sent_state TEXT CHECK (sent_state IN ('queued','sent','done','failed')), sent_ref TEXT, sent_error TEXT, updated_at TEXT NOT NULL, UNIQUE (shop, ref)
+  ) STRICT;
+  CREATE INDEX shop_orders_doc ON shop_orders(doc_id) WHERE doc_id IS NOT NULL;
+  CREATE INDEX shop_orders_state ON shop_orders(state, date);
+  CREATE INDEX shop_orders_sent ON shop_orders(sent_state) WHERE sent_state IS NOT NULL;
+  CREATE TABLE shop_refunds (
+    order_id INTEGER NOT NULL REFERENCES shop_orders(id) ON DELETE CASCADE, ref TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('open','done','skipped')), data TEXT NOT NULL,
+    doc_id INTEGER REFERENCES documents(id) ON DELETE SET NULL, PRIMARY KEY (order_id, ref)
+  ) STRICT;
+  CREATE INDEX shop_refunds_doc ON shop_refunds(doc_id) WHERE doc_id IS NOT NULL;
+  CREATE INDEX shop_refunds_open ON shop_refunds(order_id) WHERE state = 'open';
+  `,
 ]
 const APP_ID = 0x4e527231 // "NRr1"
 

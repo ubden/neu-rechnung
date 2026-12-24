@@ -4,10 +4,10 @@ import { DOC_TYPES } from '../core/doctypes.ts'
 import { category, type CategoryId } from '../core/categories.ts'
 import { AppError } from '../core/errors.ts'
 import { bookingBatch, belegfeld, type Booking } from '../export/datev.ts'
-import { TAX } from '../core/tax.ts'
+import { ossOf, taxOf } from '../core/tax.ts'
 import { cleanVatId } from '../core/ids.ts'
 import type { App } from './app.ts'
-import { ACCOUNTS, type AccountKey } from './defaults.ts'
+import { ACCOUNTS, accountKey, type AccountKey } from './defaults.ts'
 import { measureRows } from './measures.ts'
 import { cashBookings, dsfinvkFiles } from './tillexport.ts'
 import { timesCsv } from './times.ts'
@@ -22,13 +22,13 @@ export function bookingsFor(s: Src, account: (k: AccountKey) => string, debtor: 
   const d = s.data, tot = computeTotals(d), credit = d.kind === 'credit_note' ? -1 : 1
   const out: Booking[] = []
   const eu = d.lines.some((l) => ['IC', 'RC_EU', 'TRIANGLE'].includes(l.taxCase)) ? cleanVatId(d.partner.vatId) : undefined
-  const push = (amount: string, key: AccountKey) => {
+  const push = (amount: string, key: AccountKey, far?: { land: string; rate: string }) => {
     const a = dec(amount).times(sign * credit)
-    if (!a.eq(0)) out.push({ amount: m2(a), account: debtor, contra: account(key), date: on, ref: s.number, text: `${label}${DOC_TYPES[d.kind].titleDe.replace(/ \(.*\)/, '')} ${d.partner.name}`, euVatId: eu || undefined, dueDate: sign * credit > 0 && dec(tot.gross).gt(0) ? d.dueDate : undefined })
+    if (!a.eq(0)) out.push({ amount: m2(a), account: debtor, contra: account(key), date: on, ref: s.number, text: `${label}${DOC_TYPES[d.kind].titleDe.replace(/ \(.*\)/, '')} ${d.partner.name}`, euVatId: eu || undefined, ...(far ? { key: '240', euVatId: far.land === 'GR' ? 'EL' : far.land, euRate: far.rate } : {}), dueDate: sign * credit > 0 && dec(tot.gross).gt(0) ? d.dueDate : undefined })
   }
   for (const g of tot.groups) {
     let rest = dec(g.basis).plus(dec(g.tax))
-    const same = d.lines.filter((l) => TAX[l.taxCase].category === g.category && TAX[l.taxCase].rate === g.rate)
+    const same = d.lines.filter((l) => taxOf(l.taxCase).category === g.category && taxOf(l.taxCase).rate === g.rate)
     if (d.kind === 'final' || d.kind === 'partial_final') {
       // Abzüge lösen die zuvor gebuchten erhaltenen Anzahlungen wieder auf.
       for (const l of same.filter((x) => x.deductionOf)) {
@@ -36,7 +36,7 @@ export function bookingsFor(s: Src, account: (k: AccountKey) => string, debtor: 
         push(m2(gross), advKey(l.taxCase)); rest = rest.minus(gross)
       }
     }
-    push(m2(rest), ADVANCE.has(d.kind) ? advKey(g.taxCase) : g.taxCase)
+    push(m2(rest), ADVANCE.has(d.kind) ? advKey(g.taxCase) : accountKey(g.taxCase), ADVANCE.has(d.kind) ? undefined : ossOf(g.taxCase))
   }
   return out
 }

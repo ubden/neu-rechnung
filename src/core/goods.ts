@@ -2,7 +2,7 @@ import type Big from 'big.js'
 import type { TaxCase } from './types.ts'
 import { codeKey, ownCode } from './barcode.ts'
 import { dec, m2, plain, r2 } from './calc.ts'
-import { TAX } from './tax.ts'
+import { taxOf } from './tax.ts'
 
 /** Was an einem Artikel für Regal, Etikett und Verkauf zählt */
 export interface Goods {
@@ -16,7 +16,7 @@ export interface Goods {
   /** Pfand mit Steuer, steht nach § 7 PAngV neben dem Preis und nie darin */
   deposit?: string
 }
-const factor = (t: TaxCase) => dec(TAX[t].rate).plus(100).div(100)
+const factor = (t: TaxCase) => dec(taxOf(t).rate).plus(100).div(100)
 export const grossOf = (net: string | Big, t: TaxCase): string => m2(r2(dec(String(net)).times(factor(t))))
 /** Vier Nachkommastellen reichen, damit der Endpreis beim Zurückrechnen wieder herauskommt. */
 export const netOf = (gross: string | Big, t: TaxCase): string => plain(dec(String(gross)).div(factor(t)).round(4))

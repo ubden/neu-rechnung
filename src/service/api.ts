@@ -22,6 +22,8 @@ import type { ImportKind, Mapping } from '../core/csv.ts'
 import { importCsv, previewCsv } from './csvimport.ts'
 import { cardAnswer, cardCan, cardCheck, cardClose, cardConnect, cardConnectSumUp, cardDevice, cardFind, cardOff, cardOp, cardPending, cardSet, cardSlip, cardStart, cardStop, cardTest } from './cards.ts'
 import { drawerAfter, drawerOpen } from './drawer.ts'
+import { ossExport, ossReport } from './oss.ts'
+import { shopBill, shopConnect, shopDraft, shopFile, shopOff, shopProducts, deliver, shopRefund, shopRefundDraft, shopRefundSkip, shopRows, shopSend, shopSent, shopSet, shopSettled, shopSkip, shopState, shopSync, shopView } from './shops.ts'
 import { cloudConnect, cloudFind, cloudOff, cloudRelink, cloudRestore, cloudRun, cloudState, rescueFile, rescueSaved, type CloudInput } from './cloud.ts'
 import { addFiles, deleteFile, extraFile, getExtras, saveNote, setFileSend } from './extras.ts'
 import { deleteDesign, keepLabelPrefs, labels, listDesigns, saveDesign, type LabelRequest } from './labels.ts'
@@ -34,7 +36,8 @@ import { closingPdf, pinPdf, slipPdf, tillExport, tillNotice } from './tillexpor
 import type { MeasureData } from '../core/measure.ts'
 import type { LabelDesign } from '../core/labels.ts'
 import { computeTotals } from '../core/calc.ts'
-import type { BankCreate, BankItem, CardInput, EntryInput, MailSettings, Prefs, ProductRow, TillMove, TimeInput, Timer } from './types.ts'
+import type { ShopId } from '../shops/order.ts'
+import type { BankCreate, BankItem, CardInput, EntryInput, MailSettings, Prefs, ProductRow, ShopInput, TillMove, TimeInput, Timer } from './types.ts'
 
 /** Was die Umgebung bereitstellt: Dateidialoge und das Öffnen von Links. */
 export interface Host {
@@ -55,7 +58,7 @@ export interface PrinterInfo { name: string; label: string; isDefault: boolean }
 type PrintUse = keyof Prefs['printers']
 /** Seitengröße der ersten Seite in Millimetern */
 const paperOf = (pdf: Uint8Array): { width: number; height: number } => { const x = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(Buffer.from(pdf).toString('latin1')); return x ? { width: Number(x[1]) / 2.834645669, height: Number(x[2]) / 2.834645669 } : { width: 210, height: 297 } }
-const LINKS = /^https:\/\/(hub\.fiskaly\.com|www\.elster\.de|github\.com|www\.gesetze-im-internet\.de|www\.bundesbank\.de|e-rechnung-bund\.de|xeinkauf\.de|www\.datev\.de|docs\.(hetzner|ionos|ovhcloud|wasabi)\.com|docs\.aws\.amazon\.com|me\.sumup\.com|www\.epson\.de)\//
+const LINKS = /^https:\/\/(hub\.fiskaly\.com|www\.elster\.de|github\.com|www\.gesetze-im-internet\.de|www\.bundesbank\.de|e-rechnung-bund\.de|xeinkauf\.de|www\.datev\.de|docs\.(hetzner|ionos|ovhcloud|wasabi)\.com|docs\.aws\.amazon\.com|me\.sumup\.com|www\.epson\.de|(dev|admin)\.shopify\.com|shopify\.dev|sellercentral(-europe)?\.amazon\.(de|com)|solutionproviderportal\.amazon\.com|developer-docs\.amazon|www\.bzst\.de)\//
 
 /** Vollständige Schnittstelle zwischen Oberfläche und Dienst. Nur diese Namen sind von außen aufrufbar. */
 export function createApi(app: App, host: Host, hub?: Companies) {
@@ -121,7 +124,7 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     suppliers: () => suppliers(app), entryGaps: (x: Parameters<typeof gaps>[1]) => gaps(app, x), entryFrom: (incomingId: number) => draftFromIncoming(app, incomingId), entryWaiting: () => waiting(app).length, entryBook: () => bookWaiting(app),
     profit: (year: number) => profit(app, year), profitExport: async (year: number, as: 'pdf' | 'csv') => file(await profitExport(app, year, as)),
 
-    mail: () => mailSettings(app), mailSave: (s: MailSettings, pw?: { smtp?: string; imap?: string }) => saveMailSettings(app, s, pw),
+    mail: () => mailSettings(app), mailSave: async (s: MailSettings, pw?: { smtp?: string; imap?: string }) => { const x = await saveMailSettings(app, s, pw); /* Was auf ein richtiges Passwort gewartet hat, geht jetzt hinaus. */ if (shopState(app).links.some((l) => l.shop === 'shopify' && l.hold)) void deliver(app); return x },
     mailTestSmtp: (s: MailSettings, pw?: string) => checkSmtp(app, s, pw), mailTestImap: (s: MailSettings, pw?: string) => checkImap(app, s, pw),
     mailDraft: (ref: { docId?: number; dunningId?: number }) => mailDraft(app, ref), mailSend: (m: Parameters<typeof sendDocument>[1]) => sendDocument(app, m), mailFetch: () => fetchMail(app),
 
@@ -162,6 +165,11 @@ export function createApi(app: App, host: Host, hub?: Companies) {
 
     cardDevice: () => cardDevice(app), cardFind: () => cardFind(app), cardConnect: (x: { host: string; port: number; password?: string }) => cardConnect(app, x), cardConnectSumUp: (key: string, code: string) => cardConnectSumUp(app, key, code), cardSet: (x: { slips?: boolean; close?: boolean }) => cardSet(app, x), cardOff: () => cardOff(app), cardTest: () => cardTest(app), cardClose: (auto?: boolean) => cardClose(app, auto),
     cardStart: (x: CardInput) => cardStart(app, x), cardOp: (id: number) => cardOp(app, id), cardPending: () => cardPending(app), cardStop: (id: number) => cardStop(app, id), cardCheck: (id: number) => cardCheck(app, id), cardAnswer: (id: number, ok: boolean) => cardAnswer(app, id, ok), cardSlipPrint: async (id: number, merchant: boolean, printer?: string | null) => print((await cardSlip(app, id, merchant)).bytes, 'receipts', printer),
+
+    shops: () => shopState(app), shopConnect: (x: ShopInput) => shopConnect(app, x), shopSet: (shop: ShopId, x: { auto?: boolean; send?: boolean }) => shopSet(app, shop, x), shopOff: (shop: ShopId) => shopOff(app, shop), shopSync: () => shopSync(app), shopDeliver: () => deliver(app),
+    shopRows: (view: 'todo' | 'done', q?: string | null) => shopRows(app, view, q), shopBill: (id: number, early?: boolean) => shopBill(app, id, !!early), shopDraft: (id: number) => shopDraft(app, id), shopView: (id: number) => shopView(app, id), shopSkip: (ids: number[], on: boolean) => shopSkip(app, ids, on), shopSend: (id: number) => shopSend(app, id), shopSent: (id: number, day: string) => shopSent(app, id, day), shopSettled: (id: number) => shopSettled(app, id),
+    shopRefund: (id: number, ref: string, gross?: string | null) => shopRefund(app, id, ref, gross), shopRefundDraft: (id: number, ref: string, gross?: string | null) => shopRefundDraft(app, id, ref, gross), shopRefundSkip: (id: number, ref: string) => shopRefundSkip(app, id, ref),
+    shopFile: (bytes: Uint8Array) => shopFile(app, bytes), shopProducts: () => shopProducts(app), oss: (year: number, quarter: number) => ossReport(app, year, quarter), ossSave: (year: number, quarter: number) => file(ossExport(app, year, quarter)),
 
     dashboard: () => app.dashboard(), verify: () => app.db.verify(),
     backup: async () => { const p = await host.pickSave(`neu-rechnung-${localToday()}.nrbackup`); if (p) app.backup(p); return p },

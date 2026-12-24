@@ -5,7 +5,8 @@ import type { EFormat, Party, TaxCase } from '../../core/types.ts'
 import { isEmail } from '../../core/ids.ts'
 import { dec } from '../../core/calc.ts'
 import { basePrice, byCode, CONTENT, grossOf, netOf, shelf, type ContentUnit } from '../../core/goods.ts'
-import { TAX } from '../../core/tax.ts'
+import { ossCase, TAX, taxOf } from '../../core/tax.ts'
+import { abroadInEu, EU_RATES } from '../../core/eu-rates.ts'
 import { unitLabel, UNITS } from '../../core/units.ts'
 import { api } from '../api.ts'
 import { PartyFields } from '../forms.tsx'
@@ -33,11 +34,12 @@ export function Contacts() {
     {edit && <ContactDialog initial={edit} onClose={() => setEdit(null)} onSaved={() => setEdit(null)} />}
   </Page>
 }
-export const useTaxOptions = () => { const { taxLabel } = useT(); return (Object.keys(TAX) as TaxCase[]).map((k) => ({ value: k, label: taxLabel(k) })) }
+/** Steuerfälle zur Auswahl. Geht die Ware an ein anderes EU-Land, stehen dessen Sätze vorn. */
+export const useTaxOptions = (land?: string, used?: TaxCase) => { const { taxLabel } = useT(), far = abroadInEu(land) ? EU_RATES[land].map((r) => ossCase(land, r)) : []; return [...new Set<TaxCase>([...far, ...(Object.keys(TAX) as TaxCase[]), ...(used ? [used] : [])])].map((k) => ({ value: k, label: taxLabel(k) })) }
 /** Ohne die Handelsmodule bleibt das Formular so kurz wie vorher. */
 export function ProductDialog({ initial, state, onClose, onSaved }: { initial: Partial<ProductRow>; state: AppState; onClose: () => void; onSaved: (p: Product) => void }) {
   const { t, lang } = useT(), { busy, run } = useBusy(), tax = useTaxOptions(), [x, set] = useState<Partial<Product>>({ name: '', unit: 'C62', price: '', taxCase: state.company!.smallBusiness ? 'KU' : 'S19', ...initial })
-  const on = (m: 'stock' | 'labels' | 'quick_sale') => state.prefs.modules.includes(m), goods = on('stock') || on('labels') || on('quick_sale'), work = !!x.labor || state.prefs.modules.includes('measure'), taxed = dec(TAX[x.taxCase!].rate).gt(0), { data: all } = useLoad(() => (goods ? api.products() : Promise.resolve([])), [goods]), groups = [...new Set((all ?? []).map((p) => p.group).filter((g): g is string => !!g))], [unit, setUnit] = useState<ContentUnit>(x.content?.unit ?? 'GRM')
+  const on = (m: 'stock' | 'labels' | 'quick_sale') => state.prefs.modules.includes(m), goods = on('stock') || on('labels') || on('quick_sale'), work = !!x.labor || state.prefs.modules.includes('measure'), taxed = dec(taxOf(x.taxCase!).rate).gt(0), { data: all } = useLoad(() => (goods ? api.products() : Promise.resolve([])), [goods]), groups = [...new Set((all ?? []).map((p) => p.group).filter((g): g is string => !!g))], [unit, setUnit] = useState<ContentUnit>(x.content?.unit ?? 'GRM')
   const base = x.price ? basePrice({ price: x.price, gross: x.gross, taxCase: x.taxCase!, content: x.content }) : null, content = (qty: string, u: ContentUnit) => { setUnit(u); set({ ...x, content: dec(qty).gt(0) ? { qty, unit: u } : undefined }) }
   // Ein Scanner schickt nach dem Code ein Enter. Das darf den Artikel nicht schon speichern.
   const scanned = (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') { e.preventDefault(); const l = [...e.currentTarget.form ?? e.currentTarget.closest('.modal-body')!.querySelectorAll('input')] as HTMLElement[]; l[l.indexOf(e.currentTarget) + 1]?.focus() } }
@@ -48,7 +50,7 @@ export function ProductDialog({ initial, state, onClose, onSaved }: { initial: P
       {taxed && <Field label={t('p_gross')}>{(id) => <Num id={id} min={2} max={2} value={x.gross ?? (x.price ? grossOf(x.price, x.taxCase!) : '')} onChange={(v) => set({ ...x, gross: v || undefined, price: v ? netOf(v, x.taxCase!) : '' })} />}</Field>}
       <Field label={t('ed_unit')}>{(id) => <Select id={id} value={x.unit!} onChange={(v) => set({ ...x, unit: v })} options={UNITS.map((u) => ({ value: u.code, label: u[lang] }))} />}</Field>
       <Field label={t('ed_article')} optional>{(id) => <Text id={id} value={x.articleNo} onChange={(v) => set({ ...x, articleNo: v || undefined })} />}</Field>
-      <Field label={t('ed_taxcase')} className={taxed ? 'span2' : 'span3'}>{(id) => <Select id={id} value={x.taxCase!} onChange={(v) => set({ ...x, taxCase: v, ...(x.gross ? (dec(TAX[v].rate).gt(0) ? { price: netOf(x.gross, v) } : { price: x.gross, gross: undefined }) : {}) })} options={tax} />}</Field>
+      <Field label={t('ed_taxcase')} className={taxed ? 'span2' : 'span3'}>{(id) => <Select id={id} value={x.taxCase!} onChange={(v) => set({ ...x, taxCase: v, ...(x.gross ? (dec(taxOf(v).rate).gt(0) ? { price: netOf(x.gross, v) } : { price: x.gross, gross: undefined }) : {}) })} options={tax} />}</Field>
       {goods && <><Field label={t('p_gtin')} optional>{(id) => <Text id={id} inputMode="numeric" value={x.gtin} placeholder={t('p_gtin_ph')} onKeyDown={scanned} onChange={(v) => set({ ...x, gtin: v || undefined })} />}</Field>
       <Field label={t('p_content')} optional hint={base ? t('p_base', { d: `${fmtEur(base.price)} / ${unitLabel(base.unit, lang)}` }) : undefined}>{(id) => <div className="pair"><Num id={id} max={3} value={x.content?.qty} onChange={(v) => content(v, unit)} /><Select aria-label={t('ed_unit')} value={unit} onChange={(v) => content(x.content?.qty ?? '', v)} options={(Object.keys(CONTENT) as ContentUnit[]).map((u) => ({ value: u, label: unitLabel(u, lang) }))} /></div>}</Field>
       <Field label={t('p_deposit')} optional>{(id) => <Num id={id} min={2} max={2} value={x.deposit} onChange={(v) => set({ ...x, deposit: dec(v).gt(0) ? v : undefined })} />}</Field>

@@ -21,6 +21,7 @@ Desktop software for German e-invoices: write, validate, send and receive. Free,
 - **Quick sale**: scan or tap products, then sell by card, GiroCode or on invoice. Print on A4 or on 80 and 58 mm receipt paper; returns take a few clicks.
 - **Card terminal and cash drawer**: connect them once under Settings, Devices. The amount goes to the terminal by itself and the document appears once the payment went through, also for returns, cancellations and open invoices. If the connection drops, the app asks the terminal whether the payment was made. The drawer opens for cash.
 - **Cash register**, off until you need it: tap the banknote and see the change. Every transaction is signed by a TSE, either the Epson USB stick or microSD card or the fiskaly cloud, and the receipt carries the QR code. Includes float, cash expenses, daily closing, the details for registering with the tax office, the DSFinV-K 2.4 export with the TSE data and a cash book for DATEV. See [Limits](#limits) for the requirements.
+- **Online shops**, off until you need them: orders from Shopify and Amazon arrive by themselves. One click writes all invoices that are ready and e-mails them to the customers or uploads them to the customer’s Amazon account. Refunds become invoice corrections. Anything unclear is shown with the reason instead of being guessed. Sales to other EU countries use the VAT rate of the destination, with the figures for the OSS return. Amazon also works without a registration, using the report from Seller Central.
 - **Stock**: sales and delivery notes reduce stock, and a supplier's e-invoice can add to it. Count with a hand scanner, get a warning when goods run low, export an inventory list with values.
 - **Labels**: price tags with barcode, unit price (Grundpreis) and deposit for common A4 sheets and label printers. The app continues on partly used sheets. Design your own labels with the mouse.
 - **Time**: type "8-12, 13-16:30" or let the timer run. Customer, activity and rate are filled in from last time. Open time becomes an invoice with a timesheet attached in a few clicks, or a sheet for the customer to sign first.
@@ -49,7 +50,7 @@ The app runs the official KoSIT rules for XRechnung 3.0.2 (2026-08-31), the EN 1
 
 ## Data and privacy
 
-All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Windows). There is no telemetry, and the app connects only to your own mail server and, if you switch them on, to your own cloud storage, the TSE of the cash register and the card terminal. It searches your network for devices only when you click the button. The operating system encrypts mail passwords. Finalised documents are locked against changes, and a hash-chained log makes tampering detectable. Backups are up to you: choose a folder under Settings and the app makes a daily copy, or set up the cloud backup there. It is encrypted with AES-256 before upload, and only your recovery file can open it.
+All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Windows). There is no telemetry, and the app connects only to your own mail server and, if you switch them on, to your own cloud storage, the TSE of the cash register, the card terminal, and Shopify or Amazon. It searches your network for devices only when you click the button. The operating system encrypts mail passwords. Finalised documents are locked against changes, and a hash-chained log makes tampering detectable. Backups are up to you: choose a folder under Settings and the app makes a daily copy, or set up the cloud backup there. It is encrypted with AES-256 before upload, and only your recovery file can open it.
 
 ## Limits
 
@@ -61,9 +62,15 @@ All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Wi
 - The app does not read text on photos. Expenses are not part of the DATEV export yet.
 - Taking cash requires a certified security device (TSE) under [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html). The app supports the Epson TSE and the fiskaly cloud TSE; you sign the paid fiskaly contract yourself. The Epson USB stick goes into the computer and needs the Epson driver for Windows. Epson receipt printers with a network connection take the microSD version. Swissbit and Diebold Nixdorf TSEs do not work because their interfaces are not open.
 - **So far the cash register, TSEs, card terminals and cash drawer have only been tested against simulations, not real devices or accounts.** Try them in a separate test company first, with a fiskaly test key or an Epson developer TSE, and have your tax adviser look at the setup and the export before you record real cash. The DSFinV-K export was checked against the published specification, not with the tax authority’s audit software. Records from 2029 on require a newer version.
-- One register per company. Tips, vouchers, cash drawers and several cashiers are missing. The app is not connected to the card terminal: you type the amount there.
+- One register per company. Tips, vouchers and several cashiers are missing.
 - Card terminals must be on the network and offer the ZVT cash register interface, which your payment provider enables. The SumUp Solo works too. Terminals with only a serial or USB cable are not supported.
 - The cash drawer must be connected to the receipt printer. Drawers with their own USB port do not work.
+- **Shopify and Amazon have only been tested against simulations, not real accounts.** Start with a few orders and leave “Write invoices automatically” switched off at first.
+- Shopify requires your own app in the Dev Dashboard, the steps are shown in the app. It hands out orders of the last 60 days. A business customer’s VAT ID only comes along if it is stored in the customer record or the company location.
+- Automatic fetching from Amazon needs a Professional seller account and Amazon’s approval for names and addresses. Amazon decides on this itself and [requires](https://developer.amazonservices.com/policy-update-for-sp-api), among other things, an encrypted drive. If Amazon writes the invoices for you (VAT Calculation Service), do not use this module, or there will be two invoices.
+- For refunds Amazon only reports its own bookings. The app suggests the amount and you confirm it. Invoice corrections are not uploaded to Amazon.
+- Payouts and fees are not matched to the bank account, and no stock is reported back to Shopify. Orders are fetched while the app is open with that company.
+- Goods stored abroad, for example shipped by Amazon from Poland, are only presented for review. You file the OSS return yourself.
 - Labels and receipts are checked for size as PDF, but not on every label or receipt printer. Print a single label first. The old price and the lowest price of the last 30 days (§ 11 PAngV) come from the prices saved in the app.
 - Time entries are for billing customers. They do not replace the statutory record of employees' working hours.
 - Site measurement treats rooms as rectangles; enter slopes and other shapes as a calculation. The rules for not deducting small openings (VOB/C) only apply if VOB was agreed, and they differ by trade. The default deducts everything.
@@ -76,4 +83,4 @@ All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Wi
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Licensed under [Apache-2.0](LICENSE). Validation uses SaxonJS by Saxonica, which is free but not open source. All third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-DATEV, Epson, fiskaly, SumUp, ZUGFeRD and XRechnung are names of their respective owners. This project is not affiliated with them.
+Amazon, DATEV, Epson, fiskaly, Shopify, SumUp, ZUGFeRD and XRechnung are names of their respective owners. This project is not affiliated with them.

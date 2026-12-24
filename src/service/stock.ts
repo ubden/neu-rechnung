@@ -150,7 +150,7 @@ function replaced(app: App, x: { kind: DocKind; data: DocData }): Doc[] {
 /** Veränderung des Bestands durch einen Beleg, je Artikel. Funktioniert vor und nach dem Festschreiben gleich. */
 function effect(app: App, id: number, d: DocData, act: 'issue' | 'void' | 'restore'): Flow {
   const out: Flow = new Map()
-  if (STILL.has(d.kind) || !tracked(app).length) return out
+  if (STILL.has(d.kind) || d.noStock || !tracked(app).length) return out
   const find = finder(app), me: Doc = { id, kind: d.kind, lines: d.lines }
   if (d.kind === 'credit_note') {
     if (d.restock !== false) for (const l of d.lines) { const p = find(l); if (p) out.set(p.id, (out.get(p.id) ?? dec(0)).plus(toUnit(dec(l.qty), l.unit, p.unit))) }

@@ -2,7 +2,7 @@ import Big from 'big.js'
 import type { Company, DocData, DocRef, Party, Totals } from '../core/types.ts'
 import { computeTotals, dec, m2, netUnit, plain, r2 } from '../core/calc.ts'
 import { laborNote } from '../core/labor.ts'
-import { TAX } from '../core/tax.ts'
+import { taxOf } from '../core/tax.ts'
 import { DOC_TYPES, typeCode } from '../core/doctypes.ts'
 import { cleanIban, cleanVatId, formatIban } from '../core/ids.ts'
 
@@ -65,7 +65,7 @@ export function termsText(d: DocData, payable: string): string {
   const parts: string[] = []
   if (dec(payable).lt(0) || d.kind === 'credit_note') parts.push('Der Betrag wird erstattet oder verrechnet.')
   else if (d.payment === 'direct_debit') parts.push(`Der Betrag wird per SEPA-Lastschrift eingezogen${d.dueDate ? ` (Fälligkeit ${deDate(d.dueDate)})` : ''}.`)
-  else if (d.paidOn) parts.push(`${d.payment === 'cash' ? 'Bar bezahlt' : 'Bezahlt mit Karte'} am ${deDate(d.paidOn)}. Vielen Dank.`)
+  else if (d.paidOn) parts.push(`${d.payment === 'cash' ? 'Bar bezahlt' : d.paidBy ? `Bezahlt über ${d.paidBy}` : 'Bezahlt mit Karte'} am ${deDate(d.paidOn)}. Vielen Dank.`)
   else if (d.payment === 'card') parts.push('Betrag per Karte oder Online-Zahlung.')
   else if (d.payment === 'cash') parts.push('Zahlung in bar.')
   // Gutschrift nach § 14 Abs. 2 UStG: Hier zahlt der Aussteller an den Empfänger.
@@ -111,29 +111,29 @@ export function toSemantic(d: DocData, company: Company, number: string, target:
       note: l.deliveryNote ? `Lieferschein ${l.deliveryNote}` : undefined,
       qty: plain(qty), unit: l.unit, price: plain(price.abs()), net: tot.net,
       allowance: dec(tot.discount).eq(0) ? undefined : { amount: tot.discount, basis: m2(raw), pct: plain(l.discountPct ?? '0') },
-      category: TAX[l.taxCase].category, rate: TAX[l.taxCase].rate, periodStart: t(l.periodStart), periodEnd: t(l.periodEnd),
+      category: taxOf(l.taxCase).category, rate: taxOf(l.taxCase).rate, periodStart: t(l.periodStart), periodEnd: t(l.periodEnd),
     }
   })
 
   const allowances: SemAllowance[] = totals.allowances.map((a) => ({
     isCharge: false, amount: a.amount, pct: plain(d.docDiscountPct ?? '0'), reason: 'Rabatt',
     basis: m2(d.lines.filter((l) => l.taxCase === a.taxCase).reduce((s, l) => s.plus(byId.get(l.id)!.net), new Big(0))),
-    category: TAX[a.taxCase].category, rate: TAX[a.taxCase].rate,
+    category: taxOf(a.taxCase).category, rate: taxOf(a.taxCase).rate,
   }))
   if (!dec(totals.shipping).eq(0)) {
-    const st = TAX[d.shippingTaxCase ?? d.lines[0]?.taxCase ?? 'S19']
+    const st = taxOf(d.shippingTaxCase ?? d.lines[0]?.taxCase ?? 'S19')
     allowances.push({ isCharge: true, amount: totals.shipping, reason: 'Versandkosten', category: st.category, rate: st.rate })
   }
 
   const usedCases = [...new Set([...d.lines.map((l) => l.taxCase), ...(dec(totals.shipping).eq(0) ? [] : [d.shippingTaxCase ?? d.lines[0]?.taxCase ?? 'S19'])])]
   const groups = totals.groups.map((g) => {
-    const cases = usedCases.filter((c) => TAX[c].category === g.category && TAX[c].rate === g.rate)
+    const cases = usedCases.filter((c) => taxOf(c).category === g.category && taxOf(c).rate === g.rate)
     const needsReason = !['S', 'Z'].includes(g.category)
-    const texts = cases.map((c) => (c === 'E4' && d.exemptionText ? d.exemptionText : TAX[c].noteDe)).filter(Boolean)
+    const texts = cases.map((c) => (c === 'E4' && d.exemptionText ? d.exemptionText : taxOf(c).noteDe)).filter(Boolean)
     return {
       category: g.category, rate: g.rate, basis: g.basis, tax: g.tax,
       reason: needsReason ? texts.join('; ') : undefined,
-      vatex: needsReason && cases.length === 1 ? TAX[cases[0]].vatex : undefined,
+      vatex: needsReason && cases.length === 1 ? taxOf(cases[0]).vatex : undefined,
     }
   })
 

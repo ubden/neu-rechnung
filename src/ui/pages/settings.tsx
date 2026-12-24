@@ -11,13 +11,14 @@ import { LANGS, useT, type Key, type Lang } from '../i18n/index.ts'
 import type { Go } from '../app.tsx'
 import { CloudRestore, CloudSection } from './cloud.tsx'
 import { DevicesTab } from './devices.tsx'
+import { ShopsTab } from './shops.tsx'
 
-const TABS = ['company', 'modules', 'docs', 'mail', 'devices', 'look', 'backup', 'about'] as const
+const TABS = ['company', 'modules', 'docs', 'mail', 'devices', 'shops', 'look', 'backup', 'about'] as const
 type Tab = (typeof TABS)[number]
 export function SettingsPage({ state, go, tab: want }: { state: AppState; go: Go; tab?: string }) {
   const { t } = useT(), tab = (TABS.includes(want as Tab) ? want : 'company') as Tab
-  return <Page title={t('nav_settings')}><Segmented<Tab> label={t('nav_settings')} value={tab} onChange={(v) => go({ page: 'settings', tab: v })} options={TABS.map((v) => ({ value: v, label: t(`se_${v}` as Key) }))} />
-    {tab === 'company' ? <CompanyTab state={state} /> : tab === 'modules' ? <ModulesTab state={state} /> : tab === 'docs' ? <DocsTab state={state} /> : tab === 'mail' ? <MailTab /> : tab === 'devices' ? <DevicesTab state={state} go={go} /> : tab === 'look' ? <LookTab state={state} /> : tab === 'backup' ? <BackupTab state={state} /> : <AboutTab state={state} />}</Page>
+  return <Page title={t('nav_settings')}><Segmented<Tab> label={t('nav_settings')} value={tab} onChange={(v) => go({ page: 'settings', tab: v })} options={TABS.filter((v) => v !== 'shops' || v === tab || state.prefs.modules.includes('shops')).map((v) => ({ value: v, label: t(`se_${v}` as Key) }))} />
+    {tab === 'company' ? <CompanyTab state={state} /> : tab === 'modules' ? <ModulesTab state={state} /> : tab === 'docs' ? <DocsTab state={state} /> : tab === 'mail' ? <MailTab /> : tab === 'devices' ? <DevicesTab state={state} go={go} /> : tab === 'shops' ? <ShopsTab state={state} go={go} /> : tab === 'look' ? <LookTab state={state} /> : tab === 'backup' ? <BackupTab state={state} /> : <AboutTab state={state} />}</Page>
 }
 function CompanyTab({ state }: { state: AppState }) {
   const { t } = useT(), toast = useToast(), { busy, run } = useBusy(), [c, set] = useState(state.company!), p = { c, set }

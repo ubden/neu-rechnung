@@ -1,6 +1,6 @@
 import Big from 'big.js'
 import type { DocData, TaxCase, TaxGroup, Totals } from './types.ts'
-import { TAX } from './tax.ts'
+import { taxOf } from './tax.ts'
 
 Big.DP = 20
 Big.RM = Big.roundHalfUp
@@ -21,7 +21,7 @@ export const plain = (v: string | Big): string => {
 
 type Input = Pick<DocData, 'lines' | 'docDiscountPct' | 'shipping' | 'shippingTaxCase' | 'prices'>
 /** Einzelpreis mit Steuer. Zeilen ohne eigenen Endpreis werden aus dem Nettopreis hochgerechnet. */
-export const lineGross = (l: Pick<DocData['lines'][number], 'gross' | 'unitPrice' | 'taxCase'>): Big => (l.gross ? dec(l.gross) : dec(l.unitPrice).times(dec(TAX[l.taxCase].rate).plus(100)).div(100))
+export const lineGross = (l: Pick<DocData['lines'][number], 'gross' | 'unitPrice' | 'taxCase'>): Big => (l.gross ? dec(l.gross) : dec(l.unitPrice).times(dec(taxOf(l.taxCase).rate).plus(100)).div(100))
 /** Rechnet mit Endpreisen: Die Steuer wird je Satz aus der Summe herausgerechnet. So stimmt der Betrag immer mit dem Preisschild überein. */
 function grossTotals(d: Input): Totals {
   interface Part { tax: TaxCase; gross: Big; net: Big; off: Big }
@@ -30,13 +30,13 @@ function grossTotals(d: Input): Totals {
   const rows = d.lines.map((l) => {
     const raw = r2(dec(l.qty).times(lineGross(l))), gross = raw.minus(r2(raw.times(dec(l.discountPct)).div(100)))
     if (!l.optional) perCase.set(l.taxCase, (perCase.get(l.taxCase) ?? new Big(0)).plus(gross))
-    return { l, gross, p: l.optional ? { tax: l.taxCase, gross, net: r2(gross.minus(taxIn(gross, TAX[l.taxCase].rate))), off: new Big(0) } : part(l.taxCase, gross) }
+    return { l, gross, p: l.optional ? { tax: l.taxCase, gross, net: r2(gross.minus(taxIn(gross, taxOf(l.taxCase).rate))), off: new Big(0) } : part(l.taxCase, gross) }
   })
   const pct = dec(d.docDiscountPct), cuts = pct.gt(0) ? [...perCase].flatMap(([t, b]) => { const a = r2(b.times(pct).div(100)); return a.eq(0) ? [] : [part(t, a.neg())] }) : []
   const freight = r2(dec(d.shipping)), ship = freight.eq(0) ? undefined : part(d.shippingTaxCase ?? d.lines[0]?.taxCase ?? 'S19', freight)
-  const keys = [...new Set(parts.map((p) => `${TAX[p.tax].category}|${TAX[p.tax].rate}`))]
+  const keys = [...new Set(parts.map((p) => `${taxOf(p.tax).category}|${taxOf(p.tax).rate}`))]
   const groups: TaxGroup[] = keys.map((k) => {
-    const mine = parts.filter((p) => `${TAX[p.tax].category}|${TAX[p.tax].rate}` === k), { category, rate } = TAX[mine[0].tax], all = sum(mine.map((p) => p.gross)), tax = dec(taxIn(all, rate)), net = all.minus(tax)
+    const mine = parts.filter((p) => `${taxOf(p.tax).category}|${taxOf(p.tax).rate}` === k), { category, rate } = taxOf(mine[0].tax), all = sum(mine.map((p) => p.gross)), tax = dec(taxIn(all, rate)), net = all.minus(tax)
     // Die gerundeten Nettobeträge müssen zusammen genau das Netto der Gruppe ergeben. Fehlende Cents bekommen die Zeilen mit dem größten Rundungsrest.
     for (const p of mine) { const exact = p.gross.times(100).div(dec(rate).plus(100)); p.net = r2(exact); p.off = exact.minus(p.net) }
     const diff = net.minus(sum(mine.map((p) => p.net))), cent = new Big(diff.lt(0) ? '-0.01' : '0.01')
@@ -53,7 +53,7 @@ function grossTotals(d: Input): Totals {
   }
 }
 /** Nettoeinzelpreis zu einem Endpreis, wie ihn die E-Rechnung braucht */
-export const netUnit = (l: Pick<DocData['lines'][number], 'gross' | 'unitPrice' | 'taxCase'>): Big => lineGross(l).times(100).div(dec(TAX[l.taxCase].rate).plus(100)).round(6)
+export const netUnit = (l: Pick<DocData['lines'][number], 'gross' | 'unitPrice' | 'taxCase'>): Big => lineGross(l).times(100).div(dec(taxOf(l.taxCase).rate).plus(100)).round(6)
 
 /** Rechnet nach EN 16931: Zeilen auf 2 Stellen runden, Steuer je Steuergruppe berechnen. */
 export function computeTotals(d: Input): Totals {
@@ -90,16 +90,16 @@ export function computeTotals(d: Input): Totals {
   // Fälle mit gleicher Kategorie und gleichem Satz gehören in dieselbe Steuergruppe (BG-23).
   const merged = new Map<string, { taxCase: TaxCase; basis: Big }>()
   for (const [t, basis] of perCase) {
-    const key = `${TAX[t].category}|${TAX[t].rate}`
+    const key = `${taxOf(t).category}|${taxOf(t).rate}`
     const g = merged.get(key)
     if (g) g.basis = g.basis.plus(basis)
     else merged.set(key, { taxCase: t, basis })
   }
   let tax = new Big(0)
   const groups: TaxGroup[] = [...merged.values()].map(({ taxCase, basis }) => {
-    const t = r2(basis.times(TAX[taxCase].rate).div(100))
+    const t = r2(basis.times(taxOf(taxCase).rate).div(100))
     tax = tax.plus(t)
-    return { taxCase, category: TAX[taxCase].category, rate: TAX[taxCase].rate, basis: m2(basis), tax: m2(t) }
+    return { taxCase, category: taxOf(taxCase).category, rate: taxOf(taxCase).rate, basis: m2(basis), tax: m2(t) }
   }).sort((a, b) => Number(b.rate) - Number(a.rate))
 
   const net = lineNet.minus(docDiscount).plus(shipping)

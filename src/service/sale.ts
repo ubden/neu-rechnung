@@ -121,7 +121,7 @@ export function saleDay(app: App, date: string): SaleDay {
   const ids = new Map(app.db.all<{ id: number; pay: string; paper: number | null }>("SELECT id, json_extract(data, '$.payment') pay, json_extract(data, '$.paper') paper FROM documents WHERE status = 'final' AND date = ? AND json_extract(data, '$.sale') = 1", date).map((r) => [r.id, r.pay]))
   const docs = app.listDocs({ status: 'final', from: date, to: date }).filter((d) => ids.has(d.id)), sum = (f: (d: (typeof docs)[number]) => string) => m2(docs.reduce((s, d) => s.plus(dec(f(d))), dec(0)))
   const signed = (d: (typeof docs)[number]) => (d.kind === 'credit_note' ? m2(dec(d.gross).neg()) : d.gross)
-  const cards = app.db.all<{ amount: string }>("SELECT p.amount FROM payments p JOIN documents d ON d.id = p.doc_id WHERE p.voided = 0 AND p.type = 'payment' AND p.date = ? AND p.cash = 0 AND json_extract(d.data, '$.payment') IN ('card', 'cash')", date)
+  const cards = app.db.all<{ amount: string }>("SELECT p.amount FROM payments p JOIN documents d ON d.id = p.doc_id WHERE p.voided = 0 AND p.type = 'payment' AND p.date = ? AND p.cash = 0 AND json_extract(d.data, '$.payment') IN ('card', 'cash') AND json_extract(d.data, '$.paidBy') IS NULL", date)
   const cash = app.db.all<{ amount: string }>("SELECT amount FROM payments WHERE voided = 0 AND cash = 1 AND doc_id IS NOT NULL AND date = ?", date)
   return { date, sales: docs.map((d) => ({ id: d.id, number: d.number!, kind: d.kind, partner: d.partner, gross: signed(d), payment: ids.get(d.id) as 'card' | 'transfer' | 'cash', payStatus: d.payStatus })), total: sum(signed), cash: m2(cash.reduce((s, p) => s.plus(dec(p.amount)), dec(0))), card: m2(cards.reduce((s, p) => s.plus(dec(p.amount)), dec(0))), open: sum((d) => d.open) }
 }

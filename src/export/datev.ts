@@ -1,7 +1,9 @@
 /** DATEV-Format (EXTF 700, Kategorie 21, Buchungsstapel Version 13) nach developer.datev.de, Stand Dezember 2026. */
+import { dec } from '../core/calc.ts'
 export interface Booking {
   /** Betrag mit Vorzeichen, "119.00". Negative Beträge drehen Soll und Haben. */
   amount: string; account: string; contra: string; date: string; ref: string; ref2?: string; text: string; serviceDate?: string; euVatId?: string; dueDate?: string
+  /** Steuerschlüssel. Für Fernverkäufe über OSS 240, dann nennt `euVatId` nur das Land und `euRate` dessen Satz (DATEV-Dokument 1020263). */ key?: string; euRate?: string
 }
 export interface DatevHeader { consultant: string; client: string; fiscalYearStart: string; accountLength: number; from: string; to: string; chart: 'SKR03' | 'SKR04'; label: string; createdAt: Date }
 
@@ -49,6 +51,8 @@ export function bookingBatch(h: DatevHeader, bookings: Booking[]): Uint8Array {
     set('Konto', b.account); set('Gegenkonto (ohne BU-Schlüssel)', b.contra); set('Belegdatum', `${b.date.slice(8, 10)}${b.date.slice(5, 7)}`)
     set('Belegfeld 1', q(belegfeld(b.ref))); set('Belegfeld 2', q(belegfeld(b.ref2 ?? '', 12))); set('Buchungstext', q(b.text.slice(0, 60)))
     if (b.euVatId) set('EU-Land u. UStID (Bestimmung)', q(b.euVatId.slice(0, 15)))
+    if (b.key) set('BU-Schlüssel', q(b.key.padStart(4, '0')))
+    if (b.euRate) set('EU-Steuersatz (Bestimmung)', dec(b.euRate).toFixed(2).replace('.', ',').padStart(5, '0'))
     if (b.dueDate) set('Fälligkeit', dmy(b.dueDate))
     if (b.serviceDate) { set('Leistungsdatum', dmy(b.serviceDate)); set('Datum Zuord. Steuerperiode', dmy(b.serviceDate)) }
     set('Festschreibung', '0')

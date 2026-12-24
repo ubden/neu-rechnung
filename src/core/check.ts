@@ -1,6 +1,6 @@
 import type { Company, DocData, FieldIssue, ParsedInvoice, RuleMessage } from './types.ts'
 import { DOC_TYPES } from './doctypes.ts'
-import { TAX, needsPartnerVatId } from './tax.ts'
+import { needsPartnerVatId, ossOf, taxOf } from './tax.ts'
 import { computeTotals, dec } from './calc.ts'
 import { isBic, isEmail, isIban, isLeitwegId, isVatId } from './ids.ts'
 import { LEGAL } from './legal-rules.ts'
@@ -61,12 +61,16 @@ export function checkDraft(d: DocData, c: Company): FieldIssue[] {
   if (priced && cases.has('IC') && p.country === 'DE') err('partner.country', 'ic_country')
   if (priced && cases.has('EX') && p.country === 'DE') warn('partner.country', 'export_country')
   if (priced && cases.has('O') && cases.size > 1) err('lines', 'o_mixed')
-  if (priced && c.smallBusiness && !selfBilling && [...cases].some((x) => TAX[x].category === 'S')) err('lines', 'small_business_tax')
+  // Ein Fernverkauf geht in genau ein Land. Deutsche Steuer oder ein zweites Land gehören auf eine eigene Rechnung.
+  const oss = [...cases].map(ossOf), far = oss.find((x) => x)?.land
+  if (priced && far && [...cases].some((x, i) => (oss[i] ? oss[i].land !== far : taxOf(x).category === 'S'))) err('lines', 'oss_mixed')
+  if (priced && far && (d.deliverTo?.city ? d.deliverTo : p).country !== far) err('partner.country', 'oss_country')
+  if (priced && c.smallBusiness && !selfBilling && [...cases].some((x) => taxOf(x).category === 'S')) err('lines', 'small_business_tax')
   if (priced && !c.smallBusiness && !selfBilling && cases.has('KU')) err('lines', 'not_small_business')
 
   const totals = computeTotals(d)
   if (simple && dec(totals.gross).abs().gt(LEGAL.smallInvoiceLimit)) err('lines', 'small_limit')
-  if (simple && [...cases].some((x) => ['RC13B', 'IC', 'RC_EU'].includes(x))) err('kind', 'small_excluded')
+  if (simple && (far || [...cases].some((x) => ['RC13B', 'IC', 'RC_EU'].includes(x)))) err('kind', 'small_excluded')
   if (d.kind === 'final' && dec(totals.gross).lt(0)) warn('lines', 'final_negative')
   if (d.kind === 'credit_note' && dec(totals.gross).lt(0)) err('lines', 'credit_negative')
   if (d.kind === 'cancellation' && dec(totals.gross).gt(0)) err('lines', 'cancel_positive')

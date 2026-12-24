@@ -8,9 +8,12 @@ export type DocKind =
 
 export type EFormat = 'zugferd' | 'xrechnung-cii' | 'xrechnung-ubl' | 'pdf'
 
-export type TaxCase =
+export type HomeTaxCase =
   | 'S19' | 'S7' | 'Z0' | 'KU' | 'RC13B' | 'RC_EU' | 'IC' | 'EX' | 'E4'
   | 'MARGIN_USED' | 'MARGIN_ART' | 'MARGIN_ANTIQUE' | 'TRAVEL' | 'TRIANGLE' | 'O'
+/** Versand an Privatkunden in einem anderen EU-Land mit dessen Steuersatz, gemeldet über das One-Stop-Shop-Verfahren, z. B. "OSS:FR:20" */
+export type OssCase = `OSS:${string}:${string}`
+export type TaxCase = HomeTaxCase | OssCase
 
 export interface Party {
   name: string
@@ -139,10 +142,14 @@ export interface DocData {
   sale?: boolean
   /** Tag, an dem der Betrag schon bezahlt war, etwa mit Karte am Tresen */
   paidOn?: string
+  /** Womit bezahlt wurde, wenn es keine Karte am Tresen war, z. B. "PayPal" */
+  paidBy?: string
   /** Bon auf der Rolle statt A4, Breite in Millimetern */
   paper?: 80 | 58
   /** Rechnungskorrektur: Die Ware kommt zurück ins Lager. Ohne Angabe ja. */
   restock?: boolean
+  /** Die Ware lag in einem fremden Lager, etwa bei Amazon. Der eigene Bestand bleibt, wie er ist. */
+  noStock?: boolean
   till?: TillMark
   /** Bestätigung des angeschlossenen Kartengeräts */
   card?: CardNote

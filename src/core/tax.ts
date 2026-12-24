@@ -1,4 +1,4 @@
-import type { TaxCase } from './types.ts'
+import type { HomeTaxCase, OssCase, TaxCase } from './types.ts'
 
 export interface TaxCaseDef {
   /** UNCL5305 */
@@ -12,7 +12,7 @@ export interface TaxCaseDef {
   labelTr: string
 }
 
-export const TAX: Record<TaxCase, TaxCaseDef> = {
+export const TAX: Record<HomeTaxCase, TaxCaseDef> = {
   S19: { category: 'S', rate: '19', labelDe: '19 % USt.', labelTr: '%19 KDV' },
   S7: { category: 'S', rate: '7', labelDe: '7 % USt.', labelTr: '%7 KDV' },
   Z0: {
@@ -67,6 +67,22 @@ export const TAX: Record<TaxCase, TaxCaseDef> = {
     category: 'O', rate: '0', labelDe: 'Nicht steuerbar in Deutschland', labelTr: 'Almanya\'da vergiye tabi değil', vatex: 'VATEX-EU-O',
     noteDe: 'Nicht im Inland steuerbare Leistung', noteTr: 'Almanya\'da KDV\'ye tabi olmayan hizmet',
   },
+}
+
+export const ossCase = (land: string, rate: string): OssCase => `OSS:${land}:${rate}`
+/** Land und Satz eines Fernverkaufs, sonst nichts */
+export const ossOf = (t: string): { land: string; rate: string } | undefined => { const m = /^OSS:([A-Z]{2}):(\d+(?:\.\d+)?)$/.exec(t); return m ? { land: m[1], rate: m[2] } : undefined }
+const names = new Map<string, Intl.DisplayNames>()
+export const landName = (code: string, lang: 'de' | 'en' | 'tr' = 'de'): string => { let n = names.get(lang); if (!n) names.set(lang, n = new Intl.DisplayNames([lang], { type: 'region' })); try { return n.of(code) ?? code } catch { return code } }
+/** Regeln eines Steuerfalls. Fernverkäufe in andere EU-Länder entstehen aus Land und Satz. */
+export function taxOf(t: TaxCase): TaxCaseDef {
+  const o = ossOf(t)
+  if (!o) return TAX[t as HomeTaxCase]
+  const de = o.rate.replace('.', ',')
+  return {
+    category: 'S', rate: o.rate, labelDe: `${de} % USt. ${landName(o.land)} (OSS)`, labelTr: `%${de} KDV, ${landName(o.land, 'tr')} (OSS)`,
+    noteDe: `Umsatzsteuer des Bestimmungslandes ${landName(o.land)}, gemeldet über das One-Stop-Shop-Verfahren (§ 18j UStG)`, noteTr: `Varış ülkesi ${landName(o.land, 'tr')} KDV'si, One-Stop-Shop ile beyan edilir (§ 18j UStG)`,
+  }
 }
 
 export const needsPartnerVatId = (t: TaxCase) => ['RC13B', 'RC_EU', 'IC', 'TRIANGLE'].includes(t)

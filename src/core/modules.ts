@@ -1,9 +1,9 @@
 import type { DocKind } from './types.ts'
 
 /** Zuschaltbare Teile des Programms. Abschalten blendet nur aus, vorhandene Belege bleiben erhalten und erreichbar. */
-export const MODULES = ['quotes', 'orders', 'recurring', 'progress', 'self_billing', 'bank', 'expenses', 'stock', 'labels', 'quick_sale', 'time', 'measure', 'till'] as const
-/** Bleibt aus, bis es jemand ausdrücklich einschaltet. Eine Kasse mit Bargeld bringt Pflichten mit sich (TSE, Kassenmeldung). */
-export const OPT_IN: readonly ModuleId[] = ['till']
+export const MODULES = ['quotes', 'orders', 'recurring', 'progress', 'self_billing', 'bank', 'expenses', 'stock', 'labels', 'quick_sale', 'time', 'measure', 'shops', 'till'] as const
+/** Bleibt aus, bis es jemand ausdrücklich einschaltet. Eine Kasse mit Bargeld bringt Pflichten mit sich (TSE, Kassenmeldung), Onlineshops brauchen einen Zugang. */
+export const OPT_IN: readonly ModuleId[] = ['shops', 'till']
 export const USUAL: readonly ModuleId[] = MODULES.filter((m) => !OPT_IN.includes(m))
 export type ModuleId = (typeof MODULES)[number]
 

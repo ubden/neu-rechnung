@@ -20,6 +20,8 @@ if (custom) { mkdirSync(custom, { recursive: true }); app.setPath('userData', jo
 const tseUrl = /^http:\/\/127\.0\.0\.1:\d+$/.exec(arg('tse') ?? '')?.[0]
 // Nachgebaute Geräte auf diesem Rechner, nur zum Testen: --geraete=zvt:20007,epson:8009,sumup:5195
 const devices = arg('geraete') ? Object.fromEntries(arg('geraete')!.split(',').flatMap((x): [string, unknown][] => { const m = /^(zvt|epson|sumup):(\d{1,5})$/.exec(x); return m ? [[m[1], m[1] === 'sumup' ? `http://127.0.0.1:${m[2]}` : [Number(m[2])]]] : [] }).concat([['lan', false]])) as AppOptions['devices'] : undefined
+// Nachgebaute Onlineshops auf diesem Rechner, nur zum Testen: --shops=shopify:5190,amazon:5191
+const shops = arg('shops') ? Object.fromEntries(arg('shops')!.split(',').flatMap((x) => { const m = /^(shopify|amazon):(\d{1,5})$/.exec(x); return m ? [[m[1], `http://127.0.0.1:${m[2]}`]] : [] })) as AppOptions['shops'] : undefined
 // Datumsfelder zeigen so überall TT.MM.JJJJ. Das passt für Deutsch und Türkisch.
 app.commandLine.appendSwitch('lang', 'de')
 protocol.registerSchemesAsPrivileged([{ scheme: 'neu', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
@@ -188,7 +190,7 @@ else {
     const validator = new ValidatorClient(pathToFileURL(join(here, 'validator.mjs')), { rulesDir: join(resources, 'rules'), sefDir })
     try {
       mkdirSync(dataDir, { recursive: true })
-      service = new Companies({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets, tseUrl, devices, fetch: (u, i) => session.fromPartition('cloud', { cache: false }).fetch(u, i) }, host)
+      service = new Companies({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets, tseUrl, devices, shops, fetch: (u, i) => session.fromPartition('cloud', { cache: false }).fetch(u, i) }, host)
     } catch (e) {
       log(e)
       const newer = e instanceof AppError && e.code === 'db_newer'

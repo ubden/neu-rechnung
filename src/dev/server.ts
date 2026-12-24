@@ -19,6 +19,8 @@ const options = {
   tseUrl: process.env.NR_TSE ?? 'http://127.0.0.1:5198',
   // Dasselbe gilt für Kartengeräte und USB-TSE: nur die Nachbauten aus scripts/dev-devices.ts.
   devices: { zvt: [5196], epson: [5194], sumup: 'http://127.0.0.1:5195', lan: false as const },
+  // Und für Onlineshops: nur die Nachbauten aus scripts/dev-shops.ts.
+  shops: { shopify: 'http://127.0.0.1:5190', amazon: 'http://127.0.0.1:5191' },
   // Kein Schutz, nur für Testwerte. Das fertige Programm nutzt den Schlüsselspeicher des Betriebssystems.
   secrets: { encrypt: async (s: string) => `dev:${Buffer.from(s).toString('base64')}`, decrypt: async (s: string) => Buffer.from(s.slice(4), 'base64').toString() },
 }

@@ -21,6 +21,7 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 - **Schnellverkauf**: Artikel scannen oder antippen, dann mit Karte, GiroCode oder auf Rechnung verkaufen. Beleg auf A4 oder als Bon mit 80 und 58 mm, Rückgabe mit wenigen Klicks.
 - **Kartengerät und Kassenlade**: einmal unter Einstellungen, Geräte verbunden. Der Betrag geht von selbst ans Kartengerät, nach der Zahlung liegt der Beleg da, auch bei Rückgabe, Storno und offenen Rechnungen. Reißt die Verbindung ab, fragt das Programm das Gerät, ob bezahlt wurde. Die Lade springt bei Bargeld auf.
 - **Kasse mit Bargeld**, ausgeschaltet, bis jemand sie braucht: Schein antippen, das Rückgeld steht da. Jeder Vorgang wird von einer TSE signiert, wahlweise vom USB-Stick oder der microSD-Karte von Epson oder aus der Cloud von fiskaly. Der Bon trägt den QR-Code. Dazu Wechselgeld, Barausgaben, Tagesabschluss, die Angaben für die Meldung beim Finanzamt, der Export nach DSFinV-K 2.4 mit den TSE-Daten und das Kassenbuch für DATEV. Voraussetzungen stehen unter [Grenzen](#grenzen).
+- **Onlineshops**, ausgeschaltet, bis jemand sie braucht: Bestellungen aus Shopify und Amazon kommen von selbst. Ein Klick schreibt alle fertigen Rechnungen, schickt sie per E-Mail an die Kunden oder lädt sie ins Kundenkonto bei Amazon. Aus Erstattungen werden Rechnungskorrekturen. Was unklar ist, legt das Programm mit Begründung vor, statt zu raten. Verkauf in andere EU-Länder mit den Steuersätzen des Bestimmungslandes und den Zahlen für die OSS-Meldung. Für Amazon geht es auch ohne Anmeldung, mit dem Bericht aus Seller Central.
 - **Lager**: Verkauf und Lieferschein buchen den Bestand ab, die E-Rechnung des Lieferanten bucht ihn auf Wunsch zu. Bestand zählen mit dem Handscanner, Meldung bei knapper Ware, Inventarliste mit Warenwert.
 - **Etiketten**: Preisschilder mit Strichcode, Grundpreis und Pfand, für gängige A4-Bogen und Etikettendrucker. Angefangene Bogen druckt das Programm dort weiter, wo noch Platz ist. Eigene Entwürfe entstehen mit der Maus.
 - **Zeiten**: „8-12, 13-16:30“ eintippen oder die Uhr mitlaufen lassen. Kunde, Tätigkeit und Stundensatz stehen vom letzten Mal schon da. Aus offenen Zeiten wird mit wenigen Klicks eine Rechnung mit Stundennachweis, auf Wunsch vorher ein Stundenzettel zum Unterschreiben.
@@ -68,7 +69,7 @@ Weitere Programme wie Java, Docker oder eine Datenbank sind nicht nötig. Für e
 | Gutschrift nach § 14 Abs. 2 UStG | 389 |
 | Angebot, Auftragsbestätigung, Lieferschein, Proforma, Mahnung | keine Rechnung, nur PDF |
 
-Steuerfälle: 19 %, 7 %, 0 % (§ 12 Abs. 3), Kleinunternehmer (§ 19), Steuerschuldnerschaft des Leistungsempfängers (§ 13b), innergemeinschaftliche Lieferung, Ausfuhr, Befreiungen nach § 4, Differenzbesteuerung (§ 25a), Reiseleistungen (§ 25), Dreiecksgeschäft (§ 25b). Die vorgeschriebenen Hinweise setzt das Programm selbst.
+Steuerfälle: 19 %, 7 %, 0 % (§ 12 Abs. 3), Kleinunternehmer (§ 19), Steuerschuldnerschaft des Leistungsempfängers (§ 13b), innergemeinschaftliche Lieferung, Ausfuhr, Befreiungen nach § 4, Differenzbesteuerung (§ 25a), Reiseleistungen (§ 25), Dreiecksgeschäft (§ 25b), Fernverkauf mit One-Stop-Shop (§ 18j). Die vorgeschriebenen Hinweise setzt das Programm selbst.
 
 ![Fünf Vorlagen](docs/images/de-vorlagen.png)
 
@@ -76,9 +77,10 @@ Steuerfälle: 19 %, 7 %, 0 % (§ 12 Abs. 3), Kleinunternehmer (§ 19), Steuersch
 
 Es laufen die amtlichen Regeln der KoSIT für XRechnung 3.0.2 (Stand 31.08.2026) mit den EN-16931-Regeln 1.3.16, dazu die XML-Schemas. Alles geschieht auf dem eigenen Rechner.
 
-Stand 24.12.2026:
+Stand 25.12.2026:
 
 - 108 von 108 erzeugten Beispielrechnungen über alle Belegarten und Steuerfälle bestehen auch den [amtlichen KoSIT-Validator](https://github.com/itplr-kosit/validator).
+- 8 von 8 E-Rechnungen aus nachgebauten Shop-Bestellungen bestehen den KoSIT-Validator und veraPDF.
 - Die offizielle XRechnung-Testsuite läuft ohne Fehlalarm durch.
 - 9 von 9 Beispiel-PDFs bestehen veraPDF als PDF/A-3b.
 
@@ -92,8 +94,8 @@ Alles liegt in einem Ordner auf dem eigenen Rechner:
 | macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
 | Linux | `~/.config/Neu-Rechnung/Daten` |
 
-- Keine Telemetrie. Verbindungen gehen nur zum eigenen Mailserver und, falls eingeschaltet, zum eigenen Cloud-Speicher, zur TSE der Kasse und zum Kartengerät. Geräte im eigenen Netz sucht das Programm nur auf Knopfdruck.
-- Mail-Passwörter verschlüsselt das Betriebssystem. Sie gelten nur auf diesem Rechner und müssen nach einem Umzug neu eingegeben werden.
+- Keine Telemetrie. Verbindungen gehen nur zum eigenen Mailserver und, falls eingeschaltet, zum eigenen Cloud-Speicher, zur TSE der Kasse, zum Kartengerät und zu Shopify oder Amazon. Geräte im eigenen Netz sucht das Programm nur auf Knopfdruck.
+- Mail-Passwörter und Zugänge zu Diensten verschlüsselt das Betriebssystem. Sie gelten nur auf diesem Rechner und müssen nach einem Umzug neu eingegeben werden.
 - Festgeschriebene Belege, Zahlungen und empfangene Dateien sind gegen Ändern und Löschen gesperrt. Ein verkettetes Protokoll macht Eingriffe in die Datenbank erkennbar.
 - **Die Sicherung ist Ihre Aufgabe.** Unter Einstellungen → Sicherung einen Ordner auf einem zweiten Laufwerk wählen, dann entsteht täglich eine Kopie. Oder dort „In der Cloud sichern“ einrichten: Die Daten werden vor dem Hochladen mit AES-256 verschlüsselt, der Schlüssel bleibt bei Ihnen. Ohne die Rettungsdatei kann niemand die Sicherung öffnen, bewahren Sie sie deshalb getrennt vom Rechner auf.
 
@@ -101,7 +103,7 @@ Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md)
 
 ## Grenzen
 
-- Das Programm ist keine Steuerberatung und nicht nach GoBD zertifiziert. Die Rechtslage ist mit Stand 24.12.2026 eingearbeitet. Lassen Sie Ihren Ablauf von einer Steuerberatung prüfen.
+- Das Programm ist keine Steuerberatung und nicht nach GoBD zertifiziert. Die Rechtslage ist mit Stand 25.12.2026 eingearbeitet. Lassen Sie Ihren Ablauf von einer Steuerberatung prüfen.
 - Microsoft 365 und Outlook.com erlauben keinen Abruf mit Passwort. Solche Rechnungen als Datei speichern und in den Eingang ziehen.
 - Der DATEV-Export folgt der veröffentlichten Formatbeschreibung (EXTF 700). Er enthält Ausgangsrechnungen, aber keine Gutschriften nach § 14 Abs. 2 UStG und keine Eingangsrechnungen. Machen Sie vor dem ersten echten Einsatz einen Probeimport mit Ihrer Kanzlei.
 - Die Übersicht der Einnahmen und Ausgaben ist keine Steuererklärung und ersetzt keine Bilanz. Die Zeilennummern folgen den Vordrucken 2025 und 2026. Die private Nutzung eines Firmenwagens, Rücklagen und Sonderabschreibungen fehlen.
@@ -112,6 +114,12 @@ Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md)
 - Kartengeräte müssen am Netzwerk hängen und die ZVT-Schnittstelle für Kassen anbieten, die Ihr Zahlungsanbieter freischaltet. Außerdem geht der SumUp Solo. Geräte, die nur ein serielles oder USB-Kabel haben, werden nicht unterstützt.
 - Die Kassenlade muss am Bondrucker hängen. Laden mit eigenem USB-Anschluss gehen nicht.
 - Je Firma gibt es eine Kasse. Trinkgeld, Gutscheine und mehrere Kassierer fehlen.
+- **Shopify und Amazon sind bisher nur mit Nachbauten geprüft, nicht mit echten Konten.** Beginnen Sie mit wenigen Bestellungen und lassen Sie „Rechnungen von selbst schreiben“ zuerst ausgeschaltet.
+- Shopify verlangt eine eigene App im Dev Dashboard, die Anleitung steht im Programm. Es gibt Bestellungen der letzten 60 Tage heraus. Die USt-IdNr. eines Geschäftskunden kommt nur mit, wenn sie im Kundenkonto oder beim Firmenstandort hinterlegt ist.
+- Für den automatischen Abruf bei Amazon brauchen Sie ein Verkäuferkonto im Tarif „Professionell“ und die Freigabe von Amazon für Namen und Anschriften. Amazon entscheidet darüber selbst und [verlangt](https://developer.amazonservices.com/policy-update-for-sp-api) unter anderem ein verschlüsseltes Laufwerk. Schreibt Amazon die Rechnungen für Sie (Umsatzsteuerberechnungsservice), gehört dieses Modul nicht eingeschaltet, sonst gibt es zwei Rechnungen.
+- Bei Erstattungen nennt Amazon nur seine Buchungen. Den Betrag schlägt das Programm vor, Sie bestätigen ihn. Rechnungskorrekturen lädt es nicht zu Amazon hoch.
+- Auszahlungen und Gebühren der Shops gleicht das Programm nicht mit dem Bankkonto ab, und es meldet keinen Bestand an Shopify. Abgerufen wird, solange das Programm mit dieser Firma offen ist.
+- Ware in ausländischen Lagern, etwa beim Versand durch Amazon aus Polen, legt das Programm nur zur Prüfung vor. Die OSS-Meldung selbst geben Sie beim Bundeszentralamt für Steuern ab.
 - Etiketten und Bons sind als PDF maßhaltig geprüft, aber noch nicht auf jedem Etiketten- und Bondrucker. Drucken Sie zuerst ein einzelnes Etikett. Alter Preis und niedrigster Preis der letzten 30 Tage (§ 11 PAngV) beruhen auf den Preisen, die im Programm gespeichert waren.
 - Die Zeiten sind für die Abrechnung mit Kunden gedacht. Sie ersetzen keine Arbeitszeiterfassung für Beschäftigte.
 - Das Aufmaß rechnet Räume als Rechteck. Schrägen und andere Formen gibt man als Rechenweg ein. Die Regeln, nach denen kleine Öffnungen mitgerechnet werden (VOB/C), gelten nur, wenn die VOB vereinbart ist, und unterscheiden sich je Gewerk. Voreingestellt ist der volle Abzug.
@@ -128,4 +136,4 @@ Fehler und Wünsche bitte als [Issue](../../issues), ohne echte Rechnungs- oder 
 
 [Apache-2.0](LICENSE). Zum Prüfen nutzt das Programm SaxonJS von Saxonica, das kostenlos, aber nicht quelloffen ist. Alle Bestandteile Dritter stehen in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-DATEV, Epson, fiskaly, SumUp, ZUGFeRD und XRechnung sind Bezeichnungen ihrer jeweiligen Inhaber. Dieses Projekt ist mit ihnen nicht verbunden.
+Amazon, DATEV, Epson, fiskaly, Shopify, SumUp, ZUGFeRD und XRechnung sind Bezeichnungen ihrer jeweiligen Inhaber. Dieses Projekt ist mit ihnen nicht verbunden.

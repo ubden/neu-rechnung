@@ -117,7 +117,21 @@ Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die
 11. [Mit Kartengerät: Das Kartengerät (Anbieter, Terminal-ID) ist mit dem Programm verbunden. Der Beleg entsteht erst, wenn das Gerät die Zahlung bestätigt. Bleibt der Ausgang nach einem Verbindungsabbruch offen, prüft Person Anzeige oder Kartenbeleg und entscheidet im Programm, das Protokoll hält das fest. Die Kartenumsätze werden täglich mit dem Kassenschnitt des Geräts abgeglichen.]
 12. [Mit Kassenlade: Sie öffnet sich bei Bargeldvorgängen. Jedes Öffnen von Hand steht im Protokoll.]
 
-## 14. Änderungen
+## 14. Onlineshops
+
+[Nur ausfüllen, wenn das Modul „Onlineshops“ eingeschaltet ist.]
+
+1. Das Unternehmen verkauft über [Shopify, Adresse des Shops / Amazon]. Das Programm holt neue und geänderte Bestellungen [über die Schnittstelle, solange es läuft / aus dem Bericht, den Person wöchentlich aus Seller Central lädt]. Die Rechnungen schreibt allein dieses Programm. [Bei Amazon: Der Umsatzsteuerberechnungsservice ist ausgeschaltet.]
+2. Verschickte und bezahlte Bestellungen legt das Programm zur Rechnung vor. [Person] schreibt sie [täglich] fest. [Oder: Rechnungen schreibt das Programm von selbst, sobald eine Bestellung verschickt und nichts zu klären ist.] Jede Bestellung führt zu höchstens einer Rechnung, die Bestellnummer steht darauf.
+3. Bestellungen mit offenen Fragen, zum Beispiel abweichende Steuer, fehlende Anschrift oder Versand aus dem Ausland, prüft [Person]. Das Programm nennt den Grund und schreibt solche Rechnungen nie von selbst.
+4. Rechnungen gehen [per E-Mail an die Adresse aus der Bestellung / in das Kundenkonto bei Amazon]. Schlägt das fehl, erscheint die Bestellung wieder in der Liste.
+5. Erstattungen meldet der Shop. [Person] schreibt daraus eine Rechnungskorrektur mit Bezug auf die Rechnung. Bei Amazon vergleicht [Person] den vorgeschlagenen Betrag vorher mit Seller Central.
+6. Nennt ein Bericht keinen Versandtag, trägt [Person] ihn ein oder bestätigt den geschätzten Tag. Er steht als Lieferdatum auf der Rechnung.
+7. [Bei Verkauf an Privatkunden in anderen EU-Ländern: Das Unternehmen nutzt seit Datum das One-Stop-Shop-Verfahren. Die Zahlen je Land und Steuersatz gibt Person vierteljährlich aus dem Programm aus und meldet sie beim Bundeszentralamt für Steuern. Die Aufzeichnungen dazu werden zehn Jahre aufbewahrt (§ 22 Abs. 1 UStG).]
+8. Kundendaten von Bestellungen ohne Rechnung entfernt das Programm nach 30 Tagen. [Verträge zur Auftragsverarbeitung und das Verzeichnis der Verarbeitungstätigkeiten mit der Datenschutzberatung klären.]
+9. Auszahlungen und Gebühren von [Shopify / Amazon] gleicht [Person] [monatlich] mit den Rechnungen und dem Bankkonto ab.
+
+## 15. Änderungen
 
 | Datum | Version | Änderung | Name |
 |---|---|---|---|

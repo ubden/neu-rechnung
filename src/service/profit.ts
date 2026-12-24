@@ -3,6 +3,7 @@ import type { DocData, DocKind, Lang3, TaxCase } from '../core/types.ts'
 import { computeTotals, dec, localToday, m2, r2 } from '../core/calc.ts'
 import { CATEGORIES, category, effectiveYear, entryTitle, formYear, rowIn, type CategoryId } from '../core/categories.ts'
 import { DOC_TYPES } from '../core/doctypes.ts'
+import { ossOf } from '../core/tax.ts'
 import { corporate } from '../core/legal-rules.ts'
 import { profitPdf } from '../pdf/profit.ts'
 import type { App } from './app.ts'
@@ -23,7 +24,8 @@ const ROWS: Record<number, Lang3> = {
 }
 interface Doc { id: number; kind: DocKind; number: string; date: string; partner: string; data: DocData }
 interface Part { row: number; gross: Big; tax: Big; margin: boolean }
-const rowOf = (t: TaxCase, rate: string): number => (t === 'KU' ? 12 : rate !== '0' || t.startsWith('MARGIN') || t === 'TRAVEL' ? 15 : 16)
+/** Fernverkäufe (OSS) sind im Bestimmungsland steuerbar und nicht hier, ihre Steuer ist trotzdem vereinnahmt. */
+const rowOf = (t: TaxCase, rate: string): number => (t === 'KU' ? 12 : ossOf(t) ? 16 : rate !== '0' || t.startsWith('MARGIN') || t === 'TRAVEL' ? 15 : 16)
 function partsOf(d: Doc, sign: 1 | -1 = 1): Map<string, Part> {
   const out = new Map<string, Part>()
   for (const g of computeTotals(d.data).groups) { const row = d.kind === 'self_billing' ? 29 : rowOf(g.taxCase, g.rate); out.set(`${row}|${g.rate}`, { row, gross: dec(g.basis).plus(g.tax).times(sign), tax: dec(g.tax).times(sign), margin: g.taxCase.startsWith('MARGIN') || g.taxCase === 'TRAVEL' }) }

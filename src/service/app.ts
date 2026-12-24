@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import type { Company, DocData, DocKind, FieldIssue, Party, RuleMessage, ValidationReport } from '../core/types.ts'
+import { ossOf } from '../core/tax.ts'
 import { addDays, computeTotals, dec, localToday, m2 } from '../core/calc.ts'
 import { checkDraft } from '../core/check.ts'
 import { DOC_TYPES } from '../core/doctypes.ts'
@@ -28,6 +29,7 @@ import type { Fetch, SyncFolder } from '../cloud/store.ts'
 import { cloudNotice } from './cloud.ts'
 import { cardDevice } from './cards.ts'
 import { followUp, type SourceDoc } from './followup.ts'
+import { shopCount, shopDone, shopFault, shopHold } from './shops.ts'
 import { beforeCompany, beforePrefs, tillFlag, tillForget, tillReady } from './till.ts'
 import { timer } from './times.ts'
 import { copyWork, releaseLines, worksheets, workState } from './work.ts'
@@ -49,6 +51,8 @@ export interface AppOptions {
   tseUrl?: string
   /** Nachgebaute Geräte auf diesem Rechner, nur zum Entwickeln und Testen: Anschlüsse von Kartengerät und Epson-Dienst, Adresse der SumUp-Schnittstelle. Das eigene Netz bleibt dabei unberührt. */
   devices?: { zvt?: number[]; epson?: number[]; sumup?: string; lan?: false }
+  /** Nachgebaute Shops auf diesem Rechner, nur zum Entwickeln und Testen */
+  shops?: { shopify?: string; amazon?: string }
 }
 /** Ergänzt einen Beleg beim Festschreiben. `patch` läuft vor dem Erzeugen der Dateien, `commit` in derselben Transaktion wie der Beleg. */
 export interface FinalHook { patch(number: string): Promise<Partial<DocData>>; commit(id: number, number: string): void }
@@ -85,7 +89,7 @@ export class App {
   state(): AppState {
     const company = this.setting<Company>('company') ?? null
     const n = (s: string) => Number(this.db.get<{ n: number }>(s)!.n), prefs = this.prefs()
-    return { setup: !!company, company, cloud: cloudNotice(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, timer: timer(this), till: tillFlag(this), card: cardDevice(this)?.provider ?? null, companies: [] }
+    return { setup: !!company, company, cloud: cloudNotice(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, shopOpen: company && prefs.modules.includes('shops') ? shopCount(this) : 0, shopFault: prefs.modules.includes('shops') ? shopFault(this) : null, shopHold: prefs.modules.includes('shops') ? shopHold(this) : null, timer: timer(this), till: tillFlag(this), card: cardDevice(this)?.provider ?? null, companies: [] }
   }
   saveCompany(c: Company): Company {
     if (!c.name?.trim()) throw new AppError('required', 'name')
@@ -288,7 +292,7 @@ export class App {
     const self = d.kind === 'self_billing'
     const ob = obligation({
       supplyDate: d.serviceDate ?? d.periodEnd ?? d.date, issueDate: d.date, gross: Math.abs(Number(totals.gross)), sellerCountry: self ? d.partner.country : c.country, buyerCountry: self ? c.country : d.partner.country,
-      buyerIsBusiness: self || !d.partner.isPrivate, smallBusiness: !self && c.smallBusiness, turnoverAbove800k: c.turnoverAbove800k, smallAmountExcluded: cases.some((x) => ['RC13B', 'IC', 'RC_EU'].includes(x)),
+      buyerIsBusiness: self || !d.partner.isPrivate, smallBusiness: !self && c.smallBusiness, turnoverAbove800k: c.turnoverAbove800k, smallAmountExcluded: cases.some((x) => ['RC13B', 'IC', 'RC_EU'].includes(x) || !!ossOf(x)),
     })
     if (DOC_TYPES[d.kind].isInvoice && d.eformat === 'pdf' && ob === 'mandatory') issues.push({ field: 'eformat', code: 'einvoice_required', severity: 'error' })
     for (const [i, r] of (d.preceding ?? []).entries()) {
@@ -366,7 +370,7 @@ export class App {
         const refs = new Set([...(d.preceding ?? []).map((r) => r.id), ...(d.sourceIds ?? [])].filter((x): x is number => x !== undefined && !!this.db.get("SELECT 1 FROM documents WHERE id = ? AND status = 'final'", x)))
         for (const ref of refs) this.db.run('INSERT INTO doc_links (doc_id, ref_id, kind) VALUES (?,?,?)', id, ref, d.kind)
         this.db.run("UPDATE documents SET status = 'final', data = ?, number = ?, net = ?, tax = ?, gross = ?, company = ?, report = ?, finalized_at = ? WHERE id = ?", data, num.number, t.net, t.tax, t.gross, JSON.stringify(snapshot), report ? JSON.stringify(report) : null, now, id)
-        moveForDoc(this, id, d)
+        moveForDoc(this, id, d); shopDone(this, id, d)
         this.db.audit('finalize', 'document', id, { number: num.number, kind: d.kind, gross: t.gross, hash: this.db.docHash(id) })
         hook?.commit(id, num.number)
       })

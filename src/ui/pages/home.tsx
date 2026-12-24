@@ -1,8 +1,9 @@
-import { CloudAlert, FilePlus2, Plus } from 'lucide-react'
+import { CloudAlert, FilePlus2, Plus, Unplug } from 'lucide-react'
 import { api } from '../api.ts'
 import { Badge, Button, Empty, fmtDate, fmtEur, listAmount, Page, useLoad } from '../ui.tsx'
 import { MonthChart } from '../chart.tsx'
 import { useT, type Key } from '../i18n/index.ts'
+import { SHOP_NAMES } from '../../shops/order.ts'
 import type { AppState } from '../../service/types.ts'
 import type { Go } from '../app.tsx'
 
@@ -11,6 +12,8 @@ export function Home({ state, go, onNew, onOther }: { state: AppState; go: Go; o
   if (!d) return null
   return <Page title={t('hello')} sub={new Intl.DateTimeFormat(locale, { dateStyle: 'full' }).format(new Date())}>
     {state.cloud && <div className="note warn"><CloudAlert size={18} aria-hidden /><span>{state.cloud.kind === 'late' ? t('cl_n_late', { n: state.cloud.days }) : t('cl_n_rescue')} <button type="button" className="link" onClick={() => go({ page: 'settings', tab: 'backup' })}>{t('cl_n_go')}</button></span></div>}
+    {!state.shopFault && state.shopHold && <div className="note warn"><Unplug size={18} aria-hidden /><span>{t('os_home_hold', { n: SHOP_NAMES[state.shopHold] })} <button type="button" className="link" onClick={() => go({ page: 'shops' })}>{t('os_home_go')}</button></span></div>}
+    {state.shopFault && <div className="note warn"><Unplug size={18} aria-hidden /><span>{t('os_home', { n: SHOP_NAMES[state.shopFault] })} <button type="button" className="link" onClick={() => go({ page: 'shops' })}>{t('os_home_go')}</button></span></div>}
     <div className="stats">
       <button type="button" className="stat" onClick={() => go({ page: 'open' })}><span>{t('dash_open')}</span><b>{fmtEur(d.open)}</b><span>{t('dash_invoices', { n: d.openCount })}</span></button>
       <button type="button" className={`stat${d.overdueCount ? ' bad' : ''}`} onClick={() => go({ page: 'open' })}><span>{t('dash_overdue')}</span><b>{fmtEur(d.overdue)}</b><span>{t('dash_invoices', { n: d.overdueCount })}</span></button>

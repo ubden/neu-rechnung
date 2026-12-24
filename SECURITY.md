@@ -12,7 +12,8 @@ Only the latest version gets fixes.
 - The interface is sandboxed, has no network access and can call only a fixed list of functions.
 - XML files are read without external entities or network access, and with size limits.
 - Mailbox access is read-only. TLS certificates are always checked.
-- Mail passwords are encrypted by the operating system (DPAPI, Keychain, Secret Service). Without a keyring on Linux, the app does not store them.
+- Mail passwords and the keys for connected services (shops, payment, cloud) are encrypted by the operating system (DPAPI, Keychain, Secret Service). Without a keyring on Linux, the app does not store them.
+- Shop access is limited to what invoicing needs. For Shopify it is read-only. Customer data of orders that never become an invoice is removed after 30 days.
 
 ## What it does not protect
 
