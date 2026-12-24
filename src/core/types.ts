@@ -1,0 +1,180 @@
+/** Zentrale Datentypen. Beträge und Mengen sind Dezimal-Strings ("1234.50"), niemals Fließkommazahlen. */
+
+export type DocKind =
+  | 'invoice' | 'recurring_invoice' | 'collective' | 'small'
+  | 'cancellation' | 'correction' | 'credit_note' | 'self_billing'
+  | 'partial' | 'prepayment' | 'part_invoice' | 'partial_final' | 'final'
+  | 'proforma' | 'quote'
+
+export type EFormat = 'zugferd' | 'xrechnung-cii' | 'xrechnung-ubl' | 'pdf'
+
+export type TaxCase =
+  | 'S19' | 'S7' | 'Z0' | 'KU' | 'RC13B' | 'RC_EU' | 'IC' | 'EX' | 'E4'
+  | 'MARGIN_USED' | 'MARGIN_ART' | 'MARGIN_ANTIQUE' | 'TRAVEL' | 'TRIANGLE' | 'O'
+
+export interface Party {
+  name: string
+  contactName?: string
+  street?: string
+  street2?: string
+  zip?: string
+  city?: string
+  country: string
+  vatId?: string
+  taxNumber?: string
+  email?: string
+  phone?: string
+  registerId?: string
+  customerNo?: string
+  /** Leitweg-ID für öffentliche Auftraggeber (BT-10) */
+  leitwegId?: string
+  iban?: string
+  bic?: string
+}
+
+export interface Company extends Party {
+  legalForm?: string
+  registerCourt?: string
+  managers?: string
+  website?: string
+  bankName?: string
+  accountHolder?: string
+  /** SEPA-Gläubiger-ID für Lastschriften */
+  creditorId?: string
+  smallBusiness: boolean
+  /** Vorjahresumsatz über 800.000 EUR (steuert nur Hinweise) */
+  turnoverAbove800k: boolean
+  logo?: string
+}
+
+export interface DocLine {
+  id: string
+  name: string
+  description?: string
+  articleNo?: string
+  qty: string
+  unit: string
+  unitPrice: string
+  discountPct?: string
+  taxCase: TaxCase
+  periodStart?: string
+  periodEnd?: string
+  deliveryNote?: string
+  /** Abzugszeile einer Abschlagsrechnung in der Schlussrechnung */
+  deductionOf?: string
+}
+
+export interface DocRef { id?: number; number: string; date: string }
+
+export interface Skonto { days: number; percent: string }
+
+export interface DocData {
+  kind: DocKind
+  /** Bauleistung: steuert die Codes 875/876/877 */
+  construction?: boolean
+  date: string
+  serviceDate?: string
+  periodStart?: string
+  periodEnd?: string
+  dueDate?: string
+  skonto?: Skonto
+  contactId?: number
+  /** Geschäftspartner: Empfänger, bei Gutschrift nach § 14 Abs. 2 der leistende Unternehmer */
+  partner: Party
+  deliverTo?: Party
+  lines: DocLine[]
+  docDiscountPct?: string
+  shipping?: string
+  shippingTaxCase?: TaxCase
+  buyerReference?: string
+  orderRef?: string
+  contractRef?: string
+  projectRef?: string
+  preceding?: DocRef[]
+  reason?: string
+  intro?: string
+  closing?: string
+  payment: 'transfer' | 'direct_debit' | 'cash' | 'card'
+  mandateRef?: string
+  exemptionText?: string
+  /** Hinweis auf zweijährige Aufbewahrungspflicht privater Bauherren */
+  retentionNotice?: boolean
+  validUntil?: string
+  eformat: EFormat
+  templateId: string
+  language: 'de' | 'de-tr'
+}
+
+export interface TaxGroup { taxCase: TaxCase; category: string; rate: string; basis: string; tax: string }
+
+export interface LineTotal { id: string; net: string; discount: string }
+
+export interface Totals {
+  lines: LineTotal[]
+  lineNet: string
+  docDiscount: string
+  shipping: string
+  allowances: { taxCase: TaxCase; amount: string }[]
+  net: string
+  tax: string
+  gross: string
+  payable: string
+  groups: TaxGroup[]
+}
+
+export interface FieldIssue { field: string; code: string; severity: 'error' | 'warning'; params?: Record<string, string> }
+
+export type Severity = 'fatal' | 'error' | 'warning' | 'information'
+
+export interface RuleMessage { rule: string; severity: Severity; text: string; location?: string; layer: 'format' | 'rule' | 'content' }
+
+export interface ValidationReport {
+  fileName?: string
+  sha256: string
+  checkedAt: string
+  syntax: 'CII' | 'UBL' | 'unknown'
+  profile: string
+  profileId: string
+  rulesVersion: string
+  /** true = E-Rechnung im Sinne § 14 Abs. 1 UStG (Format strukturell lesbar, Profil zulässig) */
+  isEInvoice: boolean
+  formatOk: boolean
+  rulesOk: boolean
+  contentOk: boolean
+  verdict: 'valid' | 'warnings' | 'content' | 'rules' | 'format' | 'not_einvoice'
+  messages: RuleMessage[]
+  durationMs: number
+}
+
+export interface ParsedInvoice {
+  syntax: 'CII' | 'UBL'
+  profileId: string
+  number: string
+  typeCode: string
+  date: string
+  dueDate?: string
+  serviceDate?: string
+  periodStart?: string
+  periodEnd?: string
+  currency: string
+  buyerReference?: string
+  orderRef?: string
+  preceding: DocRef[]
+  seller: Party
+  buyer: Party
+  notes: string[]
+  paymentTerms?: string
+  paymentMeans?: string
+  iban?: string
+  bic?: string
+  lines: { id: string; name: string; description?: string; qty: string; unit: string; price: string; net: string; category: string; rate?: string }[]
+  charges: { amount: string; reason?: string; isCharge: boolean }[]
+  groups: { category: string; rate?: string; basis: string; tax: string; reason?: string }[]
+  lineNet: string
+  net: string
+  tax: string
+  gross: string
+  prepaid: string
+  payable: string
+  attachments: { name: string; mime: string; size: number; base64: string }[]
+}

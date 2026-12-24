@@ -1,0 +1,6 @@
+node_modules/
+dist/
+build/sef/
+release/
+.dev-data/
+*.log
