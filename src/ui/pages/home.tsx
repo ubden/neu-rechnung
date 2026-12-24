@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { FilePlus2, Plus } from 'lucide-react'
+import { CloudAlert, FilePlus2, Plus } from 'lucide-react'
 import { api } from '../api.ts'
 import { Badge, Button, Empty, fmtDate, fmtEur, fmtNum, listAmount, Page, useLoad } from '../ui.tsx'
 import { useT, type Key } from '../i18n/index.ts'
@@ -26,6 +26,7 @@ export function Home({ state, go, onNew, onOther }: { state: AppState; go: Go; o
   const { t, locale } = useT(), { data: d } = useLoad(() => api.dashboard())
   if (!d) return null
   return <Page title={t('hello')} sub={new Intl.DateTimeFormat(locale, { dateStyle: 'full' }).format(new Date())}>
+    {state.cloud && <div className="note warn"><CloudAlert size={18} aria-hidden /><span>{state.cloud.kind === 'late' ? t('cl_n_late', { n: state.cloud.days }) : t('cl_n_rescue')} <button type="button" className="link" onClick={() => go({ page: 'settings', tab: 'backup' })}>{t('cl_n_go')}</button></span></div>}
     <div className="stats">
       <button type="button" className="stat" onClick={() => go({ page: 'open' })}><span>{t('dash_open')}</span><b>{fmtEur(d.open)}</b><span>{t('dash_invoices', { n: d.openCount })}</span></button>
       <button type="button" className={`stat${d.overdueCount ? ' bad' : ''}`} onClick={() => go({ page: 'open' })}><span>{t('dash_overdue')}</span><b>{fmtEur(d.overdue)}</b><span>{t('dash_invoices', { n: d.overdueCount })}</span></button>

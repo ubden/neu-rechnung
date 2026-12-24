@@ -17,6 +17,8 @@ import { BUILTIN_TEMPLATES, sanitizeTemplate, type Template } from '../pdf/templ
 import type { ValidationResult } from '../validation/validator.ts'
 import { exceeded, openLines, orderStatus, readChain } from './chain.ts'
 import { DEFAULT_PREFS } from './defaults.ts'
+import type { Fetch, SyncFolder } from '../cloud/store.ts'
+import { cloudNotice } from './cloud.ts'
 import { followUp, type SourceDoc } from './followup.ts'
 import { formatNumber, sequenceKey, validFormat } from './numbering.ts'
 import type { AppState, CheckResult, Contact, DocDetail, DocSummary, PayStatus, Prefs, Product } from './types.ts'
@@ -26,6 +28,9 @@ export const VERSION = '0.1.0'
 export interface Secrets { encrypt(s: string): Promise<string>; decrypt(s: string): Promise<string> }
 export interface AppOptions {
   dataDir: string; fontsDir: string; secrets: Secrets
+  /** Netzzugang der Cloud-Sicherung. Das fertige Programm nutzt den Netzdienst des Systems mit dessen Zertifikaten und Proxy. */
+  fetch?: Fetch
+  syncFolders?(): SyncFolder[]
   validate(bytes: Uint8Array, name?: string): Promise<ValidationResult>
 }
 type Series = keyof Prefs['numberFormats']
@@ -61,7 +66,7 @@ export class App {
   state(): AppState {
     const company = this.setting<Company>('company') ?? null
     const n = (s: string) => Number(this.db.get<{ n: number }>(s)!.n)
-    return { setup: !!company, company, prefs: this.prefs(), version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'") }
+    return { setup: !!company, company, cloud: cloudNotice(this), prefs: this.prefs(), version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'") }
   }
   saveCompany(c: Company): Company {
     if (!c.name?.trim()) throw new AppError('required', 'name')
@@ -394,10 +399,15 @@ export class App {
   }
 
   // ---- Sicherung ----
+  /** Vollständige, geprüfte Kopie der Datenbank */
+  snapshot(target: string): void {
+    rmSync(target, { force: true })
+    this.db.raw.prepare('VACUUM INTO ?').run(target); Db.check(target)
+  }
   backup(target: string): void {
     // Erst vollständig schreiben und prüfen, dann an den Zielnamen verschieben.
     const tmp = `${target}.${Date.now()}.tmp`
-    try { this.db.raw.prepare('VACUUM INTO ?').run(tmp); Db.check(tmp); renameSync(tmp, target) } finally { rmSync(tmp, { force: true }) }
+    try { this.snapshot(tmp); renameSync(tmp, target) } finally { rmSync(tmp, { force: true }) }
     this.setSetting('prefs', { ...this.prefs(), lastBackup: new Date().toISOString() })
   }
   /** Tägliche Kopie in den gewählten Ordner. Es werden nur eigene Dateien ab der 15. entfernt. */

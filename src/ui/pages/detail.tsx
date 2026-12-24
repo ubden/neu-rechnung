@@ -24,23 +24,25 @@ export function Detail({ d, state, go }: { d: DocDetail; state: AppState; go: Go
   const start = (k: DocKind) => (choices && k !== 'partial' ? setDlg({ pick: k }) : k === 'invoice' && others?.length ? setDlg('bundle') : follow(k))
   const saveFile = (id: number) => void run(async () => { const p = await api.artifactSave(id); if (p) toast.ok(t('file_saved', { p })) })
   const before = !inv, gone = d.payStatus === 'declined' || d.payStatus === 'cancelled', orders = kindOn('order', state.prefs.modules), done = d.payStatus === 'settled'
-  const canOrder = d.kind === 'quote' && orders && !gone, canDeliver = !gone && ((d.kind === 'order' && !done && d.payStatus !== 'delivered') || (d.kind === 'quote' && orders)), canBill = before && !gone && !(done && (d.kind === 'order' || d.kind === 'delivery'))
+  const used = ['settled', 'in_progress', 'delivered'].includes(d.payStatus), again = d.kind === 'quote' && done, canOrder = d.kind === 'quote' && orders && !gone, canDeliver = !gone && ((d.kind === 'order' && !done && d.payStatus !== 'delivered') || (d.kind === 'quote' && orders)), canBill = before && !gone && !(done && (d.kind === 'order' || d.kind === 'delivery'))
   return <div className="detail">
     <div className="paper"><PdfView bytes={file?.bytes} /></div>
     <aside>
       <section><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><h1>{d.number}</h1><Badge status={d.payStatus} /></div><p className="muted">{t(`k_${d.kind}` as Key)}, {fmtDate(d.date)}</p><p>{d.partner}</p>{d.kind !== 'delivery' && <p className="big">{fmtEur(d.gross)}</p>}{owed && <p className={d.payStatus === 'overdue' ? 'msg err' : 'muted'}>{d.open !== d.gross && `${t('open_amount')}: ${fmtEur(d.open)}. `}{d.dueDate && `${t('due')}: ${fmtDate(d.dueDate)}`}</p>}{d.dunningLevel > 0 && <p className="msg warn">{t(`dl_${d.dunningLevel}` as Key)}</p>}</section>
       <section className="stack">
         <Button kind="primary" icon={Mail} onClick={() => setDlg('send')}>{t('act_send')}</Button>
-        {canOrder && <Button icon={ClipboardCheck} busy={busy} onClick={() => start('order')}>{t('act_to_order')}</Button>}
+        {canOrder && !again && <Button icon={ClipboardCheck} busy={busy} onClick={() => start('order')}>{t('act_to_order')}</Button>}
         {canDeliver && d.kind === 'order' && <Button icon={Truck} busy={busy} onClick={() => start('delivery')}>{t('act_to_delivery')}</Button>}
-        {canBill && <Button icon={FileCheck2} busy={busy} onClick={() => start('invoice')}>{t(d.kind === 'quote' || d.kind === 'proforma' ? 'act_to_invoice' : 'act_to_bill')}</Button>}
+        {canBill && !again && <Button icon={FileCheck2} busy={busy} onClick={() => start('invoice')}>{t(d.kind === 'quote' || d.kind === 'proforma' ? 'act_to_invoice' : 'act_to_bill')}</Button>}
         {owed && <Button icon={Wallet} onClick={() => setDlg('pay')}>{t('act_pay')}</Button>}
         <div className="actions"><Button small icon={FileDown} onClick={() => saveFile(pdf.id)}>{t('act_pdf')}</Button>{xml && <Button small icon={FileCode2} onClick={() => saveFile(xml.id)}>{t('act_xml')}</Button>}
           <Menu kind="ghost" label={t('more')} items={[
             ...(live ? [{ label: t('act_cancel'), icon: Ban, onClick: () => follow('cancellation') }, { label: t('act_correct'), icon: PencilLine, onClick: () => follow('correction') }, { label: t('act_credit'), icon: Undo2, onClick: () => follow('credit_note') }] : []),
+            // Ist aus dem Angebot schon etwas entstanden, bleiben weitere Belege möglich, drängen sich aber nicht mehr auf.
+            ...(again ? [...(canOrder ? [{ label: t('act_to_order'), icon: ClipboardCheck, onClick: () => start('order') }] : []), { label: t('act_to_invoice'), icon: FileCheck2, onClick: () => start('invoice') }] : []),
             ...(canDeliver && d.kind === 'quote' ? [{ label: t('act_to_delivery'), icon: Truck, onClick: () => start('delivery') }] : []),
             ...(canBill && d.kind !== 'delivery' && kindOn('partial', state.prefs.modules) ? [{ label: t('act_to_partial'), icon: HandCoins, onClick: () => start('partial') }, { label: t('act_to_final'), icon: FileCheck2, onClick: () => start('final') }] : []),
-            ...(before ? [gone ? { label: t('act_reopen'), icon: RotateCcw, onClick: () => void run(() => api.docVoid(d.id, false)) } : { label: t(d.kind === 'quote' ? 'act_decline' : 'act_void'), icon: Ban, onClick: () => void run(() => api.docVoid(d.id, true)) }] : []),
+            ...(before && !used ? [gone ? { label: t('act_reopen'), icon: RotateCcw, onClick: () => void run(() => api.docVoid(d.id, false)) } : { label: t(d.kind === 'quote' ? 'act_decline' : 'act_void'), icon: Ban, onClick: () => void run(() => api.docVoid(d.id, true)) }] : []),
             ...(owed && d.kind !== 'self_billing' ? [{ label: t('act_dun'), icon: BellRing, onClick: () => go({ page: 'open' }) }] : []),
             ...(['invoice', 'self_billing', 'small'].includes(d.kind) && kindOn('recurring_invoice', state.prefs.modules) ? [{ label: t('act_recurring'), icon: Repeat, onClick: () => setDlg('repeat') }] : []),
             { label: t('act_copy'), icon: Copy, onClick: () => follow('copy') },

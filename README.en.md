@@ -2,7 +2,7 @@
 
 [Deutsch](README.md) | [Türkçe](README.tr.md) | **English**
 
-Desktop software for German e-invoices: write, validate, send and receive. Free, open source and local, with no cloud and no account. The user interface is in German; English and Turkish are available in the settings.
+Desktop software for German e-invoices: write, validate, send and receive. Free, open source and local, with no account. The user interface is in German; English and Turkish are available in the settings.
 
 ![Writing an invoice with a live PDF preview](docs/images/de-editor.png)
 
@@ -13,7 +13,12 @@ Desktop software for German e-invoices: write, validate, send and receive. Free,
 - **Receives invoices** from files, saved e-mails or your mailbox (IMAP, read-only).
 - **Sends invoices** through your own mail server (SMTP).
 - **Templates**: five ready layouts with logo, bank details and GiroCode (EPC QR), plus an editor with live preview.
-- **Quotes, open items, payment reminders and recurring invoices.**
+- **From quote to invoice**: quotes with optional items, order confirmations, delivery notes (partial deliveries too) and collective invoices. The app keeps track of what is still to be delivered and billed.
+- **Open items, payment reminders and recurring invoices.**
+- **Import from your old software**: customers and products from CSV or Excel, with columns recognised automatically.
+- **Modules**: switch off what you do not need and it disappears from the menu.
+- **Internal notes and attachments** on every document, CC and BCC, your own file names.
+- **Cloud backup**, if you want it: encrypted, daily, with ready entries for Hetzner, IONOS, OVHcloud, AWS and Wasabi, or through an existing OneDrive, Dropbox, Nextcloud or iCloud folder.
 - **DATEV export** (EXTF 700 posting batches for SKR03 and SKR04) and a ZIP archive of all documents.
 
 It covers standard, partial, prepayment, final, cancellation, correction, credit and self-billing invoices (BT-3 codes 380, 381, 384, 389, 326, 875, 876, 877) and the common German VAT cases.
@@ -32,13 +37,14 @@ The app runs the official KoSIT rules for XRechnung 3.0.2 (2026-08-31), the EN 1
 
 ## Data and privacy
 
-All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Windows). There is no telemetry, and the app connects only to your own mail server. The operating system encrypts mail passwords. Finalised documents are locked against changes, and a hash-chained log makes tampering detectable. Backups are up to you: choose a folder under Settings and the app makes a daily copy.
+All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Windows). There is no telemetry, and the app connects only to your own mail server and, if you switch it on, to your own cloud storage. The operating system encrypts mail passwords. Finalised documents are locked against changes, and a hash-chained log makes tampering detectable. Backups are up to you: choose a folder under Settings and the app makes a daily copy, or set up the cloud backup there. It is encrypted with AES-256 before upload, and only your recovery file can open it.
 
 ## Limits
 
 - This is not tax advice, and the software is not GoBD-certified.
 - Microsoft 365 and Outlook.com do not allow mailbox access with a password. Import those files by hand.
 - The DATEV export contains outgoing invoices, not self-billing or incoming ones. Do a test import with your tax adviser before you rely on it.
+- The cloud backup is tested against a simulated S3 storage and the examples published by AWS, not yet with an account at every provider.
 - One user, one computer.
 - macOS and Linux builds are produced automatically but have had little testing.
 

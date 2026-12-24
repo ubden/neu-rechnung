@@ -16,6 +16,7 @@ import { checkImap, checkSmtp, fetchMail, mailDraft, mailSettings, saveMailSetti
 import { deleteRecurring, listRecurring, runRecurring, saveRecurring } from './recurring.ts'
 import type { ImportKind, Mapping } from '../core/csv.ts'
 import { importCsv, previewCsv } from './csvimport.ts'
+import { cloudConnect, cloudFind, cloudOff, cloudRelink, cloudRestore, cloudRun, cloudState, rescueFile, rescueSaved, type CloudInput } from './cloud.ts'
 import { addFiles, deleteFile, extraFile, getExtras, saveNote, setFileSend } from './extras.ts'
 import type { MailSettings, Prefs } from './types.ts'
 
@@ -24,16 +25,17 @@ export interface Host {
   saveFile(name: string, bytes: Uint8Array): Promise<string | null>
   /** Zielpfad für eine Datei, die der Dienst selbst schreibt */
   pickSave(name: string): Promise<string | null>
-  pickOpen(kind: 'invoice' | 'backup' | 'template' | 'image'): Promise<string[]>
+  pickOpen(kind: 'invoice' | 'backup' | 'template' | 'image' | 'rescue'): Promise<string[]>
   pickDir(): Promise<string | null>
   openExternal(url: string): Promise<void>
   showFolder(path: string): Promise<void>
 }
-const LINKS = /^https:\/\/(github\.com|www\.gesetze-im-internet\.de|www\.bundesbank\.de|e-rechnung-bund\.de|xeinkauf\.de|www\.datev\.de)\//
+const LINKS = /^https:\/\/(github\.com|www\.gesetze-im-internet\.de|www\.bundesbank\.de|e-rechnung-bund\.de|xeinkauf\.de|www\.datev\.de|docs\.(hetzner|ionos|ovhcloud|wasabi)\.com|docs\.aws\.amazon\.com)\//
 
 /** Vollständige Schnittstelle zwischen Oberfläche und Dienst. Nur diese Namen sind von außen aufrufbar. */
 export function createApi(app: App, host: Host) {
   const file = async (f: { name: string; bytes: Uint8Array }) => host.saveFile(f.name, f.bytes)
+  const rescue = async () => { const [p] = await host.pickOpen('rescue'); return p ? readFileSync(p, 'utf8') : null }
   return {
     state: () => app.state(),
     meta: () => ({ rules: RULES_LABEL, presets: MAIL_PRESETS, accounts: ACCOUNTS, today: localToday() }),
@@ -87,6 +89,11 @@ export function createApi(app: App, host: Host) {
     backup: async () => { const p = await host.pickSave(`neu-rechnung-${localToday()}.nrbackup`); if (p) app.backup(p); return p },
     backupDir: async () => { const d = await host.pickDir(); if (d) app.savePrefs({ backupDir: d }); return d },
     restore: async () => { const [p] = await host.pickOpen('backup'); return p ? app.restore(p) : null },
+    cloud: () => cloudState(app), cloudConnect: (i: CloudInput) => cloudConnect(app, i), cloudRun: () => cloudRun(app), cloudOff: () => cloudOff(app),
+    cloudRescue: async () => { const p = await file(await rescueFile(app)); if (p) rescueSaved(app); return p },
+    cloudRelink: async () => { const s = await rescue(); return s === null ? null : cloudRelink(app, s) },
+    cloudOpen: async () => { const s = await rescue(); return s === null ? null : cloudFind(app, { rescue: s }) },
+    cloudFind: (i: (CloudInput & { key: string }) | null) => cloudFind(app, i), cloudRestore: (key: string) => cloudRestore(app, key),
     openExternal: async (url: string) => { if (!LINKS.test(url)) throw new AppError('link_blocked'); await host.openExternal(url) },
     showData: () => host.showFolder(app.opt.dataDir),
   }

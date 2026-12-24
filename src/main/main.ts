@@ -6,6 +6,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, 
 import { AppError } from '../core/errors.ts'
 import { createApi, toApiError, type Host } from '../service/api.ts'
 import { App } from '../service/app.ts'
+import { cloudAuto } from '../service/cloud.ts'
 import { ValidatorClient } from '../validation/client.ts'
 
 const ORIGIN = 'neu://app/'
@@ -44,6 +45,7 @@ const secrets = {
 const filters = (kind: 'invoice' | 'backup' | 'template' | 'image' | string): FileFilter[] => ({
   invoice: [{ name: L('Rechnungen', 'Faturalar', 'Invoices'), extensions: ['xml', 'pdf', 'eml'] }], backup: [{ name: L('Sicherung', 'Yedek', 'Backup'), extensions: ['nrbackup'] }],
   template: [{ name: L('Vorlage', 'Şablon', 'Template'), extensions: ['json'] }], image: [{ name: L('Bild', 'Resim', 'Image'), extensions: ['png', 'jpg', 'jpeg'] }],
+  rescue: [{ name: L('Rettungsdatei', 'Kurtarma dosyası', 'Recovery file'), extensions: ['txt'] }],
 }[kind] ?? [{ name: kind.toUpperCase(), extensions: [kind] }])
 let lastDir: string | undefined
 const pickSave = async (name: string) => {
@@ -70,7 +72,7 @@ function serveUi(): void {
     return net.fetch(pathToFileURL(file).href)
   })
 }
-/** Die Oberfläche braucht kein Netz. Nur der E-Mail-Dienst im Hauptprozess verbindet sich nach außen. */
+/** Die Oberfläche braucht kein Netz. Nur E-Mail und Cloud-Sicherung im Hauptprozess verbinden sich nach außen. */
 function lockDown(): void {
   const s = session.defaultSession
   s.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(neu|blob|data|devtools|file):/.test(d.url) }))
@@ -144,6 +146,7 @@ function open(): void {
   void w.loadURL(`${ORIGIN}index.html`)
 }
 const backup = () => { try { service?.autoBackup() } catch (e) { log(e) } }
+const cloud = () => { if (service) void cloudAuto(service).catch(log) }
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
@@ -156,7 +159,7 @@ else {
     const validator = new ValidatorClient(pathToFileURL(join(here, 'validator.mjs')), { rulesDir: join(resources, 'rules'), sefDir })
     try {
       mkdirSync(dataDir, { recursive: true })
-      service = new App({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets })
+      service = new App({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets, fetch: (u, i) => session.fromPartition('cloud', { cache: false }).fetch(u, i) })
     } catch (e) {
       log(e)
       const newer = e instanceof AppError && e.code === 'db_newer'
@@ -167,7 +170,7 @@ else {
     }
     menu(); lockDown(); serveUi(); bridge(); open()
     // Die Regeln laden erst, wenn das Fenster steht. So öffnet das Programm schneller.
-    win!.once('show', () => setTimeout(() => { validator.start(); backup() }, 400))
-    setInterval(backup, 3 * 3600_000).unref()
+    win!.once('show', () => setTimeout(() => { validator.start(); backup(); setTimeout(cloud, 10_000) }, 400))
+    setInterval(() => { backup(); cloud() }, 3 * 3600_000).unref()
   })
 }

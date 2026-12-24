@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FolderOpen, HardDriveDownload, Info, PlugZap, RotateCcw } from 'lucide-react'
+import { CloudDownload, FolderOpen, HardDriveDownload, Info, PlugZap, RotateCcw } from 'lucide-react'
 import type { AppState, MailSettings, Prefs } from '../../service/types.ts'
 import { isEmail } from '../../core/ids.ts'
 import { fillName, validNamePattern } from '../../core/filename.ts'
@@ -9,6 +9,7 @@ import { CompanyAddress, CompanyContact, CompanyTax, ImageField } from '../forms
 import { Area, Button, Field, Modal, Num, Page, Segmented, Select, Switch, Text, useBusy, useLoad, useToast } from '../ui.tsx'
 import { LANGS, useT, type Key, type Lang } from '../i18n/index.ts'
 import type { Go } from '../app.tsx'
+import { CloudRestore, CloudSection } from './cloud.tsx'
 
 const TABS = ['company', 'modules', 'docs', 'mail', 'look', 'backup', 'about'] as const
 type Tab = (typeof TABS)[number]
@@ -73,11 +74,13 @@ function MailTab() {
     <div className="actions" style={{ justifyContent: 'flex-end' }}><Button kind="primary" type="submit" busy={busy}>{t('save')}</Button></div></form>
 }
 function BackupTab({ state }: { state: AppState }) {
-  const { t, locale } = useT(), toast = useToast(), { busy, run } = useBusy(), [ask, setAsk] = useState(false), p = state.prefs
+  const { t, locale } = useT(), toast = useToast(), { busy, run } = useBusy(), [ask, setAsk] = useState(false), [cloud, setCloud] = useState(false), { data: cl } = useLoad(() => api.cloud()), p = state.prefs
   return <div>
     <section className="set"><header><h2>{t('bk_now')}</h2><p>{t('bk_now_h')}</p></header><div><div className="actions"><Button kind="primary" icon={HardDriveDownload} busy={busy} onClick={() => void run(async () => { const f = await api.backup(); if (f) toast.ok(t('file_saved', { p: f })) })}>{t('bk_now')}</Button><span className="muted">{p.lastBackup ? t('bk_last', { d: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(p.lastBackup)) }) : t('bk_never')}</span></div><p className="muted">{t('bk_retention')}</p></div></section>
     <section className="set"><header><h2>{t('bk_auto')}</h2><p>{t('bk_auto_h')}</p></header><div><div className="actions"><Button icon={FolderOpen} onClick={() => void run(() => api.backupDir())}>{t('bk_pick')}</Button>{p.backupDir && <><span>{p.backupDir}</span><Button small kind="ghost" onClick={() => void run(() => api.prefsSave({ backupDir: undefined }))}>{t('remove')}</Button></>}</div></div></section>
-    <section className="set"><header><h2>{t('bk_restore')}</h2><p>{t('bk_restore_h')}</p></header><div><div className="actions"><Button icon={RotateCcw} onClick={() => setAsk(true)}>{t('bk_restore')}</Button><Button kind="ghost" icon={FolderOpen} onClick={() => void run(() => api.showData())}>{t('bk_folder')}</Button></div></div></section>
+    <CloudSection />
+    <section className="set"><header><h2>{t('bk_restore')}</h2><p>{t('bk_restore_h')}</p></header><div><div className="actions"><Button icon={RotateCcw} onClick={() => setAsk(true)}>{t('cl_from_file')}</Button><Button icon={CloudDownload} onClick={() => setCloud(true)}>{t('cl_from_cloud')}</Button><Button kind="ghost" icon={FolderOpen} onClick={() => void run(() => api.showData())}>{t('bk_folder')}</Button></div></div></section>
+    {cloud && <CloudRestore replace active={!!cl?.active} onClose={() => setCloud(false)} />}
     {ask && <Modal title={t('bk_restore')} onClose={() => setAsk(false)} footer={<><Button onClick={() => setAsk(false)}>{t('cancel')}</Button><Button kind="primary" busy={busy} onClick={() => void run(async () => { const f = await api.restore(); setAsk(false); if (f) toast.ok(t('bk_restore_ok', { p: f })) })}>{t('bk_restore')}</Button></>}><p>{t('bk_restore_confirm')}</p><p className="muted">{t('bk_restore_h')}</p></Modal>}</div>
 }
 function AboutTab({ state }: { state: AppState }) {

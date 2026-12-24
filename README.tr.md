@@ -2,7 +2,7 @@
 
 [Deutsch](README.md) | **Türkçe** | [English](README.en.md)
 
-Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz, açık kaynak ve kendi bilgisayarınızda çalışır; bulut ve hesap gerekmez. Arayüz Almanca; ayarlardan İngilizce ve Türkçe seçilebilir.
+Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz, açık kaynak ve kendi bilgisayarınızda çalışır; hesap açmak gerekmez. Arayüz Almanca; ayarlardan İngilizce ve Türkçe seçilebilir.
 
 ![Fatura yazılırken PDF sağda oluşur](docs/images/tr-editor.png)
 
@@ -13,7 +13,12 @@ Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz
 - **Fatura alır:** dosyadan, kaydedilmiş e-postadan veya doğrudan posta kutunuzdan (IMAP). Posta kutusu yalnızca okunur, hiçbir ileti silinmez.
 - **E-postayla gönderir:** kendi posta sunucunuz (SMTP) üzerinden.
 - **Şablonlar:** logo, banka bilgisi ve GiroCode içeren beş hazır tasarım. Canlı önizlemeli düzenleyiciyle kendi şablonunuzu da yapabilirsiniz.
-- **Teklif, açık alacak takibi, ödeme ihtarı (Mahnung) ve tekrarlayan faturalar.**
+- **Tekliften faturaya:** isteğe bağlı kalemli teklif, sipariş onayı (Auftragsbestätigung), kısmi teslimi de bilen irsaliye (Lieferschein) ve toplu fatura. Ne kadar teslim edilecek ve faturalanacak kaldığını program hesaplar.
+- **Açık alacak takibi, ödeme ihtarı (Mahnung) ve tekrarlayan faturalar.**
+- **Eski programdan geçiş:** müşteri ve ürünleri CSV veya Excel dosyasından alır, sütunları kendisi tanır.
+- **Modüller:** ihtiyaç duymadığınız özelliği kapatırsınız, menüden kaybolur.
+- **Her belgede iç not ve ek dosya,** gönderirken CC ve BCC, kendi dosya adı düzeniniz.
+- **İsterseniz buluta yedek:** şifreli ve her gün. Hetzner, IONOS, OVHcloud, AWS ve Wasabi hazır gelir; OneDrive, Dropbox, Nextcloud veya iCloud klasörünüz varsa o da olur.
 - **DATEV dışa aktarma** (SKR03 ve SKR04 için Buchungsstapel) ve bütün belgelerin ZIP arşivi.
 
 ![Açık alacaklar ve ciro özeti](docs/images/tr-home.png)
@@ -39,7 +44,7 @@ Java, Docker veya ayrı bir veritabanı kurmanız gerekmez. Yeni sürüm için y
 | Stornorechnung (iptal), Rechnungskorrektur (düzeltme) | 384 |
 | İade (kaufmännische Gutschrift) | 381 |
 | § 14 Abs. 2 UStG'ye göre Gutschrift | 389 |
-| Angebot (teklif), Proforma, Mahnung (ihtar) | fatura değil, yalnızca PDF |
+| Angebot (teklif), Auftragsbestätigung (sipariş onayı), Lieferschein (irsaliye), Proforma, Mahnung (ihtar) | fatura değil, yalnızca PDF |
 
 Vergi durumları: %19, %7, %0 (§ 12 Abs. 3), küçük işletme (§ 19), verginin alıcıda olması (§ 13b), AB içi teslim, ihracat, § 4 muafiyetleri, fark vergilendirmesi (§ 25a), seyahat hizmeti (§ 25), AB üçgen işlemi (§ 25b). Yasanın istediği Almanca ibareleri program kendisi ekler.
 
@@ -65,10 +70,10 @@ Her şey kendi bilgisayarınızda tek klasörde durur:
 | macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
 | Linux | `~/.config/Neu-Rechnung/Daten` |
 
-- Kullanım verisi toplanmaz. Program yalnızca kendi posta sunucunuza bağlanır.
+- Kullanım verisi toplanmaz. Program yalnızca kendi posta sunucunuza ve, siz açarsanız, kendi bulut deponuza bağlanır.
 - E-posta parolalarını işletim sistemi şifreler. Yalnızca o bilgisayarda geçerlidirler, başka bilgisayara geçince yeniden girilmeleri gerekir.
 - Kesilen belgeler, ödemeler ve gelen dosyalar değiştirmeye ve silmeye karşı kilitlidir. Zincirleme kayıt, veritabanına yapılan müdahaleyi belli eder.
-- **Yedek almak sizin sorumluluğunuzdadır.** Ayarlar → Yedekleme bölümünde ikinci bir diskte klasör seçin, her gün otomatik kopya alınır.
+- **Yedek almak sizin sorumluluğunuzdadır.** Ayarlar → Yedekleme bölümünde ikinci bir diskte klasör seçin, her gün otomatik kopya alınır. İsterseniz aynı yerden buluta yedeklemeyi kurun: veriler yüklenmeden önce AES-256 ile şifrelenir, anahtar sizde kalır. Kurtarma dosyası olmadan yedeği kimse açamaz, bu yüzden onu bilgisayardan ayrı bir yerde saklayın.
 
 [Verfahrensdokumentation](docs/verfahrensdokumentation.md) (işlem belgesi) için Almanca bir taslak da var.
 
@@ -77,6 +82,7 @@ Her şey kendi bilgisayarınızda tek klasörde durur:
 - Program vergi danışmanlığı yerine geçmez ve GoBD sertifikası yoktur. Yasal durum 24.12.2026 tarihine göre işlendi. İş akışınızı bir Steuerberater'e kontrol ettirin.
 - Microsoft 365 ve Outlook.com, parolayla posta almaya izin vermez. Bu faturaları dosya olarak kaydedip gelen kutusuna sürükleyin.
 - DATEV dosyası, yayımlanmış biçim tanımına (EXTF 700) göre üretilir. Kestiğiniz faturaları içerir; § 14 Abs. 2 UStG Gutschrift belgeleri ve gelen faturalar içinde yoktur. İlk gerçek kullanımdan önce mali müşavirinizle deneme aktarımı yapın.
+- Bulut yedeği, taklit bir S3 deposuyla ve AWS'nin yayımladığı örneklerle sınandı; henüz her sağlayıcıda gerçek hesapla denenmedi.
 - Tek kullanıcı ve tek bilgisayar içindir. Çok kullanıcılı çalışma yoktur.
 - macOS ve Linux sürümleri otomatik üretilir, ama henüz az denendi.
 

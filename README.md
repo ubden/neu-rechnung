@@ -2,7 +2,7 @@
 
 **Deutsch** | [Türkçe](README.tr.md) | [English](README.en.md)
 
-E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und auf dem eigenen Rechner, ohne Cloud und ohne Konto. Oberfläche auf Deutsch, in den Einstellungen auch Englisch und Türkisch.
+E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und auf dem eigenen Rechner, ohne Konto. Oberfläche auf Deutsch, in den Einstellungen auch Englisch und Türkisch.
 
 ![Rechnung schreiben, rechts entsteht das PDF](docs/images/de-editor.png)
 
@@ -13,7 +13,12 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 - **Rechnungen empfangen**: aus Dateien, aus gespeicherten E-Mails oder direkt aus dem Postfach (IMAP). Das Postfach wird nur gelesen.
 - **Per E-Mail senden** über den eigenen Mailserver (SMTP).
 - **Vorlagen**: fünf fertige Layouts mit Logo, Bankverbindung und GiroCode. Eigene Vorlagen entstehen im Editor mit Live-Vorschau.
-- **Angebote, offene Posten, Mahnungen, wiederkehrende Rechnungen.**
+- **Vom Angebot zur Rechnung**: Angebot mit Wahlpositionen, Auftragsbestätigung, Lieferscheine auch für Teilmengen, Sammelrechnung. Das Programm rechnet mit, was noch zu liefern und zu berechnen ist.
+- **Offene Posten, Mahnungen, wiederkehrende Rechnungen.**
+- **Übernahme aus dem alten Programm**: Kunden und Artikel aus CSV oder Excel. Die Spalten erkennt das Programm selbst.
+- **Module**: Was ein Betrieb nicht braucht, lässt sich ausschalten und verschwindet aus dem Menü.
+- **Interne Notizen und Anhänge** zu jedem Beleg, Kopie und Blindkopie beim Senden, eigene Dateinamen.
+- **Sicherung in der Cloud**, wenn gewünscht: verschlüsselt, täglich, mit fertigen Einträgen für Hetzner, IONOS, OVHcloud, AWS und Wasabi oder über einen vorhandenen OneDrive-, Dropbox-, Nextcloud- oder iCloud-Ordner.
 - **DATEV-Export** (Buchungsstapel für SKR03 und SKR04) und ein Archiv aller Belege als ZIP.
 
 ![Übersicht mit offenen Posten und Umsatz](docs/images/de-home.png)
@@ -39,7 +44,7 @@ Weitere Programme wie Java, Docker oder eine Datenbank sind nicht nötig. Für e
 | Stornorechnung, Rechnungskorrektur | 384 |
 | Erstattung (kaufmännische Gutschrift) | 381 |
 | Gutschrift nach § 14 Abs. 2 UStG | 389 |
-| Angebot, Proforma, Mahnung | keine Rechnung, nur PDF |
+| Angebot, Auftragsbestätigung, Lieferschein, Proforma, Mahnung | keine Rechnung, nur PDF |
 
 Steuerfälle: 19 %, 7 %, 0 % (§ 12 Abs. 3), Kleinunternehmer (§ 19), Steuerschuldnerschaft des Leistungsempfängers (§ 13b), innergemeinschaftliche Lieferung, Ausfuhr, Befreiungen nach § 4, Differenzbesteuerung (§ 25a), Reiseleistungen (§ 25), Dreiecksgeschäft (§ 25b). Die vorgeschriebenen Hinweise setzt das Programm selbst.
 
@@ -65,10 +70,10 @@ Alles liegt in einem Ordner auf dem eigenen Rechner:
 | macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
 | Linux | `~/.config/Neu-Rechnung/Daten` |
 
-- Keine Telemetrie. Verbindungen gehen nur zum eigenen Mailserver.
+- Keine Telemetrie. Verbindungen gehen nur zum eigenen Mailserver und, falls eingeschaltet, zum eigenen Cloud-Speicher.
 - Mail-Passwörter verschlüsselt das Betriebssystem. Sie gelten nur auf diesem Rechner und müssen nach einem Umzug neu eingegeben werden.
 - Festgeschriebene Belege, Zahlungen und empfangene Dateien sind gegen Ändern und Löschen gesperrt. Ein verkettetes Protokoll macht Eingriffe in die Datenbank erkennbar.
-- **Die Sicherung ist Ihre Aufgabe.** Unter Einstellungen → Sicherung einen Ordner auf einem zweiten Laufwerk wählen, dann entsteht täglich eine Kopie.
+- **Die Sicherung ist Ihre Aufgabe.** Unter Einstellungen → Sicherung einen Ordner auf einem zweiten Laufwerk wählen, dann entsteht täglich eine Kopie. Oder dort „In der Cloud sichern“ einrichten: Die Daten werden vor dem Hochladen mit AES-256 verschlüsselt, der Schlüssel bleibt bei Ihnen. Ohne die Rettungsdatei kann niemand die Sicherung öffnen, bewahren Sie sie deshalb getrennt vom Rechner auf.
 
 Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md) liegt bei.
 
@@ -77,6 +82,7 @@ Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md)
 - Das Programm ist keine Steuerberatung und nicht nach GoBD zertifiziert. Die Rechtslage ist mit Stand 24.12.2026 eingearbeitet. Lassen Sie Ihren Ablauf von einer Steuerberatung prüfen.
 - Microsoft 365 und Outlook.com erlauben keinen Abruf mit Passwort. Solche Rechnungen als Datei speichern und in den Eingang ziehen.
 - Der DATEV-Export folgt der veröffentlichten Formatbeschreibung (EXTF 700). Er enthält Ausgangsrechnungen, aber keine Gutschriften nach § 14 Abs. 2 UStG und keine Eingangsrechnungen. Machen Sie vor dem ersten echten Einsatz einen Probeimport mit Ihrer Kanzlei.
+- Die Cloud-Sicherung ist mit einem nachgebauten S3-Speicher und den veröffentlichten Beispielen von AWS geprüft, noch nicht mit einem Konto bei jedem Anbieter.
 - Ein Benutzer, ein Rechner. Mehrplatzbetrieb gibt es nicht.
 - macOS und Linux werden automatisch gebaut, sind aber noch wenig erprobt.
 

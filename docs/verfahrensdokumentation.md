@@ -18,7 +18,7 @@ Mit Neu-Rechnung schreibt, prüft, versendet und empfängt das Unternehmen Rechn
 
 ## 2. Technik
 
-- Das Programm läuft auf [Rechner, Betriebssystem]. Es gibt keinen Server und keine Cloud.
+- Das Programm läuft auf [Rechner, Betriebssystem]. Es gibt keinen Server. Eine Cloud dient höchstens als Ablage für verschlüsselte Sicherungen (Abschnitt 8).
 - Alle Daten liegen in einer SQLite-Datenbank im Ordner [Pfad, siehe Einstellungen → Über].
 - Zugang haben [Personen]. Der Rechner ist geschützt durch [Benutzerkonto, Kennwort, Festplattenverschlüsselung].
 
@@ -28,7 +28,8 @@ Mit Neu-Rechnung schreibt, prüft, versendet und empfängt das Unternehmen Rechn
 2. Beim Festschreiben prüft das Programm die Pflichtangaben. E-Rechnungen durchlaufen zusätzlich die amtlichen Prüfregeln für EN 16931 und XRechnung. Bei Fehlern bricht der Vorgang ab, und es wird keine Nummer verbraucht.
 3. Mit dem Festschreiben vergibt das Programm die nächste Nummer der jeweiligen Reihe. Format: [z. B. RE-{YYYY}-{NNNN}]. PDF und XML werden zusammen mit ihrer Prüfsumme (SHA-256) gespeichert.
 4. Festgeschriebene Belege lassen sich im Programm weder ändern noch löschen. Korrekturen laufen über Stornorechnung, Rechnungskorrektur oder Erstattung mit Bezug auf den ursprünglichen Beleg.
-5. Der Versand erfolgt [per E-Mail aus dem Programm / anders]. Empfänger und Zeitpunkt des E-Mail-Versands stehen beim Beleg.
+5. Der Versand erfolgt [per E-Mail aus dem Programm / anders]. Empfänger, Kopien, Anhänge und Zeitpunkt des E-Mail-Versands stehen beim Beleg.
+6. Interne Notizen und Anhänge zum Beleg gehören nicht zum Beleg selbst und bleiben änderbar. Ein mitgesendeter Anhang lässt sich nicht mehr löschen.
 
 ## 4. Eingangsrechnungen
 
@@ -57,6 +58,7 @@ Die Prüfung läuft [vierteljährlich] durch [Person], Ergebnis: [Ablage].
 ## 8. Sicherung und Aufbewahrung
 
 - Täglich entsteht automatisch eine Sicherung in [Ordner auf zweitem Laufwerk]. Die letzten 14 Stände bleiben erhalten.
+- [Falls eingerichtet:] Täglich geht eine weitere Sicherung an [Anbieter, Standort]. Sie wird vorher auf dem Rechner mit AES-256 verschlüsselt. Es bleiben die Stände der letzten 14 Tage und je ein Stand für die letzten zwölf Monate. Die Rettungsdatei mit dem Schlüssel liegt [Ort, getrennt vom Rechner]. [Mit der Steuer- oder Datenschutzberatung klären, ob ein Vertrag zur Auftragsverarbeitung mit dem Anbieter nötig ist.]
 - Zusätzlich sichert [Person] [monatlich] auf [Medium an einem anderen Ort].
 - Eine Wiederherstellung wird [jährlich] getestet. Zuletzt: [Datum].
 - Rechnungen werden acht Jahre aufbewahrt (§ 14b UStG). Die Frist beginnt mit dem Ende des Kalenderjahres, in dem die Rechnung ausgestellt wurde. Für andere Unterlagen gelten eigene Fristen (§ 147 AO).

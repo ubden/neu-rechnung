@@ -77,7 +77,6 @@ export const addDays = (iso: string, days: number): string => {
   return d.toISOString().slice(0, 10)
 }
 
-export const localToday = (): string => {
-  const d = new Date()
+export const localToday = (d = new Date()): string => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }

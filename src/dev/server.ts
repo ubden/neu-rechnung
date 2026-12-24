@@ -18,7 +18,7 @@ const app = new App({
   // Kein Schutz, nur für Testwerte. Das fertige Programm nutzt den Schlüsselspeicher des Betriebssystems.
   secrets: { encrypt: async (s) => `dev:${Buffer.from(s).toString('base64')}`, decrypt: async (s) => Buffer.from(s.slice(4), 'base64').toString() },
 })
-const EXT = { invoice: /\.(xml|pdf|eml)$/i, backup: /\.(nrbackup|db|zip)$/i, template: /\.json$/i, image: /\.(png|jpe?g)$/i }
+const EXT = { invoice: /\.(xml|pdf|eml)$/i, backup: /\.(nrbackup|db|zip)$/i, template: /\.json$/i, image: /\.(png|jpe?g)$/i, rescue: /\.txt$/i }
 const host: Host = {
   saveFile: async (name, bytes) => { const p = join(out, name); writeFileSync(p, bytes); return p },
   pickSave: async (name) => join(out, name),

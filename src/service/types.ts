@@ -1,6 +1,7 @@
 import type { Company, DocData, DocKind, FieldIssue, ParsedInvoice, Party, Totals, ValidationReport } from '../core/types.ts'
 import type { Obligation } from '../core/legal-rules.ts'
 import type { ModuleId } from '../core/modules.ts'
+import type { CloudNotice } from './cloud.ts'
 
 export interface Prefs {
   uiLanguage: 'de' | 'en' | 'tr'
@@ -44,4 +45,4 @@ export interface CheckResult { issues: FieldIssue[]; totals: Totals; obligation:
 export interface IncomingSummary { id: number; name: string; source: string; sender: string | null; supplier: string | null; number: string | null; date: string | null; due_date: string | null; gross: string | null; currency: string | null; status: string; verdict: ValidationReport['verdict']; duplicate_of: number | null; received_at: string }
 export interface IncomingDetail extends IncomingSummary { parsed: ParsedInvoice | null; report: ValidationReport; note: string | null; isPdf: boolean }
 export interface Recurring { id: number; name: string; interval: 'monthly' | 'quarterly' | 'halfyearly' | 'yearly'; anchor_day: number; next_date: string; end_date: string | null; active: number; data: DocData }
-export interface AppState { setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number }
+export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number }
