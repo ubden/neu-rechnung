@@ -41,6 +41,8 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 
 ![Kasse mit Bestand, Belegen und Tagesabschluss](docs/images/de-kasse.png)
 
+![Kartengerät, Kassenlade, TSE und Drucker an einer Stelle](docs/images/de-geraete.png)
+
 ![Aufmaß mit Räumen, Positionen und dem Blatt für den Kunden](docs/images/de-aufmass.png)
 
 ## Installieren
