@@ -30,6 +30,8 @@ export interface Party {
   leitwegId?: string
   iban?: string
   bic?: string
+  /** Privatperson: keine E-Rechnungspflicht, anderer Verzugszins */
+  isPrivate?: boolean
 }
 
 export interface Company extends Party {
@@ -91,6 +93,8 @@ export interface DocData {
   contractRef?: string
   projectRef?: string
   preceding?: DocRef[]
+  /** Herkunft ohne rechtlichen Bezug, z. B. das Angebot hinter einer Rechnung */
+  sourceIds?: number[]
   reason?: string
   intro?: string
   closing?: string

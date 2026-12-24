@@ -1,0 +1,378 @@
+import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import type { Company, DocData, DocKind, FieldIssue, RuleMessage, ValidationReport } from '../core/types.ts'
+import { addDays, computeTotals, dec, localToday, m2 } from '../core/calc.ts'
+import { checkDraft } from '../core/check.ts'
+import { DOC_TYPES } from '../core/doctypes.ts'
+import { AppError } from '../core/errors.ts'
+import { obligation } from '../core/legal-rules.ts'
+import { Db, sha256 } from '../db/db.ts'
+import { writeCii } from '../einvoice/cii.ts'
+import { toSemantic } from '../einvoice/model.ts'
+import { writeUbl } from '../einvoice/ubl.ts'
+import { renderPdf } from '../pdf/render.ts'
+import { BUILTIN_TEMPLATES, sanitizeTemplate, type Template } from '../pdf/template.ts'
+import type { ValidationResult } from '../validation/validator.ts'
+import { DEFAULT_PREFS } from './defaults.ts'
+import { followUp, type SourceDoc } from './followup.ts'
+import { formatNumber, sequenceKey, validFormat } from './numbering.ts'
+import type { AppState, CheckResult, Contact, DocDetail, DocSummary, PayStatus, Prefs, Product } from './types.ts'
+import { safeName } from './zip.ts'
+
+export const VERSION = '0.1.0'
+export interface Secrets { encrypt(s: string): Promise<string>; decrypt(s: string): Promise<string> }
+export interface AppOptions {
+  dataDir: string; fontsDir: string; secrets: Secrets
+  validate(bytes: Uint8Array, name?: string): Promise<ValidationResult>
+}
+type Series = keyof Prefs['numberFormats']
+interface DocRow { id: number; status: 'draft' | 'final'; kind: DocKind; number: string | null; series: string; date: string; partner: string; net: string; tax: string; gross: string; due_date: string | null; data: string; report: string | null }
+const enc = new TextEncoder()
+
+export class App {
+  db: Db
+  opt: AppOptions
+  private queue: Promise<unknown> = Promise.resolve()
+  constructor(opt: AppOptions) {
+    this.opt = opt
+    mkdirSync(opt.dataDir, { recursive: true })
+    this.db = new Db(join(opt.dataDir, 'neu-rechnung.db'))
+  }
+  close(): void { this.db.raw.close() }
+
+  /** Reiht Vorgänge auf, die Nummern vergeben. So entsteht nie eine Lücke oder doppelte Nummer. */
+  lock<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(fn, fn)
+    this.queue = run.catch(() => undefined)
+    return run
+  }
+
+  // ---- Einstellungen ----
+  setting<T>(key: string): T | undefined { const r = this.db.get<{ value: string }>('SELECT value FROM settings WHERE key = ?', key); return r ? (JSON.parse(r.value) as T) : undefined }
+  setSetting(key: string, value: unknown): void { this.db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, JSON.stringify(value)) }
+  company(): Company { const c = this.setting<Company>('company'); if (!c) throw new AppError('no_company'); return c }
+  prefs(): Prefs {
+    const p = this.setting<Partial<Prefs>>('prefs') ?? {}
+    return { ...DEFAULT_PREFS, ...p, numberFormats: { ...DEFAULT_PREFS.numberFormats, ...p.numberFormats }, datev: { ...DEFAULT_PREFS.datev, ...p.datev } }
+  }
+  state(): AppState {
+    const company = this.setting<Company>('company') ?? null
+    const n = (s: string) => Number(this.db.get<{ n: number }>(s)!.n)
+    return { setup: !!company, company, prefs: this.prefs(), version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'") }
+  }
+  saveCompany(c: Company): Company {
+    if (!c.name?.trim()) throw new AppError('required', 'name')
+    const before = this.setting<Company>('company')
+    this.db.tx(() => {
+      this.setSetting('company', c)
+      const { logo: _a, ...now } = c
+      const { logo: _b, ...old } = before ?? ({} as Company)
+      const changed = Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify((old as Record<string, unknown>)[k])))
+      this.db.audit(before ? 'update' : 'create', 'company', null, changed)
+    })
+    return c
+  }
+  savePrefs(p: Partial<Prefs>): Prefs {
+    const cur = this.prefs(), next = { ...cur, ...p }
+    for (const [k, f] of Object.entries(next.numberFormats)) if (!validFormat(f)) throw new AppError('number_format', k)
+    this.db.tx(() => {
+      this.setSetting('prefs', next)
+      if (JSON.stringify(cur.numberFormats) !== JSON.stringify(next.numberFormats)) this.db.audit('update', 'number_formats', null, { from: cur.numberFormats, to: next.numberFormats })
+    })
+    return next
+  }
+
+  // ---- Nummern ----
+  peekNumber(series: Series, date: string): { key: string; seq: number; number: string } {
+    const fmt = this.prefs().numberFormats[series], key = sequenceKey(series, fmt, date)
+    const seq = this.db.get<{ next: number }>('SELECT next FROM sequences WHERE key = ?', key)?.next ?? 1
+    return { key, seq, number: formatNumber(fmt, date, seq) }
+  }
+  /** Nur in einer Transaktion aufrufen. */
+  takeNumber(p: { key: string; seq: number }): void {
+    const cur = this.db.get<{ next: number }>('SELECT next FROM sequences WHERE key = ?', p.key)?.next ?? 1
+    if (cur !== p.seq) throw new AppError('number_race')
+    this.db.run('INSERT INTO sequences (key, next) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET next = excluded.next', p.key, p.seq + 1)
+  }
+  /** Startnummer beim Umstieg von einem anderen Programm. Zurücksetzen ist nicht möglich. */
+  setNextNumber(series: Series, next: number): string {
+    const p = this.peekNumber(series, localToday())
+    if (!Number.isInteger(next) || next < p.seq || next > 9_999_999) throw new AppError('number_back', String(p.seq))
+    this.db.tx(() => {
+      this.db.run('INSERT INTO sequences (key, next) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET next = excluded.next', p.key, next)
+      this.db.audit('sequence', 'number', p.key, { from: p.seq, to: next })
+    })
+    return this.peekNumber(series, localToday()).number
+  }
+
+  // ---- Kontakte und Produkte ----
+  listContacts(): Contact[] { return this.db.all<{ id: number; data: string }>('SELECT id, data FROM contacts WHERE archived = 0 ORDER BY name COLLATE NOCASE').map((r) => ({ ...(JSON.parse(r.data) as Contact), id: r.id })) }
+  saveContact(c: Omit<Contact, 'id'> & { id?: number }): Contact {
+    if (!c.name?.trim()) throw new AppError('required', 'name')
+    const { id: old, ...data } = c, now = new Date().toISOString()
+    return this.db.tx(() => {
+      const id = old ?? this.db.run('INSERT INTO contacts (name, data, updated_at) VALUES (?, ?, ?)', data.name, '{}', now)
+      if (!data.customerNo) data.customerNo = String(10000 + id)
+      this.db.run('UPDATE contacts SET name = ?, data = ?, updated_at = ? WHERE id = ?', data.name.trim(), JSON.stringify(data), now, id)
+      return { ...data, id }
+    })
+  }
+  archiveContact(id: number): void { this.db.run('UPDATE contacts SET archived = 1 WHERE id = ?', id) }
+  listProducts(): Product[] { return this.db.all<{ id: number; data: string }>('SELECT id, data FROM products WHERE archived = 0 ORDER BY name COLLATE NOCASE').map((r) => ({ ...(JSON.parse(r.data) as Product), id: r.id })) }
+  saveProduct(p: Omit<Product, 'id'> & { id?: number }): Product {
+    if (!p.name?.trim()) throw new AppError('required', 'name')
+    const { id: old, ...data } = p, now = new Date().toISOString()
+    const id = old ?? this.db.run('INSERT INTO products (name, data, updated_at) VALUES (?, ?, ?)', data.name, '{}', now)
+    this.db.run('UPDATE products SET name = ?, data = ?, updated_at = ? WHERE id = ?', data.name.trim(), JSON.stringify(data), now, id)
+    return { ...data, id }
+  }
+  archiveProduct(id: number): void { this.db.run('UPDATE products SET archived = 1 WHERE id = ?', id) }
+
+  // ---- Vorlagen ----
+  listTemplates(): Template[] {
+    return [...BUILTIN_TEMPLATES, ...this.db.all<{ id: string; data: string }>('SELECT id, data FROM templates ORDER BY name COLLATE NOCASE').map((r) => ({ ...sanitizeTemplate(JSON.parse(r.data)), id: r.id }))]
+  }
+  template(id: string): Template { const all = this.listTemplates(); return all.find((t) => t.id === id) ?? all.find((t) => t.id === this.prefs().defaultTemplate) ?? BUILTIN_TEMPLATES[0] }
+  templateFor(kind: DocKind): string { return this.listTemplates().find((t) => t.defaultFor.includes(kind))?.id ?? this.prefs().defaultTemplate }
+  saveTemplate(x: Partial<Template>): Template {
+    const t = sanitizeTemplate(x as Partial<Template> & Record<string, unknown>)
+    if (!t.id || BUILTIN_TEMPLATES.some((b) => b.id === t.id)) t.id = `t-${crypto.randomUUID()}`
+    const now = new Date().toISOString()
+    this.db.tx(() => {
+      // Je Belegart gibt es höchstens eine Standardvorlage.
+      for (const o of this.listTemplates()) if (!o.builtin && o.id !== t.id && o.defaultFor.some((k) => t.defaultFor.includes(k))) this.db.run('UPDATE templates SET data = ? WHERE id = ?', JSON.stringify({ ...o, defaultFor: o.defaultFor.filter((k) => !t.defaultFor.includes(k)) }), o.id)
+      this.db.run('INSERT INTO templates (id, name, data, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, data = excluded.data, updated_at = excluded.updated_at', t.id, t.name, JSON.stringify(t), now)
+    })
+    return t
+  }
+  deleteTemplate(id: string): void {
+    this.db.run('DELETE FROM templates WHERE id = ?', id)
+    if (this.prefs().defaultTemplate === id) this.savePrefs({ defaultTemplate: 'classic' })
+  }
+  importTemplate(json: string): Template {
+    let x: Record<string, unknown>
+    try { x = JSON.parse(json) as Record<string, unknown> } catch { throw new AppError('template_invalid') }
+    if (!x || typeof x !== 'object' || typeof x.layout !== 'string') throw new AppError('template_invalid')
+    return this.saveTemplate({ ...x, id: '' } as Partial<Template>)
+  }
+
+  // ---- Belege ----
+  /** Offene Beträge und Zustände aller festgeschriebenen Belege. */
+  private payStates(): Map<number, { open: string; status: PayStatus }> {
+    const today = localToday()
+    const docs = this.db.all<{ id: number; kind: DocKind; gross: string; due_date: string | null }>("SELECT id, kind, gross, due_date FROM documents WHERE status = 'final'")
+    const paid = new Map<number, string>()
+    for (const p of this.db.all<{ doc_id: number; amount: string }>('SELECT doc_id, amount FROM payments WHERE voided = 0 AND doc_id IS NOT NULL')) paid.set(p.doc_id, m2(dec(paid.get(p.doc_id)).plus(dec(p.amount))))
+    const links = this.db.all<{ doc_id: number; ref_id: number; kind: DocKind }>('SELECT doc_id, ref_id, kind FROM doc_links')
+    const gross = new Map(docs.map((d) => [d.id, d.gross]))
+    const by = (ref: number, kind: DocKind) => links.filter((l) => l.ref_id === ref && l.kind === kind)
+    const inherited = (id: number): string => links.filter((l) => l.doc_id === id && l.kind === 'correction').reduce((s, l) => m2(dec(s).plus(dec(paid.get(l.ref_id))).plus(dec(inherited(l.ref_id)))), '0.00')
+    const out = new Map<number, { open: string; status: PayStatus }>()
+    for (const d of docs) {
+      const set = (status: PayStatus, open = '0.00') => out.set(d.id, { open, status })
+      if (!DOC_TYPES[d.kind].isInvoice) { set(links.some((l) => l.ref_id === d.id) ? 'settled' : 'none'); continue }
+      if (by(d.id, 'cancellation').length) { set('cancelled'); continue }
+      if (by(d.id, 'correction').length) { set('corrected'); continue }
+      if (d.kind === 'cancellation' || d.kind === 'credit_note') { set('settled'); continue }
+      const credits = by(d.id, 'credit_note').reduce((s, l) => s.plus(dec(gross.get(l.doc_id))), dec(0))
+      const total = dec(d.gross).minus(credits)
+      const got = dec(paid.get(d.id)).plus(dec(inherited(d.id)))
+      const open = total.minus(got)
+      if (total.gte(0) ? open.lte(0) : open.gte(0)) set('paid')
+      else set(d.due_date && d.due_date < today ? 'overdue' : got.gt(0) ? 'partial' : 'open', m2(open))
+    }
+    return out
+  }
+  listDocs(f: { status?: 'draft' | 'final'; kinds?: DocKind[]; q?: string; from?: string; to?: string } = {}): DocSummary[] {
+    const states = this.payStates()
+    const sent = new Map(this.db.all<{ doc_id: number; at: string }>('SELECT doc_id, max(sent_at) at FROM mail_log WHERE doc_id IS NOT NULL GROUP BY doc_id').map((r) => [r.doc_id, r.at]))
+    const levels = new Map<number, number>()
+    for (const d of this.db.all<{ level: number; doc_ids: string }>('SELECT level, doc_ids FROM dunnings')) for (const id of JSON.parse(d.doc_ids) as number[]) levels.set(id, Math.max(levels.get(id) ?? 0, d.level))
+    const q = f.q?.trim().toLocaleLowerCase('de')
+    return this.db.all<DocRow>('SELECT id, status, kind, number, date, partner, net, gross, due_date FROM documents ORDER BY status = \'final\', date DESC, id DESC')
+      .filter((r) => (!f.status || r.status === f.status) && (!f.kinds || f.kinds.includes(r.kind)) && (!f.from || r.date >= f.from) && (!f.to || r.date <= f.to)
+        && (!q || `${r.number ?? ''} ${r.partner} ${r.gross.replace('.', ',')}`.toLocaleLowerCase('de').includes(q)))
+      .map((r) => ({ id: r.id, status: r.status, kind: r.kind, number: r.number, date: r.date, dueDate: r.due_date, partner: r.partner, net: r.net, gross: r.gross, open: states.get(r.id)?.open ?? '0.00', payStatus: states.get(r.id)?.status ?? 'draft', sentAt: sent.get(r.id) ?? null, dunningLevel: levels.get(r.id) ?? 0 }))
+  }
+  private row(id: number): DocRow { const r = this.db.get<DocRow & Record<string, never>>('SELECT * FROM documents WHERE id = ?', id); if (!r) throw new AppError('not_found'); return r }
+  source(id: number): SourceDoc { const r = this.row(id); if (r.status !== 'final') throw new AppError('not_final'); return { id, number: r.number!, date: r.date, data: JSON.parse(r.data) } }
+  getDoc(id: number): DocDetail {
+    const r = this.row(id), data = JSON.parse(r.data) as DocData
+    const sum = this.listDocs({ status: r.status }).find((d) => d.id === id)!
+    return {
+      ...sum, data, totals: computeTotals(data), report: r.report ? (JSON.parse(r.report) as ValidationReport) : null,
+      artifacts: this.db.all('SELECT id, role, name, mime, sha256, length(bytes) size FROM artifacts WHERE doc_id = ? ORDER BY id', id),
+      payments: this.db.all('SELECT id, date, amount, type, note, voided FROM payments WHERE doc_id = ? ORDER BY date, id', id),
+      links: [
+        ...this.db.all<{ id: number; number: string; kind: DocKind }>('SELECT d.id, d.number, d.kind FROM doc_links l JOIN documents d ON d.id = l.ref_id WHERE l.doc_id = ?', id).map((x) => ({ ...x, direction: 'from' as const })),
+        ...this.db.all<{ id: number; number: string; kind: DocKind }>('SELECT d.id, d.number, d.kind FROM doc_links l JOIN documents d ON d.id = l.doc_id WHERE l.ref_id = ?', id).map((x) => ({ ...x, direction: 'to' as const })),
+      ],
+      mails: this.db.all('SELECT to_addr, subject, sent_at FROM mail_log WHERE doc_id = ? ORDER BY id', id),
+    }
+  }
+  newDraft(kind: DocKind = 'invoice'): DocData {
+    const p = this.prefs(), c = this.company(), today = localToday()
+    return {
+      kind, date: today, serviceDate: kind === 'recurring_invoice' || kind === 'collective' ? undefined : today, dueDate: DOC_TYPES[kind].isInvoice ? addDays(today, p.paymentDays) : undefined,
+      validUntil: kind === 'quote' ? addDays(today, 30) : undefined, partner: { name: '', country: 'DE' },
+      lines: [{ id: Math.random().toString(36).slice(2, 10), name: '', qty: '1', unit: 'C62', unitPrice: '', taxCase: c.smallBusiness && kind !== 'self_billing' ? 'KU' : 'S19' }],
+      payment: 'transfer', eformat: DOC_TYPES[kind].isInvoice ? p.defaultEFormat : 'pdf', templateId: this.templateFor(kind), language: p.docLanguage,
+    }
+  }
+  saveDraft(data: DocData, id?: number, recurringId?: number): number {
+    const t = computeTotals(data), now = new Date().toISOString(), type = DOC_TYPES[data.kind]
+    if (!type) throw new AppError('not_found')
+    const v = [data.kind, type.series, data.date || localToday(), data.partner.name ?? '', data.contactId ?? null, t.net, t.tax, t.gross, data.dueDate ?? null, JSON.stringify(data)]
+    if (id === undefined) return this.db.run("INSERT INTO documents (status, kind, series, date, partner, contact_id, net, tax, gross, due_date, data, created_at, recurring_id) VALUES ('draft',?,?,?,?,?,?,?,?,?,?,?,?)", ...v, now, recurringId ?? null)
+    if (this.row(id).status !== 'draft') throw new AppError('locked')
+    this.db.run('UPDATE documents SET kind=?, series=?, date=?, partner=?, contact_id=?, net=?, tax=?, gross=?, due_date=?, data=? WHERE id=?', ...v, id)
+    return id
+  }
+  deleteDraft(id: number): void { if (this.row(id).status !== 'draft') throw new AppError('locked'); this.db.run('DELETE FROM documents WHERE id = ?', id) }
+
+  check(d: DocData): CheckResult {
+    const c = this.company(), issues = checkDraft(d, c), totals = computeTotals(d)
+    const cases = d.lines.map((l) => l.taxCase)
+    const self = d.kind === 'self_billing'
+    const ob = obligation({
+      supplyDate: d.serviceDate ?? d.periodEnd ?? d.date, issueDate: d.date, gross: Math.abs(Number(totals.gross)), sellerCountry: self ? d.partner.country : c.country, buyerCountry: self ? c.country : d.partner.country,
+      buyerIsBusiness: self || !d.partner.isPrivate, smallBusiness: !self && c.smallBusiness, turnoverAbove800k: c.turnoverAbove800k, smallAmountExcluded: cases.some((x) => ['RC13B', 'IC', 'RC_EU'].includes(x)),
+    })
+    if (DOC_TYPES[d.kind].isInvoice && d.eformat === 'pdf' && ob === 'mandatory') issues.push({ field: 'eformat', code: 'einvoice_required', severity: 'error' })
+    for (const [i, r] of (d.preceding ?? []).entries()) {
+      if (r.id === undefined) continue
+      const taken = this.db.get<{ number: string }>("SELECT d.number FROM doc_links l JOIN documents d ON d.id = l.doc_id WHERE l.ref_id = ? AND l.kind IN ('cancellation','correction')", r.id)
+      if (taken && ['cancellation', 'correction', 'credit_note'].includes(d.kind)) issues.push({ field: `preceding.${i}`, code: 'already_cancelled', severity: 'error', params: { number: taken.number } })
+    }
+    return { issues, totals, obligation: ob }
+  }
+
+  async preview(d: DocData, tpl?: Partial<Template>): Promise<Uint8Array> {
+    const template = tpl ? { ...sanitizeTemplate(tpl as Partial<Template> & Record<string, unknown>), id: 'preview' } : this.template(d.templateId)
+    const c = this.setting<Company>('company') ?? { name: 'Ihre Firma', country: 'DE', smallBusiness: false, turnoverAbove800k: false }
+    return renderPdf({ data: d, company: c, number: 'ENTWURF', template, fontsDir: this.opt.fontsDir, draft: true })
+  }
+
+  /** Erzeugt PDF und XML eines Belegs. Läuft vor der Festschreibung, damit nur Geprüftes gespeichert wird. */
+  private async build(d: DocData, c: Company, number: string): Promise<{ files: { role: string; name: string; mime: string; bytes: Uint8Array }[]; report: ValidationReport | null }> {
+    const type = DOC_TYPES[d.kind], base = safeName(`${type.titleDe.replace(/ \(.*\)/, '')}_${number}`), template = this.template(d.templateId)
+    const common = { data: d, company: c, number, template, fontsDir: this.opt.fontsDir }
+    if (!type.isInvoice || d.eformat === 'pdf') return { files: [{ role: 'pdf', name: `${base}.pdf`, mime: 'application/pdf', bytes: await renderPdf(common) }], report: null }
+    const x = d.eformat !== 'zugferd'
+    const sem = toSemantic(d, c, number, x ? 'xrechnung' : 'zugferd')
+    const xml = d.eformat === 'xrechnung-ubl' ? writeUbl(sem) : writeCii(sem)
+    const pdf = await renderPdf(x ? common : { ...common, xml })
+    const main = x ? { role: 'xml', name: `${base}.xml`, mime: 'application/xml', bytes: enc.encode(xml) } : { role: 'pdf', name: `${base}.pdf`, mime: 'application/pdf', bytes: pdf }
+    const { report } = await this.opt.validate(main.bytes, main.name)
+    if (!['valid', 'warnings'].includes(report.verdict)) throw new AppError('validation_failed', report.messages.filter((m: RuleMessage) => m.severity === 'fatal' || m.severity === 'error'))
+    return { files: x ? [main, { role: 'pdf', name: `${base}_Ansicht.pdf`, mime: 'application/pdf', bytes: pdf }] : [main], report }
+  }
+
+  /** Schreibt einen Entwurf unveränderbar fest: prüfen, erzeugen, validieren, Nummer vergeben, protokollieren. */
+  finalize(id: number): Promise<number> {
+    return this.lock(async () => {
+      const row = this.row(id)
+      if (row.status !== 'draft') throw new AppError('locked')
+      const d = JSON.parse(row.data) as DocData, c = this.company(), series = DOC_TYPES[d.kind].series
+      const errors = this.check(d).issues.filter((i: FieldIssue) => i.severity === 'error')
+      if (errors.length) throw new AppError('check_failed', errors)
+      const num = this.peekNumber(series, d.date)
+      const { files, report } = await this.build(d, c, num.number)
+      const { logo: _logo, ...snapshot } = c
+      const now = new Date().toISOString(), t = computeTotals(d)
+      this.db.tx(() => {
+        if (this.row(id).data !== row.data) throw new AppError('changed_meanwhile')
+        this.takeNumber(num)
+        for (const f of files) this.db.run('INSERT INTO artifacts (doc_id, role, name, mime, sha256, bytes, created_at) VALUES (?,?,?,?,?,?,?)', id, f.role, f.name, f.mime, sha256(f.bytes), f.bytes, now)
+        const refs = new Set([...(d.preceding ?? []).map((r) => r.id), ...(d.sourceIds ?? [])].filter((x): x is number => x !== undefined && !!this.db.get("SELECT 1 FROM documents WHERE id = ? AND status = 'final'", x)))
+        for (const ref of refs) this.db.run('INSERT INTO doc_links (doc_id, ref_id, kind) VALUES (?,?,?)', id, ref, d.kind)
+        this.db.run("UPDATE documents SET status = 'final', number = ?, net = ?, tax = ?, gross = ?, company = ?, report = ?, finalized_at = ? WHERE id = ?", num.number, t.net, t.tax, t.gross, JSON.stringify(snapshot), report ? JSON.stringify(report) : null, now, id)
+        this.db.audit('finalize', 'document', id, { number: num.number, kind: d.kind, gross: t.gross, hash: this.db.docHash(id) })
+        if (d.payment === 'cash' && DOC_TYPES[d.kind].isInvoice && dec(t.gross).gt(0) && d.kind !== 'credit_note') this.db.run("INSERT INTO payments (doc_id, date, amount, type, note, created_at) VALUES (?,?,?,'payment','Barzahlung',?)", id, d.date, t.gross, now)
+      })
+      return id
+    })
+  }
+
+  /** Legt einen Folgebeleg als Entwurf an. */
+  createFollowUp(id: number, kind: DocKind | 'copy', partialIds: number[] = []): number {
+    const row = this.row(id), src: SourceDoc = row.status === 'final' ? this.source(id) : { id, number: '', date: row.date, data: JSON.parse(row.data) }
+    if (kind !== 'copy' && row.status !== 'final') throw new AppError('not_final')
+    const d = followUp(src, kind, this.prefs().paymentDays, partialIds.map((x) => this.source(x)))
+    d.templateId = kind === 'copy' ? d.templateId : this.templateFor(d.kind)
+    const type = DOC_TYPES[d.kind]
+    if (type.isInvoice && !this.company().smallBusiness && row.kind === 'quote') d.eformat = this.prefs().defaultEFormat
+    if (type.isInvoice && row.kind === 'quote' && !d.serviceDate) d.serviceDate = d.date
+    if (!type.isInvoice) d.eformat = 'pdf'
+    if (['cancellation', 'correction', 'credit_note'].includes(d.kind)) {
+      const bad = this.check(d).issues.find((i) => i.code === 'already_cancelled')
+      if (bad) throw new AppError('already_cancelled', bad.params?.number)
+    }
+    return this.saveDraft(d)
+  }
+  /** Abschläge desselben Kunden, die eine Schlussrechnung abziehen kann. */
+  partialsFor(contactId: number | undefined, partner: string): DocSummary[] {
+    const used = new Set(this.db.all<{ ref_id: number }>("SELECT ref_id FROM doc_links WHERE kind IN ('final','partial_final','cancellation','correction')").map((r) => r.ref_id))
+    const ids = new Set(this.db.all<{ id: number }>("SELECT id FROM documents WHERE status = 'final' AND (contact_id = ? OR partner = ?)", contactId ?? -1, partner).map((r) => r.id))
+    return this.listDocs({ status: 'final', kinds: ['partial', 'prepayment', 'part_invoice'] }).filter((d) => ids.has(d.id) && !used.has(d.id))
+  }
+  artifact(id: number): { name: string; mime: string; bytes: Uint8Array } { const a = this.db.get<{ name: string; mime: string; bytes: Uint8Array }>('SELECT name, mime, bytes FROM artifacts WHERE id = ?', id); if (!a) throw new AppError('not_found'); return a }
+
+  // ---- Zahlungen ----
+  addPayment(p: { docId: number; date: string; amount: string; type: 'payment' | 'skonto' | 'writeoff'; note?: string }): number {
+    const amount = dec(p.amount)
+    if (amount.eq(0)) throw new AppError('amount_zero')
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) throw new AppError('required', 'date')
+    if (this.row(p.docId).status !== 'final') throw new AppError('not_final')
+    return this.db.tx(() => {
+      const id = this.db.run('INSERT INTO payments (doc_id, date, amount, type, note, created_at) VALUES (?,?,?,?,?,?)', p.docId, p.date, m2(amount), p.type, p.note ?? null, new Date().toISOString())
+      this.db.audit('payment', 'document', p.docId, { id, amount: m2(amount), type: p.type, date: p.date })
+      return id
+    })
+  }
+  voidPayment(id: number): void { this.db.tx(() => { this.db.run('UPDATE payments SET voided = 1 WHERE id = ?', id); this.db.audit('payment_void', 'payment', id) }) }
+
+  // ---- Übersicht ----
+  dashboard() {
+    const docs = this.listDocs(), finals = docs.filter((d) => d.status === 'final' && DOC_TYPES[d.kind].isInvoice && d.kind !== 'self_billing')
+    const sum = (l: DocSummary[], f: (d: DocSummary) => string) => m2(l.reduce((s, d) => s.plus(dec(f(d))), dec(0)))
+    const openDocs = finals.filter((d) => ['open', 'overdue', 'partial'].includes(d.payStatus)), overdue = finals.filter((d) => d.payStatus === 'overdue')
+    const today = localToday(), months: { month: string; net: string }[] = []
+    for (let i = 11; i >= 0; i--) {
+      const t = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 - i, 1)).toISOString().slice(0, 7)
+      months.push({ month: t, net: sum(finals.filter((d) => d.date.startsWith(t) && d.payStatus !== 'corrected'), (d) => (d.kind === 'credit_note' ? m2(dec(d.net).neg()) : d.net)) })
+    }
+    return { open: sum(openDocs, (d) => d.open), openCount: openDocs.length, overdue: sum(overdue, (d) => d.open), overdueCount: overdue.length, drafts: docs.filter((d) => d.status === 'draft').length, months, recent: docs.slice(0, 8), overdueList: overdue.slice(0, 5) }
+  }
+
+  // ---- Sicherung ----
+  backup(target: string): void {
+    // Erst vollständig schreiben und prüfen, dann an den Zielnamen verschieben.
+    const tmp = `${target}.${Date.now()}.tmp`
+    try { this.db.raw.prepare('VACUUM INTO ?').run(tmp); Db.check(tmp); renameSync(tmp, target) } finally { rmSync(tmp, { force: true }) }
+    this.setSetting('prefs', { ...this.prefs(), lastBackup: new Date().toISOString() })
+  }
+  /** Tägliche Kopie in den gewählten Ordner. Es werden nur eigene Dateien ab der 15. entfernt. */
+  autoBackup(): string | null {
+    const dir = this.prefs().backupDir
+    if (!dir || !existsSync(dir)) return null
+    const name = `neu-rechnung-auto-${localToday()}.nrbackup`
+    if (existsSync(join(dir, name))) return null
+    this.backup(join(dir, name))
+    for (const old of readdirSync(dir).filter((f) => /^neu-rechnung-auto-\d{4}-\d\d-\d\d\.nrbackup$/.test(f)).sort().slice(0, -14)) rmSync(join(dir, old))
+    return name
+  }
+  /** Ersetzt die Datenbank und behält den bisherigen Stand als Sicherheitskopie. */
+  restore(source: string): string {
+    Db.check(source)
+    const file = this.db.path, dir = join(this.opt.dataDir, 'backups')
+    mkdirSync(dir, { recursive: true })
+    const safety = join(dir, `vor-wiederherstellung-${new Date().toISOString().replace(/[:.]/g, '-')}.nrbackup`)
+    this.db.raw.prepare('VACUUM INTO ?').run(safety)
+    this.db.raw.close()
+    for (const s of ['-wal', '-shm']) rmSync(file + s, { force: true })
+    try { copyFileSync(source, file); this.db = new Db(file); this.db.audit('restore', 'database', null, { source: basename(source) }) }
+    catch (e) { try { this.db.raw.close() } catch { /* war nicht offen */ } copyFileSync(safety, file); this.db = new Db(file); throw e }
+    return safety
+  }
+}

@@ -1,0 +1,98 @@
+import type { DocData } from '../core/types.ts'
+import { DOC_TYPES } from '../core/doctypes.ts'
+import { AppError } from '../core/errors.ts'
+import { fmtDate, fmtEur } from '../core/format.ts'
+import { isEmail } from '../core/ids.ts'
+import { parseEml } from '../mail/eml.ts'
+import { fetchImap, sendMail, testImap, testSmtp, type ImapConfig, type SmtpConfig } from '../mail/transport.ts'
+import type { App } from './app.ts'
+import { DEFAULT_MAIL } from './defaults.ts'
+import { dunningFile } from './dunning.ts'
+import { importFiles, type ImportResult } from './incoming.ts'
+import type { MailSettings } from './types.ts'
+
+type Passwords = { smtp?: string; imap?: string }
+export function mailSettings(app: App): MailSettings {
+  const s = app.setting<Partial<MailSettings>>('mail') ?? {}, pw = app.setting<Passwords>('mail_secrets') ?? {}
+  return { ...DEFAULT_MAIL, ...s, smtp: { ...DEFAULT_MAIL.smtp, ...s.smtp, hasPassword: !!pw.smtp }, imap: { ...DEFAULT_MAIL.imap, ...s.imap, hasPassword: !!pw.imap } }
+}
+export async function saveMailSettings(app: App, s: MailSettings, passwords: Passwords = {}): Promise<MailSettings> {
+  const pw = app.setting<Passwords>('mail_secrets') ?? {}
+  for (const k of ['smtp', 'imap'] as const) if (passwords[k] !== undefined) { if (passwords[k]) pw[k] = await app.opt.secrets.encrypt(passwords[k]); else delete pw[k] }
+  app.db.tx(() => { app.setSetting('mail', s); app.setSetting('mail_secrets', pw) })
+  return mailSettings(app)
+}
+async function password(app: App, k: 'smtp' | 'imap', given?: string): Promise<string> {
+  if (given) return given
+  const e = (app.setting<Passwords>('mail_secrets') ?? {})[k]
+  if (!e) return ''
+  // Nach einer Wiederherstellung auf einem anderen Rechner lässt sich das Passwort nicht entschlüsseln.
+  try { return await app.opt.secrets.decrypt(e) } catch { throw new AppError('password_reenter') }
+}
+const smtpCfg = async (app: App, s: MailSettings, pw?: string): Promise<SmtpConfig> => { if (!s.smtp.host || !isEmail(s.fromAddress)) throw new AppError('smtp_missing'); return { ...s.smtp, password: await password(app, 'smtp', pw) } }
+const imapCfg = async (app: App, s: MailSettings, pw?: string): Promise<ImapConfig> => { if (!s.imap.host || !s.imap.user) throw new AppError('imap_missing'); return { ...s.imap, password: await password(app, 'imap', pw) } }
+const mailError = (e: unknown): never => {
+  if (e instanceof AppError) throw e
+  const x = e as { code?: string; responseCode?: number; authenticationFailed?: boolean; response?: string; responseText?: string; message: string }
+  const text = x.responseText || x.response || x.message
+  if (x.code === 'EAUTH' || x.authenticationFailed) throw new AppError('mail_auth', text)
+  if (/certificate|self.signed|SSL|TLS/i.test(`${x.code} ${x.message}`)) throw new AppError('mail_tls', text)
+  if (['ENOTFOUND', 'EDNS', 'ECONNREFUSED', 'ETIMEDOUT', 'ECONNECTION', 'ESOCKET', 'EHOSTUNREACH'].includes(x.code ?? '')) throw new AppError('mail_connect', text)
+  throw new AppError('mail_failed', text)
+}
+export async function checkSmtp(app: App, s: MailSettings, pw?: string): Promise<void> { try { await testSmtp(await smtpCfg(app, s, pw)) } catch (e) { mailError(e) } }
+export async function checkImap(app: App, s: MailSettings, pw?: string): Promise<{ folders: string[] }> { try { return await testImap(await imapCfg(app, s, pw)) } catch (e) { return mailError(e) } }
+
+const fill = (t: string, v: Record<string, string>) => t.replace(/\{([A-ZÄÖÜ]+)\}/g, (m, k: string) => v[k] ?? m)
+export function mailDraft(app: App, ref: { docId?: number; dunningId?: number }): { to: string; subject: string; body: string; files: string[] } {
+  const s = mailSettings(app), firma = app.company().name
+  if (ref.dunningId !== undefined) {
+    const d = dunningFile(app, ref.dunningId), first = app.getDoc((JSON.parse(d.doc_ids) as number[])[0])
+    return { to: first.data.partner.email ?? '', subject: `${d.title} ${d.number}`, body: `Guten Tag,\n\nanbei erhalten Sie unser Schreiben ${d.number} zu offenen Rechnungen über ${fmtEur(d.total)}.\n\nMit freundlichen Grüßen\n${firma}`, files: [d.name] }
+  }
+  const d = app.getDoc(ref.docId!)
+  if (d.status !== 'final') throw new AppError('not_final')
+  const v = { BELEGART: DOC_TYPES[d.kind].titleDe, NUMMER: d.number!, DATUM: fmtDate(d.date), BETRAG: fmtEur(d.gross), KUNDE: d.partner, FIRMA: firma, FÄLLIG: fmtDate(d.dueDate ?? '') }
+  return { to: d.data.partner.email ?? '', subject: fill(s.subject, v), body: fill(s.body, v), files: d.artifacts.map((a) => a.name) }
+}
+export async function sendDocument(app: App, m: { docId?: number; dunningId?: number; to: string; subject: string; body: string }): Promise<{ response: string }> {
+  const s = mailSettings(app), to = m.to.split(/[;,]/).map((x) => x.trim()).filter(Boolean)
+  if (!to.length || to.some((x) => !isEmail(x))) throw new AppError('email_invalid')
+  let files: { name: string; mime: string; bytes: Uint8Array }[]
+  if (m.dunningId !== undefined) files = [dunningFile(app, m.dunningId)]
+  else { const d = app.getDoc(m.docId!); if (d.status !== 'final') throw new AppError('not_final'); files = d.artifacts.map((a) => app.artifact(a.id)) }
+  try {
+    const r = await sendMail(await smtpCfg(app, s), { from: { name: s.fromName || app.company().name, address: s.fromAddress }, to: to.join(', '), bcc: s.bcc, subject: m.subject, text: m.body, attachments: files.map((f) => ({ filename: f.name, content: f.bytes, contentType: f.mime })) })
+    app.db.tx(() => {
+      app.db.run('INSERT INTO mail_log (doc_id, dunning_id, to_addr, subject, message_id, response, sent_at) VALUES (?,?,?,?,?,?,?)', m.docId ?? null, m.dunningId ?? null, to.join(', '), m.subject, r.messageId, r.response, new Date().toISOString())
+      app.db.audit('send', m.dunningId !== undefined ? 'dunning' : 'document', m.dunningId ?? m.docId!, { to, messageId: r.messageId })
+    })
+    return { response: r.response }
+  } catch (e) { return mailError(e) }
+}
+
+const running = new WeakMap<App, Promise<FetchResult>>()
+export interface FetchResult { mails: number; imported: number; duplicates: number; results: ImportResult[] }
+export function fetchMail(app: App): Promise<FetchResult> {
+  const cur = running.get(app)
+  if (cur) return cur
+  const p = doFetch(app).finally(() => running.delete(app))
+  running.set(app, p)
+  return p
+}
+async function doFetch(app: App): Promise<FetchResult> {
+  const s = mailSettings(app), account = `${s.imap.user}@${s.imap.host}/${s.imap.folder}`, results: ImportResult[] = []
+  try {
+    const mails = await fetchImap(await imapCfg(app, s), (v, uid) => !!app.db.get('SELECT 1 FROM mail_seen WHERE account = ? AND uidvalidity = ? AND uid = ?', account, v, uid), async (m) => {
+      if (m.raw) {
+        const mail = await parseEml(m.raw)
+        const r = await importFiles(app, mail.files.map((f) => ({ ...f, source: 'imap', sender: mail.from, messageId: mail.messageId })), !s.imap.plainPdf)
+        results.push(...r.filter((x) => x.status !== 'skipped'))
+      }
+      app.db.run('INSERT OR IGNORE INTO mail_seen (account, uidvalidity, uid) VALUES (?,?,?)', account, m.uidValidity, m.uid)
+    })
+    app.setSetting('mail_last_fetch', new Date().toISOString())
+    return { mails, imported: results.filter((r) => r.status === 'imported').length, duplicates: results.filter((r) => r.status === 'duplicate').length, results }
+  } catch (e) { return mailError(e) }
+}
+export type { DocData }

@@ -1,0 +1,119 @@
+import { createHash } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import { AppError } from '../core/errors.ts'
+
+const MIGRATIONS: string[] = [
+  `
+  CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+  CREATE TABLE contacts (id INTEGER PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL) STRICT;
+  CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL) STRICT;
+  CREATE TABLE templates (id TEXT PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
+  CREATE TABLE sequences (key TEXT PRIMARY KEY, next INTEGER NOT NULL) STRICT;
+
+  CREATE TABLE documents (
+    id INTEGER PRIMARY KEY, status TEXT NOT NULL CHECK (status IN ('draft','final')), kind TEXT NOT NULL, number TEXT, series TEXT NOT NULL,
+    date TEXT NOT NULL, partner TEXT NOT NULL, contact_id INTEGER, net TEXT NOT NULL, tax TEXT NOT NULL, gross TEXT NOT NULL, due_date TEXT,
+    data TEXT NOT NULL, company TEXT, report TEXT, created_at TEXT NOT NULL, finalized_at TEXT, recurring_id INTEGER
+  ) STRICT;
+  CREATE UNIQUE INDEX documents_number ON documents(series, number) WHERE number IS NOT NULL;
+  CREATE INDEX documents_date ON documents(date);
+  CREATE TABLE doc_links (doc_id INTEGER NOT NULL REFERENCES documents(id), ref_id INTEGER NOT NULL REFERENCES documents(id), kind TEXT NOT NULL, PRIMARY KEY (doc_id, ref_id)) STRICT;
+  CREATE TABLE artifacts (id INTEGER PRIMARY KEY, doc_id INTEGER NOT NULL REFERENCES documents(id), role TEXT NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, sha256 TEXT NOT NULL, bytes BLOB NOT NULL, created_at TEXT NOT NULL) STRICT;
+  CREATE INDEX artifacts_doc ON artifacts(doc_id);
+
+  CREATE TABLE payments (id INTEGER PRIMARY KEY, doc_id INTEGER REFERENCES documents(id), incoming_id INTEGER REFERENCES incoming(id), date TEXT NOT NULL, amount TEXT NOT NULL, type TEXT NOT NULL CHECK (type IN ('payment','skonto','writeoff')), note TEXT, voided INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL) STRICT;
+  CREATE TABLE dunnings (id INTEGER PRIMARY KEY, number TEXT NOT NULL UNIQUE, level INTEGER NOT NULL, date TEXT NOT NULL, new_due TEXT NOT NULL, partner TEXT NOT NULL, doc_ids TEXT NOT NULL, total TEXT NOT NULL, sha256 TEXT NOT NULL, bytes BLOB NOT NULL, created_at TEXT NOT NULL) STRICT;
+  CREATE TABLE recurring (id INTEGER PRIMARY KEY, name TEXT NOT NULL, interval TEXT NOT NULL, anchor_day INTEGER NOT NULL, next_date TEXT NOT NULL, end_date TEXT, active INTEGER NOT NULL DEFAULT 1, data TEXT NOT NULL) STRICT;
+
+  CREATE TABLE incoming (
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL, source TEXT NOT NULL, sender TEXT, message_id TEXT, sha256 TEXT NOT NULL UNIQUE, bytes BLOB NOT NULL,
+    supplier TEXT, number TEXT, date TEXT, due_date TEXT, gross TEXT, currency TEXT, parsed TEXT, report TEXT NOT NULL, duplicate_of INTEGER,
+    status TEXT NOT NULL DEFAULT 'new' CHECK (status IN ('new','checked','rejected','ignored')), note TEXT, received_at TEXT NOT NULL
+  ) STRICT;
+  CREATE TABLE mail_seen (account TEXT NOT NULL, uidvalidity TEXT NOT NULL, uid INTEGER NOT NULL, PRIMARY KEY (account, uidvalidity, uid)) STRICT;
+  CREATE TABLE mail_log (id INTEGER PRIMARY KEY, doc_id INTEGER, dunning_id INTEGER, to_addr TEXT NOT NULL, subject TEXT NOT NULL, message_id TEXT, response TEXT, sent_at TEXT NOT NULL) STRICT;
+  CREATE TABLE audit (id INTEGER PRIMARY KEY, at TEXT NOT NULL, action TEXT NOT NULL, entity TEXT NOT NULL, entity_id TEXT, detail TEXT NOT NULL, prev TEXT NOT NULL, hash TEXT NOT NULL) STRICT;
+
+  CREATE TRIGGER documents_locked_u BEFORE UPDATE ON documents WHEN OLD.status = 'final' BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER documents_locked_d BEFORE DELETE ON documents WHEN OLD.status = 'final' BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER artifacts_locked_u BEFORE UPDATE ON artifacts BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER artifacts_locked_d BEFORE DELETE ON artifacts BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER links_locked_u BEFORE UPDATE ON doc_links BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER links_locked_d BEFORE DELETE ON doc_links BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER dunnings_locked_u BEFORE UPDATE ON dunnings BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER dunnings_locked_d BEFORE DELETE ON dunnings BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER payments_locked_u BEFORE UPDATE OF doc_id, incoming_id, date, amount, type, note, created_at ON payments BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER payments_locked_d BEFORE DELETE ON payments BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER incoming_locked_u BEFORE UPDATE OF name, source, sender, message_id, sha256, bytes, supplier, number, date, gross, parsed, report, received_at ON incoming BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER incoming_locked_d BEFORE DELETE ON incoming BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER audit_locked_u BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER audit_locked_d BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER sequences_forward BEFORE UPDATE ON sequences WHEN NEW.next < OLD.next BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  `,
+]
+const APP_ID = 0x4e527231 // "NRr1"
+
+export type Row = Record<string, string | number | null | Uint8Array>
+export const sha256 = (b: Uint8Array | string): string => createHash('sha256').update(b).digest('hex')
+
+export class Db {
+  raw: DatabaseSync
+  path: string
+  constructor(path: string) {
+    this.path = path
+    this.raw = new DatabaseSync(path)
+    this.raw.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 4000;')
+    const version = Number(this.get('PRAGMA user_version')!.user_version)
+    if (version > MIGRATIONS.length) { this.raw.close(); throw new AppError('db_newer') }
+    for (let v = version; v < MIGRATIONS.length; v++) this.tx(() => { this.raw.exec(MIGRATIONS[v]); this.raw.exec(`PRAGMA user_version = ${v + 1}; PRAGMA application_id = ${APP_ID};`) })
+  }
+  all<T = Row>(sql: string, ...p: unknown[]): T[] { return this.raw.prepare(sql).all(...(p as never[])) as T[] }
+  get<T = Row>(sql: string, ...p: unknown[]): T | undefined { return this.raw.prepare(sql).get(...(p as never[])) as T | undefined }
+  run(sql: string, ...p: unknown[]): number { return Number(this.raw.prepare(sql).run(...(p as never[])).lastInsertRowid) }
+  tx<T>(fn: () => T): T {
+    this.raw.exec('BEGIN IMMEDIATE')
+    try { const r = fn(); this.raw.exec('COMMIT'); return r } catch (e) { this.raw.exec('ROLLBACK'); throw e }
+  }
+
+  /** Verkettetes Änderungsprotokoll: jede Zeile enthält die Prüfsumme der vorherigen. */
+  audit(action: string, entity: string, id: string | number | null, detail: unknown = {}): void {
+    const prev = this.get<{ hash: string }>('SELECT hash FROM audit ORDER BY id DESC LIMIT 1')?.hash ?? '0'.repeat(64)
+    const at = new Date().toISOString(), d = JSON.stringify(detail), eid = id === null ? null : String(id)
+    this.run('INSERT INTO audit (at, action, entity, entity_id, detail, prev, hash) VALUES (?,?,?,?,?,?,?)', at, action, entity, eid, d, prev, sha256([prev, at, action, entity, eid ?? '', d].join('\n')))
+  }
+
+  /** Prüft Protokollkette und Prüfsummen aller festgeschriebenen Belege. */
+  verify(): { ok: boolean; entries: number; documents: number; problems: string[] } {
+    const problems: string[] = []
+    let prev = '0'.repeat(64)
+    const rows = this.all<{ id: number; at: string; action: string; entity: string; entity_id: string | null; detail: string; prev: string; hash: string }>('SELECT * FROM audit ORDER BY id')
+    const finals = new Map<string, string>()
+    for (const r of rows) {
+      if (r.prev !== prev || r.hash !== sha256([r.prev, r.at, r.action, r.entity, r.entity_id ?? '', r.detail].join('\n'))) problems.push(`audit:${r.id}`)
+      prev = r.hash
+      if (r.action === 'finalize') finals.set(r.entity_id!, (JSON.parse(r.detail) as { hash: string }).hash)
+    }
+    const docs = this.all<{ id: number; number: string }>("SELECT id, number FROM documents WHERE status = 'final'")
+    for (const d of docs) if (finals.get(String(d.id)) !== this.docHash(d.id)) problems.push(`document:${d.number}`)
+    if (finals.size !== docs.length) problems.push('documents:count')
+    for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM artifacts')) if (sha256(a.bytes) !== a.sha256) problems.push(`artifact:${a.id}`)
+    for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM incoming')) if (sha256(a.bytes) !== a.sha256) problems.push(`incoming:${a.id}`)
+    return { ok: problems.length === 0, entries: rows.length, documents: docs.length, problems }
+  }
+
+  docHash(id: number): string {
+    const d = this.get("SELECT kind, number, series, date, partner, net, tax, gross, due_date, data, company FROM documents WHERE id = ?", id)
+    const a = this.all('SELECT role, name, sha256 FROM artifacts WHERE doc_id = ? ORDER BY id', id)
+    return sha256(JSON.stringify([Object.values(d ?? {}), a.map((x) => Object.values(x))]))
+  }
+
+  static check(path: string): void {
+    let db: DatabaseSync | undefined
+    try {
+      db = new DatabaseSync(path, { readOnly: true })
+      const id = (db.prepare('PRAGMA application_id').get() as { application_id: number }).application_id
+      const ok = (db.prepare('PRAGMA quick_check').get() as { quick_check: string }).quick_check
+      if (id !== APP_ID || ok !== 'ok') throw new AppError('backup_invalid')
+    } catch (e) { throw e instanceof AppError ? e : new AppError('backup_invalid') } finally { db?.close() }
+  }
+}

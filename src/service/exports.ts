@@ -1,0 +1,85 @@
+import type { DocData, TaxCase } from '../core/types.ts'
+import { computeTotals, dec, m2 } from '../core/calc.ts'
+import { DOC_TYPES } from '../core/doctypes.ts'
+import { AppError } from '../core/errors.ts'
+import { bookingBatch, belegfeld, type Booking } from '../export/datev.ts'
+import { TAX } from '../core/tax.ts'
+import { cleanVatId } from '../core/ids.ts'
+import type { App } from './app.ts'
+import { ACCOUNTS, type AccountKey } from './defaults.ts'
+import { zip } from './zip.ts'
+
+const ADVANCE = new Set(['partial', 'prepayment', 'part_invoice'])
+const advKey = (t: TaxCase): AccountKey => (t === 'S19' ? 'ADV19' : t === 'S7' ? 'ADV7' : 'ADV0')
+interface Src { number: string; date: string; data: DocData }
+
+/** Buchungssätze eines Belegs: Debitor an Erlös, brutto je Steuersatz. */
+export function bookingsFor(s: Src, account: (k: AccountKey) => string, debtor: string, sign: 1 | -1 = 1, on = s.date, label = ''): Booking[] {
+  const d = s.data, tot = computeTotals(d), credit = d.kind === 'credit_note' ? -1 : 1
+  const out: Booking[] = []
+  const eu = d.lines.some((l) => ['IC', 'RC_EU', 'TRIANGLE'].includes(l.taxCase)) ? cleanVatId(d.partner.vatId) : undefined
+  const push = (amount: string, key: AccountKey) => {
+    const a = dec(amount).times(sign * credit)
+    if (!a.eq(0)) out.push({ amount: m2(a), account: debtor, contra: account(key), date: on, ref: s.number, text: `${label}${DOC_TYPES[d.kind].titleDe.replace(/ \(.*\)/, '')} ${d.partner.name}`, euVatId: eu || undefined, dueDate: sign * credit > 0 && dec(tot.gross).gt(0) ? d.dueDate : undefined })
+  }
+  for (const g of tot.groups) {
+    let rest = dec(g.basis).plus(dec(g.tax))
+    const same = d.lines.filter((l) => TAX[l.taxCase].category === g.category && TAX[l.taxCase].rate === g.rate)
+    if (d.kind === 'final' || d.kind === 'partial_final') {
+      // Abzüge lösen die zuvor gebuchten erhaltenen Anzahlungen wieder auf.
+      for (const l of same.filter((x) => x.deductionOf)) {
+        const net = dec(tot.lines.find((x) => x.id === l.id)!.net), gross = net.plus(net.times(g.rate).div(100)).round(2, 1)
+        push(m2(gross), advKey(l.taxCase)); rest = rest.minus(gross)
+      }
+    }
+    push(m2(rest), ADVANCE.has(d.kind) ? advKey(g.taxCase) : g.taxCase)
+  }
+  return out
+}
+
+export interface DatevResult { zip: Uint8Array; name: string; count: number; files: string[]; skipped: { number: string; reason: string }[] }
+export function datevExport(app: App, from: string, to: string, withDocuments: boolean): DatevResult {
+  const p = app.prefs().datev
+  if (!/^\d{4,7}$/.test(p.consultant) || Number(p.consultant) < 1001 || !/^\d{1,5}$/.test(p.client)) throw new AppError('datev_numbers')
+  if (from > to) throw new AppError('period_order')
+  const account = (k: AccountKey) => p.accounts[k] || ACCOUNTS[p.chart][k]
+  const debtorOf = (no?: string) => (no && new RegExp(`^[1-6]\\d{${p.accountLength}}$`).test(no) ? no : p.debtor)
+  const docs = app.listDocs({ status: 'final', from, to }).filter((d) => DOC_TYPES[d.kind].isInvoice).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
+  const months = new Map<string, Booking[]>(), skipped: DatevResult['skipped'] = [], files: { name: string; data: Uint8Array | string }[] = []
+  let count = 0
+  for (const x of docs) {
+    // Eine Gutschrift nach § 14 Abs. 2 ist beim Empfänger der Leistung Aufwand, das Aufwandskonto ist hier nicht bekannt.
+    if (x.kind === 'self_billing') { skipped.push({ number: x.number!, reason: 'self_billing' }); continue }
+    const s = app.source(x.id), debtor = debtorOf(s.data.partner.customerNo), list = months.get(x.date.slice(0, 7)) ?? []
+    if (x.kind === 'correction') for (const r of s.data.preceding ?? []) if (r.id !== undefined) list.push(...bookingsFor(app.source(r.id), account, debtorOf(app.source(r.id).data.partner.customerNo), -1, x.date, 'Storno '))
+    list.push(...bookingsFor(s, account, debtor))
+    months.set(x.date.slice(0, 7), list); count++
+    if (withDocuments) for (const a of app.getDoc(x.id).artifacts) files.push({ name: `Belege/${belegfeld(x.number!).replaceAll('/', '-')}/${a.name}`, data: app.artifact(a.id).bytes })
+  }
+  const now = new Date()
+  for (const [m, list] of months) {
+    const [y, mo] = m.split('-').map(Number), last = `${m}-${String(new Date(Date.UTC(y, mo, 0)).getUTCDate()).padStart(2, '0')}`
+    let fy = `${y}-${p.fiscalYearStart}`
+    if (fy > `${m}-01`) fy = `${y - 1}-${p.fiscalYearStart}`
+    files.unshift({ name: `EXTF_Buchungsstapel_${m}.csv`, data: bookingBatch({ consultant: p.consultant, client: p.client, fiscalYearStart: fy, accountLength: p.accountLength, from: `${m}-01`, to: last, chart: p.chart, label: `Ausgangsrechnungen ${mo.toString().padStart(2, '0')}/${y}`, createdAt: now }, list) })
+  }
+  app.db.audit('export', 'datev', null, { from, to, count })
+  return { zip: zip(files), name: `DATEV_${from}_${to}.zip`, count, files: files.map((f) => f.name), skipped }
+}
+
+const csv = (rows: (string | number | null)[][]) => '\ufeff' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n') + '\r\n'
+/** Vollständiger Datenexport eines Zeitraums für Betriebsprüfung oder Archiv (Belege im Original, Listen als CSV, Protokoll). */
+export function archiveExport(app: App, from: string, to: string): { zip: Uint8Array; name: string; count: number } {
+  const files: { name: string; data: Uint8Array | string }[] = [], docs = app.listDocs({ status: 'final', from, to })
+  for (const d of docs) for (const a of app.getDoc(d.id).artifacts) files.push({ name: `Ausgang/${a.name}`, data: app.artifact(a.id).bytes })
+  const inc = app.db.all<{ id: number; name: string; supplier: string | null; number: string | null; date: string | null; gross: string | null; status: string; sha256: string; received_at: string; bytes: Uint8Array }>("SELECT id, name, supplier, number, date, gross, status, sha256, received_at, bytes FROM incoming WHERE coalesce(date, substr(received_at, 1, 10)) BETWEEN ? AND ?", from, to)
+  for (const i of inc) files.push({ name: `Eingang/${i.id}_${i.name}`, data: i.bytes })
+  const pays = app.db.all<{ number: string; date: string; amount: string; type: string; note: string | null; voided: number }>('SELECT d.number, p.date, p.amount, p.type, p.note, p.voided FROM payments p JOIN documents d ON d.id = p.doc_id WHERE p.date BETWEEN ? AND ? ORDER BY p.date', from, to)
+  files.push({ name: 'ausgangsbelege.csv', data: csv([['Nummer', 'Belegart', 'Datum', 'Faellig', 'Partner', 'Netto', 'Brutto', 'Offen', 'Status'], ...docs.map((d) => [d.number, DOC_TYPES[d.kind].titleDe, d.date, d.dueDate, d.partner, d.net, d.gross, d.open, d.payStatus])]) })
+  files.push({ name: 'eingangsbelege.csv', data: csv([['Lieferant', 'Nummer', 'Datum', 'Brutto', 'Status', 'Empfangen', 'SHA-256', 'Datei'], ...inc.map((i) => [i.supplier, i.number, i.date, i.gross, i.status, i.received_at, i.sha256, `${i.id}_${i.name}`])]) })
+  files.push({ name: 'zahlungen.csv', data: csv([['Rechnung', 'Datum', 'Betrag', 'Art', 'Notiz', 'Storniert'], ...pays.map((p) => [p.number, p.date, p.amount, p.type, p.note, p.voided])]) })
+  files.push({ name: 'protokoll.csv', data: csv([['Nr', 'Zeit', 'Aktion', 'Objekt', 'ID', 'Details', 'Vorherige Pruefsumme', 'Pruefsumme'], ...app.db.all<Record<string, string | number | null>>('SELECT id, at, action, entity, entity_id, detail, prev, hash FROM audit ORDER BY id').map((r) => Object.values(r))]) })
+  files.push({ name: 'pruefung.json', data: JSON.stringify(app.db.verify(), null, 2) })
+  app.db.audit('export', 'archive', null, { from, to, count: docs.length + inc.length })
+  return { zip: zip(files), name: `Neu-Rechnung_Archiv_${from}_${to}.zip`, count: docs.length + inc.length }
+}

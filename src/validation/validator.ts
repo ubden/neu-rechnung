@@ -8,12 +8,11 @@ import type { ParsedInvoice, RuleMessage, Severity, ValidationReport } from '../
 import { checkContent } from '../core/check.ts'
 import { extractXml, isPdf } from '../einvoice/pdf-extract.ts'
 import { readCii, readUbl } from '../einvoice/read.ts'
+import { RULES_LABEL, RULES_VERSION } from './label.ts'
 
 const SaxonJS = createRequire(import.meta.url)('saxon-js')
 xmlRegisterFsInputProviders()
 
-export const RULES_VERSION = 'xrechnung-3.0.2'
-export const RULES_LABEL = 'XRechnung 3.0.2, KoSIT-Konfiguration 2026-08-31, CEN 1.3.16'
 const MAX_BYTES = 25 * 1024 * 1024
 const CII_NS = 'urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100'
 

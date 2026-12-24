@@ -1,0 +1,89 @@
+import { readFileSync } from 'node:fs'
+import { basename } from 'node:path'
+import type { DocData, DocKind } from '../core/types.ts'
+import { localToday } from '../core/calc.ts'
+import { DOC_TYPES } from '../core/doctypes.ts'
+import { AppError } from '../core/errors.ts'
+import { MAIL_PRESETS } from '../mail/presets.ts'
+import type { Template } from '../pdf/template.ts'
+import { RULES_LABEL } from '../validation/label.ts'
+import type { App } from './app.ts'
+import { ACCOUNTS } from './defaults.ts'
+import { createDunning, dunningFile, listDunnings, previewDunning, type DunningInput } from './dunning.ts'
+import { archiveExport, datevExport } from './exports.ts'
+import { getIncoming, importFiles, incomingFile, listIncoming, setIncomingStatus } from './incoming.ts'
+import { checkImap, checkSmtp, fetchMail, mailDraft, mailSettings, saveMailSettings, sendDocument } from './mailer.ts'
+import { deleteRecurring, listRecurring, runRecurring, saveRecurring } from './recurring.ts'
+import type { MailSettings } from './types.ts'
+
+/** Was die Umgebung bereitstellt: Dateidialoge und das Öffnen von Links. */
+export interface Host {
+  saveFile(name: string, bytes: Uint8Array): Promise<string | null>
+  /** Zielpfad für eine Datei, die der Dienst selbst schreibt */
+  pickSave(name: string): Promise<string | null>
+  pickOpen(kind: 'invoice' | 'backup' | 'template' | 'image'): Promise<string[]>
+  pickDir(): Promise<string | null>
+  openExternal(url: string): Promise<void>
+  showFolder(path: string): Promise<void>
+}
+const LINKS = /^https:\/\/(github\.com|www\.gesetze-im-internet\.de|www\.bundesbank\.de|e-rechnung-bund\.de|xeinkauf\.de|www\.datev\.de)\//
+
+/** Vollständige Schnittstelle zwischen Oberfläche und Dienst. Nur diese Namen sind von außen aufrufbar. */
+export function createApi(app: App, host: Host) {
+  const file = async (f: { name: string; bytes: Uint8Array }) => host.saveFile(f.name, f.bytes)
+  return {
+    state: () => app.state(),
+    meta: () => ({ rules: RULES_LABEL, presets: MAIL_PRESETS, accounts: ACCOUNTS, today: localToday() }),
+    companySave: (c: Parameters<App['saveCompany']>[0]) => app.saveCompany(c),
+    prefsSave: (p: Parameters<App['savePrefs']>[0]) => app.savePrefs(p),
+    numberPeek: (series: 'invoice' | 'self_billing' | 'quote' | 'proforma' | 'dunning') => { const p = app.peekNumber(series, localToday()); return { number: p.number, seq: p.seq } },
+    numberSet: (series: 'invoice' | 'self_billing' | 'quote' | 'proforma' | 'dunning', next: number) => app.setNextNumber(series, next),
+
+    contacts: () => app.listContacts(), contactSave: (c: Parameters<App['saveContact']>[0]) => app.saveContact(c), contactArchive: (id: number) => app.archiveContact(id),
+    products: () => app.listProducts(), productSave: (p: Parameters<App['saveProduct']>[0]) => app.saveProduct(p), productArchive: (id: number) => app.archiveProduct(id),
+
+    templates: () => app.listTemplates(), templateSave: (t: Partial<Template>) => app.saveTemplate(t), templateDelete: (id: string) => app.deleteTemplate(id),
+    templateExport: (id: string) => { const { builtin: _b, defaultFor: _d, ...t } = app.template(id); return host.saveFile(`${t.name}.nrvorlage.json`, new TextEncoder().encode(JSON.stringify(t, null, 2))) },
+    templateImport: async () => { const [p] = await host.pickOpen('template'); return p ? app.importTemplate(readFileSync(p, 'utf8')) : null },
+
+    docs: (f?: Parameters<App['listDocs']>[0]) => app.listDocs(f), doc: (id: number) => app.getDoc(id), docNew: (kind: DocKind) => app.newDraft(kind),
+    docSave: (d: DocData, id?: number) => app.saveDraft(d, id), docDelete: (id: number) => app.deleteDraft(id), docCheck: (d: DocData) => app.check(d),
+    docPreview: (d: DocData, tpl?: Partial<Template>) => app.preview(d, tpl),
+    docFinalize: (id: number) => app.finalize(id), docFollowUp: (id: number, kind: DocKind | 'copy', partials?: number[]) => app.createFollowUp(id, kind, partials),
+    docPartials: (contactId: number | undefined, partner: string) => app.partialsFor(contactId, partner),
+    docNumberPreview: (kind: DocKind, date: string) => app.peekNumber(DOC_TYPES[kind].series, date).number,
+    artifactBytes: (id: number) => app.artifact(id), artifactSave: (id: number) => file(app.artifact(id)),
+    paymentAdd: (p: Parameters<App['addPayment']>[0]) => app.addPayment(p), paymentVoid: (id: number) => app.voidPayment(id),
+
+    dunnings: () => listDunnings(app), dunningPreview: (i: DunningInput) => previewDunning(app, i), dunningCreate: (i: DunningInput) => createDunning(app, i),
+    dunningBytes: (id: number) => dunningFile(app, id).bytes, dunningSave: (id: number) => file(dunningFile(app, id)),
+
+    recurring: () => listRecurring(app), recurringSave: (r: Parameters<typeof saveRecurring>[1]) => saveRecurring(app, r), recurringDelete: (id: number) => deleteRecurring(app, id), recurringRun: () => runRecurring(app),
+
+    incoming: () => listIncoming(app), incomingGet: (id: number) => getIncoming(app, id), incomingStatus: (id: number, s: 'new' | 'checked' | 'rejected' | 'ignored', note?: string) => setIncomingStatus(app, id, s, note),
+    incomingBytes: (id: number) => incomingFile(app, id), incomingSave: (id: number) => file(incomingFile(app, id)),
+    incomingImport: (files: { name: string; bytes: Uint8Array }[]) => importFiles(app, files),
+    incomingPick: async () => importFiles(app, (await host.pickOpen('invoice')).map((p) => ({ name: basename(p), bytes: new Uint8Array(readFileSync(p)) }))),
+    validate: async (name: string, bytes: Uint8Array) => {
+      const r = await app.opt.validate(bytes, name)
+      return { report: r.report, parsed: r.parsed ?? null }
+    },
+
+    mail: () => mailSettings(app), mailSave: (s: MailSettings, pw?: { smtp?: string; imap?: string }) => saveMailSettings(app, s, pw),
+    mailTestSmtp: (s: MailSettings, pw?: string) => checkSmtp(app, s, pw), mailTestImap: (s: MailSettings, pw?: string) => checkImap(app, s, pw),
+    mailDraft: (ref: { docId?: number; dunningId?: number }) => mailDraft(app, ref), mailSend: (m: Parameters<typeof sendDocument>[1]) => sendDocument(app, m), mailFetch: () => fetchMail(app),
+
+    datevExport: async (from: string, to: string, withDocs: boolean) => { const r = datevExport(app, from, to, withDocs); return { path: r.count ? await host.saveFile(r.name, r.zip) : null, count: r.count, files: r.files.length, skipped: r.skipped } },
+    archiveExport: async (from: string, to: string) => { const r = archiveExport(app, from, to); return { path: await host.saveFile(r.name, r.zip), count: r.count } },
+
+    dashboard: () => app.dashboard(), verify: () => app.db.verify(),
+    backup: async () => { const p = await host.pickSave(`neu-rechnung-${localToday()}.nrbackup`); if (p) app.backup(p); return p },
+    backupDir: async () => { const d = await host.pickDir(); if (d) app.savePrefs({ backupDir: d }); return d },
+    restore: async () => { const [p] = await host.pickOpen('backup'); return p ? app.restore(p) : null },
+    openExternal: async (url: string) => { if (!LINKS.test(url)) throw new AppError('link_blocked'); await host.openExternal(url) },
+    showData: () => host.showFolder(app.opt.dataDir),
+  }
+}
+export type Api = ReturnType<typeof createApi>
+export type ApiError = { code: string; detail?: unknown }
+export const toApiError = (e: unknown): ApiError => (e instanceof AppError ? { code: e.code, detail: e.detail } : { code: String((e as Error).message).includes('LOCKED') ? 'locked' : 'unexpected', detail: (e as Error).message })

@@ -13,6 +13,9 @@ import { giroForDocument, giroPayload } from '../einvoice/girocode.ts'
 import { RETENTION_NOTE, termsText } from '../einvoice/model.ts'
 import type { Block, Template } from './template.ts'
 
+/** Im Druckbild steht ein echtes Minuszeichen */
+const eur = (v: string) => fmtEur(v).replace('-', '\u2212')
+const num = (v: string, min?: number, max?: number) => fmtNum(v, min, max).replace('-', '\u2212')
 const mm = (v: number) => v * 2.834645669
 const W = 595.28, H = 841.89
 
@@ -57,7 +60,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
   const left = mm(25), right = W - mm(20), width = right - left
   const footerCols = t.footer.enabled ? t.footer.columns : []
   const footerTop = H - mm(footerCols.length || t.footer.text ? 31 : 16)
-  const limit = footerTop - mm(5)
+  const limit = footerTop - mm(3)
   const lay = t.layout
   let y = 0
 
@@ -110,7 +113,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
     const x = align === 'left' ? left : right - hw
     const o = fit(c.name, hw, { font: lay === 'minimal' ? 'S' : 'B', size, color: lay === 'minimal' ? ink : acc })
     const h = text(c.name, x, headTop, { ...o, width: hw, align })
-    text([c.street, `${c.zip ?? ''} ${c.city ?? ''}`.trim(), c.phone, c.email].filter(Boolean).join('  ·  '), x, headTop + h + 1, { size: 7.5, color: muted, width: hw, align })
+    text([[c.street, `${c.zip ?? ''} ${c.city ?? ''}`.trim()], [c.phone, c.email]].map((r) => r.filter(Boolean).join('  ·  ')).filter(Boolean).join('\n'), x, headTop + h + 1, { size: 7.5, color: muted, width: hw, align })
   }
   if (compact) rule(left, mm(26), right, acc, 1)
 
@@ -132,7 +135,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
     [d.kind === 'quote' ? L('Angebotsnummer', 'Teklif no') : d.kind === 'proforma' ? L('Nummer', 'No') : own ? L('Gutschriftnummer', 'Gutschrift no') : L('Rechnungsnummer', 'Fatura no'), inp.draft ? 'ENTWURF' : number],
     [L('Datum', 'Tarih'), fmtDate(d.date)],
     [d.periodStart ? L('Leistungszeitraum', 'Hizmet dönemi') : L('Leistungsdatum', 'Hizmet tarihi'), dates || (type.isInvoice ? 'noch nicht erbracht' : '')],
-    [d.kind === 'quote' ? L('Gültig bis', 'Geçerlilik') : L('Fällig am', 'Vade'), fmtDate(d.kind === 'quote' ? d.validUntil : d.dueDate)],
+    [d.kind === 'quote' ? L('Gültig bis', 'Geçerlilik') : L('Fällig am', 'Vade'), fmtDate(d.kind === 'quote' ? d.validUntil : dec(tot.payable).gt(0) && d.kind !== 'credit_note' ? d.dueDate : undefined)],
     [L('Kundennummer', 'Müşteri no'), p.customerNo], [L('Ihre Referenz', 'Referansınız'), p.leitwegId || d.buyerReference], [L('Bestellnummer', 'Sipariş no'), d.orderRef],
     [L('Vertrag', 'Sözleşme'), d.contractRef], [L('Projekt', 'Proje'), d.projectRef], [L('Ihre USt-IdNr.', 'KDV no'), showVat || own ? p.vatId : undefined],
     [own ? L('Steuernr. Leistender', 'Vergi no') : '', own && !p.vatId ? p.taxNumber : undefined], [L('Ansprechpartner', 'İlgili kişi'), c.contactName],
@@ -142,7 +145,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
     const ix = mm(118), iw = right - ix, lw = bi ? iw * 0.56 : iw * 0.45
     for (const [k, v] of infoRows) {
       const h1 = height(k, lw, { size: fs - 1 }), h2 = height(v, iw - lw, { size: fs - 0.5, font: 'S' })
-      text(k, ix, iy + 0.5, { size: fs - 1, color: muted, width: lw }); text(v, ix + lw, iy, { size: fs - 0.5, font: 'S', width: iw - lw, align: 'right', num: true })
+      text(k, ix, iy + 0.5, { size: fs - 1, color: muted, width: lw }); text(v, ix + lw, iy, { size: fs - 0.5, font: 'S', width: iw - lw, align: 'right' })
       iy += Math.max(h1, h2) + 1.8
     }
   }
@@ -151,7 +154,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
   // ---------- Titel ----------
   const titleSize = { classic: 15, modern: 21, minimal: 13, craft: 18, compact: 14 }[lay]
   const heading = dunning ? title : inp.draft ? title : `${title} ${number}`
-  y += text(heading, left, y, { ...fit(heading, width, { font: lay === 'minimal' ? 'S' : 'B', size: titleSize, color: lay === 'classic' || lay === 'minimal' ? ink : acc }) })
+  y += text(heading, left, y, { ...fit(heading, width - 2, { font: lay === 'minimal' ? 'S' : 'B', size: titleSize, color: lay === 'classic' || lay === 'minimal' ? ink : acc }), width })
   if (d.preceding?.length && !dunning) y += text(`${L('Bezug', 'İlgili fatura')}: ${d.preceding.map((r) => `${r.number}${r.date ? ` vom ${fmtDate(r.date)}` : ''}`).join(', ')}`, left, y + 1, { color: muted, width }) + 1
   y += mm(3)
   if (t.info === 'row') {
@@ -160,7 +163,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
       const row = infoRows.slice(i, i + cols)
       const hh = Math.max(...row.map(([k, v]) => height(k, cw - 6, { size: fs - 2 }) + height(v, cw - 6, { size: fs, font: 'S' })))
       rule(left, y, right)
-      row.forEach(([k, v], j) => { const h = text(k, left + j * cw, y + 4, { size: fs - 2, color: muted, width: cw - 6 }); text(v, left + j * cw, y + 4 + h, { font: 'S', width: cw - 6, num: true }) })
+      row.forEach(([k, v], j) => { const h = text(k, left + j * cw, y + 4, { size: fs - 2, color: muted, width: cw - 6 }); text(v, left + j * cw, y + 4 + h, { font: 'S', width: cw - 6 }) })
       y += hh + 9
     }
     y += mm(2)
@@ -175,10 +178,18 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
   // ---------- Tabelle ----------
   interface Col { key: string; label: string; w: number; align: 'left' | 'right' }
   const table = (cols: Col[], rows: { cells: Record<string, string>; sub?: string }[]) => {
-    const flex = cols.find((k) => k.w === 0)!
-    flex.w = width - cols.reduce((s, k) => s + k.w, 0)
-    const pad = t.table === 'clean' ? 0 : 5, vp = compact ? 3 : 4.5
+    const pad = 4.5, vp = compact ? 3 : 4.5
     const filled = t.table === 'striped' || t.table === 'grid'
+    // Spaltenbreiten richten sich nach dem Inhalt, die Beschreibung bekommt den Rest.
+    const flex = cols.find((k) => k.w === 0)!
+    for (const k of cols) if (k !== flex) {
+      doc.font('S').fontSize(fs - 1.2)
+      const head = Math.max(...k.label.split(/(?<=\/) /).map((s) => doc.widthOfString(s)))
+      doc.font('R').fontSize(fs)
+      const body = Math.max(0, ...rows.map((r) => doc.widthOfString(r.cells[k.key] || '')))
+      k.w = Math.min(Math.max(head, body * (k.align === 'right' ? 1.06 : 1)) + 2 * pad + 1.5, mm(45))
+    }
+    flex.w = width - cols.reduce((s, k) => s + (k === flex ? 0 : k.w), 0)
     const header = () => {
       const hh = Math.max(...cols.map((k) => height(k.label, k.w - 2 * pad, { size: fs - 1.2, font: 'S' }))) + 2 * vp
       if (filled) doc.rect(left, y, width, hh).fill(acc)
@@ -223,7 +234,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
     table: () => {
       if (dunning) {
         table([{ key: 'name', label: L('Rechnung', 'Fatura'), w: 0, align: 'left' }, { key: 'date', label: L('Datum', 'Tarih'), w: mm(24), align: 'left' }, { key: 'due', label: L('Fällig', 'Vade'), w: mm(24), align: 'left' }, { key: 'gross', label: L('Betrag', 'Tutar'), w: mm(27), align: 'right' }, { key: 'paid', label: L('Bezahlt', 'Ödenen'), w: mm(27), align: 'right' }, { key: 'open', label: L('Offen', 'Kalan'), w: mm(27), align: 'right' }],
-          dunning.items.map((i) => ({ cells: { name: i.number, date: fmtDate(i.date), due: fmtDate(i.dueDate), gross: fmtEur(i.gross), paid: fmtEur(i.paid), open: fmtEur(i.open) } })))
+          dunning.items.map((i) => ({ cells: { name: i.number, date: fmtDate(i.date), due: fmtDate(i.dueDate), gross: eur(i.gross), paid: eur(i.paid), open: eur(i.open) } })))
         return
       }
       const cols: Col[] = []
@@ -237,25 +248,25 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
       if (showTax) cols.push({ key: 'tax', label: L('USt.', 'KDV'), w: mm(13), align: 'right' })
       cols.push({ key: 'net', label: L('Netto', 'Net'), w: mm(25), align: 'right' })
       table(cols, d.lines.map((l, i) => ({
-        cells: { pos: String(i + 1), art: l.articleNo ?? '', name: l.name, qty: fmtNum(l.qty, 0, 4) + (t.columns.unit ? '' : ` ${unitLabel(l.unit)}`), unit: unitLabel(l.unit), price: fmtNum(l.unitPrice, 2, 6), disc: dec(l.discountPct).gt(0) ? `${fmtNum(l.discountPct!, 0, 2)} %` : '', tax: `${TAX[l.taxCase].rate} %`, net: fmtNum(tot.lines[i].net) },
+        cells: { pos: String(i + 1), art: l.articleNo ?? '', name: l.name, qty: num(l.qty, 0, 4) + (t.columns.unit ? '' : ` ${unitLabel(l.unit)}`), unit: unitLabel(l.unit), price: num(l.unitPrice, 2, 6), disc: dec(l.discountPct).gt(0) ? `${num(l.discountPct!, 0, 2)} %` : '', tax: `${TAX[l.taxCase].rate} %`, net: num(tot.lines[i].net) },
         sub: [l.description, l.deliveryNote && `Lieferschein ${l.deliveryNote}`, l.periodStart && `${fmtDate(l.periodStart)}${l.periodEnd ? ` – ${fmtDate(l.periodEnd)}` : ''}`].filter(Boolean).join('\n') || undefined,
       })))
     },
     totals: () => {
       const rows: [string, string, boolean?][] = []
       if (dunning) {
-        rows.push([L('Offene Beträge', 'Açık tutar'), fmtEur(dunning.items.reduce((s, i) => s.plus(i.open), dec('0')).toFixed(2))])
-        if (dec(dunning.interest).gt(0)) rows.push([L('Verzugszinsen', 'Gecikme faizi'), fmtEur(dunning.interest)])
-        if (dec(dunning.fee).gt(0)) rows.push([L('Mahnkosten', 'İhtar masrafı'), fmtEur(dunning.fee)])
-        rows.push([L('Zu zahlen', 'Ödenecek'), fmtEur(dunning.total), true])
+        rows.push([L('Offene Beträge', 'Açık tutar'), eur(dunning.items.reduce((s, i) => s.plus(i.open), dec('0')).toFixed(2))])
+        if (dec(dunning.interest).gt(0)) rows.push([L('Verzugszinsen', 'Gecikme faizi'), eur(dunning.interest)])
+        if (dec(dunning.fee).gt(0)) rows.push([L('Mahnkosten', 'İhtar masrafı'), eur(dunning.fee)])
+        rows.push([L('Zu zahlen', 'Ödenecek'), eur(dunning.total), true])
       } else {
         const disc = !dec(tot.docDiscount).eq(0), ship = !dec(tot.shipping).eq(0)
-        if (disc || ship) rows.push([L('Zwischensumme', 'Ara toplam'), fmtEur(tot.lineNet)])
-        if (disc) rows.push([`${L('Rabatt', 'İskonto')} ${fmtNum(d.docDiscountPct!, 0, 2)} %`, fmtEur(dec(tot.docDiscount).neg().toFixed(2))])
-        if (ship) rows.push([L('Versandkosten', 'Kargo'), fmtEur(tot.shipping)])
-        rows.push([L('Nettobetrag', 'Net tutar'), fmtEur(tot.net)])
-        for (const g of tot.groups) if (['S', 'Z'].includes(g.category)) rows.push([`${L('USt.', 'KDV')} ${g.rate} % ${tot.groups.length > 1 ? `auf ${fmtEur(g.basis)}` : ''}`.trim(), fmtEur(g.tax)])
-        rows.push([d.kind === 'quote' ? L('Angebotssumme', 'Teklif toplamı') : L('Gesamtbetrag', 'Genel toplam'), fmtEur(tot.gross), true])
+        if (disc || ship) rows.push([L('Zwischensumme', 'Ara toplam'), eur(tot.lineNet)])
+        if (disc) rows.push([`${L('Rabatt', 'İskonto')} ${num(d.docDiscountPct!, 0, 2)} %`, eur(dec(tot.docDiscount).neg().toFixed(2))])
+        if (ship) rows.push([L('Versandkosten', 'Kargo'), eur(tot.shipping)])
+        rows.push([L('Nettobetrag', 'Net tutar'), eur(tot.net)])
+        for (const g of tot.groups) if (['S', 'Z'].includes(g.category)) rows.push([`${L('USt.', 'KDV')} ${g.rate} % ${tot.groups.length > 1 ? `auf ${eur(g.basis)}` : ''}`.trim(), eur(g.tax)])
+        rows.push([d.kind === 'quote' ? L('Angebotssumme', 'Teklif toplamı') : L('Gesamtbetrag', 'Genel toplam'), eur(tot.gross), true])
       }
       const w = mm(bi ? 92 : 82), x = right - w, lh = fs + (compact ? 5 : 6.5), bigH = lh + 6
       space((rows.length - 1) * lh + bigH + 6)
@@ -268,7 +279,7 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
           y += bigH
         } else { text(k, x + 5, y + 2, { color: muted, width: w * 0.66 }); text(v, x, y + 2, { width: w - 5, align: 'right', num: true }); y += lh }
       }
-      y += mm(5)
+      y += mm(4)
     },
     notes: () => {
       if (dunning) return
@@ -287,10 +298,10 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
       if (!dunning) lines.push(termsText(d, payable))
       if (!dunning && d.skonto?.days && dec(d.skonto.percent).gt(0) && dec(payable).gt(0)) {
         const cut = dec(payable).times(dec(d.skonto.percent)).div(100).round(2)
-        lines.push(`Bei Zahlung innerhalb von ${d.skonto.days} Tagen gewähren wir ${fmtNum(d.skonto.percent, 0, 2)} % Skonto (${fmtEur(cut.toFixed(2))}), Zahlbetrag ${fmtEur(dec(payable).minus(cut).toFixed(2))}.`)
+        lines.push(`Bei Zahlung innerhalb von ${d.skonto.days} Tagen gewähren wir ${num(d.skonto.percent, 0, 2)} % Skonto (${eur(cut.toFixed(2))}), Zahlbetrag ${eur(dec(payable).minus(cut).toFixed(2))}.`)
       }
       const bank = t.showBankBox && d.payment === 'transfer' && !own && c.iban && dec(payable).gt(0) && d.kind !== 'credit_note'
-        ? [[L('Kontoinhaber', 'Hesap sahibi'), c.accountHolder || c.name], ['IBAN', formatIban(c.iban)], ['BIC', c.bic], ['Bank', c.bankName], [L('Verwendungszweck', 'Açıklama'), dunning ? dunning.items.map((i) => i.number).join(', ') : inp.draft ? '–' : number]].filter((r): r is [string, string] => Boolean(r[1])) : []
+        ? [[L('Kontoinhaber', 'Hesap sahibi'), c.accountHolder || c.name], ['IBAN', formatIban(c.iban)], [c.bankName ? 'BIC, Bank' : 'BIC', [c.bic, c.bankName].filter(Boolean).join(', ')], [L('Verwendungszweck', 'Açıklama'), dunning ? dunning.items.map((i) => i.number).join(', ') : inp.draft ? '–' : number]].filter((r): r is [string, string] => Boolean(r[1])) : []
       const tw = width - (qr ? qr + mm(34) : 0), k0 = mm(bi ? 46 : 32)
       const hText = lines.reduce((s, l) => s + height(l, tw) + 3, 0) + bank.reduce((s, r) => s + height(r[1], tw - k0) + 1.5, 0) + (bank.length ? 6 : 0)
       const h = Math.max(hText, qr ? qr + 4 : 0)
