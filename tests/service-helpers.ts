@@ -1,6 +1,7 @@
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { inflateRawSync } from 'node:zlib'
 import { App } from '../src/service/app.ts'
 import { company, newValidator } from './helpers.ts'
 
@@ -11,4 +12,15 @@ export const newApp = (o: { dataDir?: string; setup?: boolean } = {}) => {
   const app = new App({ dataDir: o.dataDir ?? tempDir(), fontsDir: 'resources/fonts', secrets, validate: (b, n) => v.validate(b, n) })
   if (o.setup !== false) app.saveCompany(company)
   return app
+}
+/** Liest ein ZIP über das Inhaltsverzeichnis, unabhängig vom eigenen Schreiber. */
+export const unzip = (bytes: Uint8Array): Record<string, Uint8Array> => {
+  const b = Buffer.from(bytes), out: Record<string, Uint8Array> = {}, end = b.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6]))
+  let p = b.readUInt32LE(end + 16)
+  for (let n = b.readUInt16LE(end + 10); n > 0; n--) {
+    const len = b.readUInt16LE(p + 28), at = b.readUInt32LE(p + 42), start = at + 30 + b.readUInt16LE(at + 26) + b.readUInt16LE(at + 28), raw = b.subarray(start, start + b.readUInt32LE(p + 20))
+    out[b.toString('utf8', p + 46, p + 46 + len)] = b.readUInt16LE(p + 10) ? inflateRawSync(raw) : raw
+    p += 46 + len + b.readUInt16LE(p + 30) + b.readUInt16LE(p + 32)
+  }
+  return out
 }

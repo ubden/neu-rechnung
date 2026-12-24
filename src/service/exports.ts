@@ -42,8 +42,10 @@ export function datevExport(app: App, from: string, to: string, withDocuments: b
   const p = app.prefs().datev
   if (!/^\d{4,7}$/.test(p.consultant) || Number(p.consultant) < 1001 || !/^\d{1,5}$/.test(p.client)) throw new AppError('datev_numbers')
   if (from > to) throw new AppError('period_order')
-  const account = (k: AccountKey) => p.accounts[k] || ACCOUNTS[p.chart][k]
-  const debtorOf = (no?: string) => (no && new RegExp(`^[1-6]\\d{${p.accountLength}}$`).test(no) ? no : p.debtor)
+  // Längere Sachkonten entstehen in DATEV durch angehängte Nullen: aus 8400 wird bei sechs Stellen 840000. Personenkonten haben eine Stelle mehr.
+  const len = p.accountLength, account = (k: AccountKey) => (p.accounts[k] || ACCOUNTS[p.chart][k]).padEnd(len, '0'), collective = p.debtor.padEnd(len + 1, '0')
+  if (Object.values(p.accounts).some((a) => a.length > len) || !new RegExp(`^[1-6]\\d{${len}}$`).test(collective)) throw new AppError('datev_accounts')
+  const debtorOf = (no?: string) => (no && new RegExp(`^[1-6]\\d{${p.accountLength}}$`).test(no) ? no : collective)
   const docs = app.listDocs({ status: 'final', from, to }).filter((d) => DOC_TYPES[d.kind].isInvoice).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id)
   const months = new Map<string, Booking[]>(), skipped: DatevResult['skipped'] = [], files: { name: string; data: Uint8Array | string }[] = []
   let count = 0

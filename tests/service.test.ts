@@ -3,15 +3,19 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { AppError } from '../src/core/errors.ts'
 import { addDays, localToday } from '../src/core/calc.ts'
-import { cp1252, COLUMNS } from '../src/export/datev.ts'
+import { bookingBatch, cp1252, COLUMNS } from '../src/export/datev.ts'
+import { DOC_TYPES } from '../src/core/doctypes.ts'
+import { TAX } from '../src/core/tax.ts'
+import type { TaxCase } from '../src/core/types.ts'
 import { datevExport, archiveExport, bookingsFor } from '../src/service/exports.ts'
 import { ACCOUNTS } from '../src/service/defaults.ts'
 import { createDunning, listDunnings } from '../src/service/dunning.ts'
 import { getIncoming, importFiles, setIncomingStatus } from '../src/service/incoming.ts'
 import { formatNumber, sequenceKey, validFormat } from '../src/service/numbering.ts'
 import { nextDate, runRecurring, saveRecurring } from '../src/service/recurring.ts'
-import { doc, line, partner } from './helpers.ts'
-import { newApp, tempDir } from './service-helpers.ts'
+import { checkBatch } from './datev-rules.ts'
+import { doc, forCase, kindSamples, line, partner } from './helpers.ts'
+import { newApp, tempDir, unzip } from './service-helpers.ts'
 
 const code = async (f: () => unknown): Promise<string> => { try { await f(); return 'ok' } catch (e) { return e instanceof AppError ? e.code : (e as Error).message } }
 const mk = async (app: ReturnType<typeof newApp>, o = {}) => app.finalize(app.saveDraft(doc({ eformat: 'xrechnung-cii', ...o })))
@@ -201,6 +205,29 @@ describe('Export und Sicherung', () => {
     expect(r.files.filter((n) => n.startsWith('EXTF_'))).toEqual(['EXTF_Buchungsstapel_2027-02.csv', 'EXTF_Buchungsstapel_2027-01.csv'])
     expect(COLUMNS.length).toBe(125)
     expect([...cp1252('ü€ş–')]).toEqual([0xfc, 0x80, 0x73, 0x96])
+  })
+  it('hält jede Feldregel des DATEV-Formats ein, für alle Belegarten, Steuerfälle, Kontenrahmen und Kontenlängen', async () => {
+    const samples = [...Object.values(kindSamples).filter((d) => DOC_TYPES[d.kind].isInvoice), ...(Object.keys(TAX) as TaxCase[]).map(forCase), doc({ partner: { ...partner, name: 'Şahin & Çelik "Gıda"; Großhandel – Łódź €\n' + 'ü'.repeat(80) } })]
+    const h = { consultant: '29098', client: '55003', from: '2027-01-01', to: '2027-01-31', label: 'Ausgangsrechnungen 01/2027', createdAt: new Date(2027, 1, 1, 9, 5, 3, 7) }
+    for (const chart of ['SKR03', 'SKR04'] as const) for (const accountLength of [4, 6, 8]) {
+      const list = samples.flatMap((d, i) => bookingsFor({ number: `RE-2027/${i} ä.`, date: d.date, data: d }, (k) => ACCOUNTS[chart][k].padEnd(accountLength, '0'), '10000'.padEnd(accountLength + 1, '0')))
+      expect(list.length).toBeGreaterThan(30)
+      const r = checkBatch(bookingBatch({ ...h, chart, accountLength, fiscalYearStart: '2026-07-01' }, list))
+      expect(r.problems, `${chart}, ${accountLength} Stellen`).toEqual([]); expect(r.rows.length).toBe(list.length)
+    }
+    // Der Prüfer selbst muss Fehler finden.
+    const wrong = new TextDecoder('windows-1252').decode(bookingBatch({ ...h, chart: 'SKR03', accountLength: 6, fiscalYearStart: '2027-01-01' }, [{ amount: '0.00', account: '10000', contra: '8400', date: '2027-02-01', ref: '', text: 'x' }]))
+    expect(checkBatch(cp1252(wrong)).problems).toEqual(['Satz 1 Feld 1: 0,00', 'Satz 1 Feld 11: ""', 'Satz 1: Personenkonto 10000', 'Satz 1: Sachkonto 8400', 'Satz 1: Belegdatum 0102 außerhalb des Zeitraums'])
+  })
+  it('füllt DATEV-Konten auf die Sachkontenlänge auf und weist unpassende ab', async () => {
+    const app = newApp(); await mk(app); await mk(app, { partner: { ...partner, customerNo: '1000700' } })
+    const set = (o: object) => app.savePrefs({ datev: { ...app.prefs().datev, consultant: '29098', client: '55003', accountLength: 6, ...o } }), run = () => datevExport(app, '2027-01-01', '2027-01-31', false)
+    set({ accounts: { S19: '840010' } })
+    const r = checkBatch(unzip(run().zip)['EXTF_Buchungsstapel_2027-01.csv'])
+    expect(r.problems).toEqual([]); expect(r.rows.map((x) => [x[6], x[7]])).toEqual([['1000000', '840010'], ['1000700', '840010']])
+    set({ accounts: { S19: '8400100' } }); expect(await code(run)).toBe('datev_accounts')
+    set({ accounts: {}, debtor: '70000' }); expect(await code(run)).toBe('datev_accounts')
+    set({ debtor: '10000000' }); expect(await code(run)).toBe('datev_accounts')
   })
   it('sichert, prüft und stellt wieder her', async () => {
     const app = newApp(), id = await mk(app), dir = tempDir(), file = join(dir, 'a.nrbackup')
