@@ -1,6 +1,6 @@
 import Big from 'big.js'
 import type { Company, DocData, DocRef, Party, Totals } from '../core/types.ts'
-import { computeTotals, dec, m2, plain, r2 } from '../core/calc.ts'
+import { computeTotals, dec, m2, netUnit, plain, r2 } from '../core/calc.ts'
 import { TAX } from '../core/tax.ts'
 import { DOC_TYPES, typeCode } from '../core/doctypes.ts'
 import { cleanIban, cleanVatId, formatIban } from '../core/ids.ts'
@@ -62,6 +62,7 @@ export function termsText(d: DocData, payable: string): string {
   const parts: string[] = []
   if (dec(payable).lt(0) || d.kind === 'credit_note') parts.push('Der Betrag wird erstattet oder verrechnet.')
   else if (d.payment === 'direct_debit') parts.push(`Der Betrag wird per SEPA-Lastschrift eingezogen${d.dueDate ? ` (Fälligkeit ${deDate(d.dueDate)})` : ''}.`)
+  else if (d.paidOn) parts.push(`Bezahlt mit Karte am ${deDate(d.paidOn)}. Vielen Dank.`)
   else if (d.payment === 'card') parts.push('Betrag per Karte oder Online-Zahlung.')
   // Gutschrift nach § 14 Abs. 2 UStG: Hier zahlt der Aussteller an den Empfänger.
   else if (d.kind === 'self_billing') parts.push(`Wir überweisen den Betrag ${d.dueDate ? `bis ${deDate(d.dueDate)}` : 'umgehend'}${d.partner.iban ? ` auf Ihr Konto ${formatIban(d.partner.iban)}` : ''}.`)
@@ -95,14 +96,14 @@ export function toSemantic(d: DocData, company: Company, number: string, target:
 
   const byId = new Map(totals.lines.map((l) => [l.id, l]))
   const lines: SemLine[] = d.lines.map((l, i) => {
-    const flip = dec(l.unitPrice).lt(0) // BR-27: Nettopreis darf nicht negativ sein
+    const price = d.prices === 'gross' ? netUnit(l) : dec(l.unitPrice), flip = price.lt(0) // BR-27: Nettopreis darf nicht negativ sein
     const qty = flip ? dec(l.qty).neg() : dec(l.qty)
     const tot = byId.get(l.id)!
-    const raw = r2(dec(l.qty).times(dec(l.unitPrice)))
+    const raw = r2(dec(l.qty).times(price))
     return {
       id: String(i + 1), name: l.name.trim(), description: t(l.description), articleNo: t(l.articleNo),
       note: l.deliveryNote ? `Lieferschein ${l.deliveryNote}` : undefined,
-      qty: plain(qty), unit: l.unit, price: plain(dec(l.unitPrice).abs()), net: tot.net,
+      qty: plain(qty), unit: l.unit, price: plain(price.abs()), net: tot.net,
       allowance: dec(tot.discount).eq(0) ? undefined : { amount: tot.discount, basis: m2(raw), pct: plain(l.discountPct ?? '0') },
       category: TAX[l.taxCase].category, rate: TAX[l.taxCase].rate, periodStart: t(l.periodStart), periodEnd: t(l.periodEnd),
     }

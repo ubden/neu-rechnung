@@ -110,12 +110,12 @@ export function Switch({ checked, onChange, label, hint }: { checked: boolean; o
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
   return <div className="segmented" role="radiogroup" aria-label={label}>{options.map((o) => <button key={o.value} type="button" role="radio" aria-checked={value === o.value} className={cx(value === o.value && 'on')} onClick={() => onChange(o.value)}>{o.label}</button>)}</div>
 }
-export interface Option<T> { key: string; label: string; sub?: string; right?: string; item: T }
+export interface Option<T> { key: string; label: string; sub?: string; /** wird mit durchsucht, aber nicht gezeigt */ find?: string; right?: string; item: T }
 /** Suchfeld mit Vorschlägen und Schnellanlage. */
 export function Combo<T>({ value, onText, options, onPick, onCreate, placeholder, id, autoFocus, bad, 'aria-label': al }: { value: string; onText?: (s: string) => void; options: Option<T>[]; onPick: (x: T) => void; onCreate?: (s: string) => void; placeholder?: string; id?: string; autoFocus?: boolean; bad?: boolean; 'aria-label'?: string }) {
   const { t } = useT(), [q, setQ] = useState<string | null>(null), [open, setOpen] = useState(false), [i, setI] = useState(0), list = useId()
   const text = q ?? value, s = text.trim().toLocaleLowerCase('de')
-  const hits = (s ? options.filter((o) => `${o.label} ${o.sub ?? ''}`.toLocaleLowerCase('de').includes(s)) : options).slice(0, 7)
+  const hits = (s ? options.filter((o) => `${o.label} ${o.sub ?? ''} ${o.find ?? ''}`.toLocaleLowerCase('de').includes(s)) : options).slice(0, 7)
   const create = onCreate && s && !hits.some((h) => h.label.toLocaleLowerCase('de') === s)
   const n = hits.length + (create ? 1 : 0)
   const pick = (k: number) => { setOpen(false); setQ(null); if (k < hits.length) onPick(hits[k].item); else if (create) onCreate(text.trim()) }

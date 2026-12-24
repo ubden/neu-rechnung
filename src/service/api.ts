@@ -22,7 +22,12 @@ import type { ImportKind, Mapping } from '../core/csv.ts'
 import { importCsv, previewCsv } from './csvimport.ts'
 import { cloudConnect, cloudFind, cloudOff, cloudRelink, cloudRestore, cloudRun, cloudState, rescueFile, rescueSaved, type CloudInput } from './cloud.ts'
 import { addFiles, deleteFile, extraFile, getExtras, saveNote, setFileSend } from './extras.ts'
-import type { BankCreate, BankItem, EntryInput, MailSettings, Prefs } from './types.ts'
+import { deleteDesign, keepLabelPrefs, labels, listDesigns, saveDesign, type LabelRequest } from './labels.ts'
+import { bestSellers, saleCancel, saleDay, saleDoc, saleLines, salePaid, saleQr, saleReturn, sell, type SaleInput } from './sale.ts'
+import { arrivals, arrivedOn, bookArrival, bookStock, countStock, onHand, stockExport, stockMoves, stockState, trackStock, undoMove, type Booking } from './stock.ts'
+import type { LabelDesign } from '../core/labels.ts'
+import { computeTotals } from '../core/calc.ts'
+import type { BankCreate, BankItem, EntryInput, MailSettings, Prefs, ProductRow } from './types.ts'
 
 /** Was die Umgebung bereitstellt: Dateidialoge und das Öffnen von Links. */
 export interface Host {
@@ -33,12 +38,24 @@ export interface Host {
   pickDir(): Promise<string | null>
   openExternal(url: string): Promise<void>
   showFolder(path: string): Promise<void>
+  printers(): Promise<PrinterInfo[]>
+  /** Druckt ein PDF in Originalgröße. Ohne Drucker fragt das Betriebssystem. `false` heißt: abgebrochen. Maße in Millimetern. */
+  print(bytes: Uint8Array, o: { printer?: string; width: number; height: number }): Promise<boolean>
 }
+export interface PrinterInfo { name: string; label: string; isDefault: boolean }
+type PrintUse = keyof Prefs['printers']
+/** Seitengröße der ersten Seite in Millimetern */
+const paperOf = (pdf: Uint8Array): { width: number; height: number } => { const x = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(Buffer.from(pdf).toString('latin1')); return x ? { width: Number(x[1]) / 2.834645669, height: Number(x[2]) / 2.834645669 } : { width: 210, height: 297 } }
 const LINKS = /^https:\/\/(github\.com|www\.gesetze-im-internet\.de|www\.bundesbank\.de|e-rechnung-bund\.de|xeinkauf\.de|www\.datev\.de|docs\.(hetzner|ionos|ovhcloud|wasabi)\.com|docs\.aws\.amazon\.com)\//
 
 /** Vollständige Schnittstelle zwischen Oberfläche und Dienst. Nur diese Namen sind von außen aufrufbar. */
 export function createApi(app: App, host: Host, hub?: Companies) {
   const file = async (f: { name: string; bytes: Uint8Array }) => host.saveFile(f.name, f.bytes)
+  const print = async (bytes: Uint8Array, use: PrintUse, printer?: string | null, size = paperOf(bytes)) => {
+    const ok = await host.print(bytes, { ...size, ...(printer ? { printer } : {}) }), known = app.prefs().printers
+    if (ok && (printer || undefined) !== known[use]) app.savePrefs({ printers: { ...known, [use]: printer || undefined } })
+    return ok
+  }
   const rescue = async () => { const [p] = await host.pickOpen('rescue'); return p ? readFileSync(p, 'utf8') : null }
   return {
     state: () => ({ ...app.state(), companies: hub?.list() ?? [] }),
@@ -50,7 +67,7 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     numberSet: (series: keyof Prefs['numberFormats'], next: number) => app.setNextNumber(series, next),
 
     contacts: () => app.listContacts(), contactSave: (c: Parameters<App['saveContact']>[0]) => app.saveContact(c), contactArchive: (id: number) => app.archiveContact(id),
-    products: () => app.listProducts(), productSave: (p: Parameters<App['saveProduct']>[0]) => app.saveProduct(p), productArchive: (id: number) => app.archiveProduct(id),
+    products: (): ProductRow[] => { const list = app.listProducts(); if (!app.prefs().modules.includes('stock')) return list; const h = onHand(app); return list.map((p) => (p.stock ? { ...p, onHand: h.get(p.id) ?? '0' } : p)) }, productSave: (p: Parameters<App['saveProduct']>[0]) => app.saveProduct(p), productArchive: (id: number) => app.archiveProduct(id),
     csvRead: (kind: ImportKind, bytes: Uint8Array, mapping?: Mapping) => previewCsv(app, kind, bytes, mapping), csvImport: (kind: ImportKind, bytes: Uint8Array, mapping: Mapping, update: boolean) => importCsv(app, kind, bytes, mapping, update),
 
     templates: () => app.listTemplates(), templateSave: (t: Partial<Template>) => app.saveTemplate(t), templateDelete: (id: string) => app.deleteTemplate(id),
@@ -98,6 +115,18 @@ export function createApi(app: App, host: Host, hub?: Companies) {
 
     datevExport: async (from: string, to: string, withDocs: boolean) => { const r = datevExport(app, from, to, withDocs); return { path: r.count ? await host.saveFile(r.name, r.zip) : null, count: r.count, files: r.files.length, skipped: r.skipped } },
     archiveExport: async (from: string, to: string) => { const r = archiveExport(app, from, to); return { path: await host.saveFile(r.name, r.zip), count: r.count } },
+
+    printers: () => host.printers(), docPrint: (artifactId: number, use: PrintUse, printer?: string | null) => print(app.artifact(artifactId).bytes, use, printer),
+    labelDesigns: () => listDesigns(app), labelDesignSave: (d: Partial<LabelDesign>) => saveDesign(app, d), labelDesignDelete: (id: string) => deleteDesign(app, id),
+    labelPreview: (q: LabelRequest) => labels(app, q), labelSave: async (q: LabelRequest) => { const r = await labels(app, { ...q, guides: false }), path = await host.saveFile(`Etiketten-${localToday()}.pdf`, r.bytes); if (path) keepLabelPrefs(app, q, r.labels); return path },
+    labelPrint: async (q: LabelRequest, printer?: string | null) => { const r = await labels(app, { ...q, guides: false }), ok = await print(r.bytes, 'labels', printer, r.size); if (ok) keepLabelPrefs(app, q, r.labels); return ok },
+
+    stock: (until?: string | null) => stockState(app, until), stockMoves: (productId?: number | null) => stockMoves(app, productId), stockBook: (b: Booking) => bookStock(app, b), stockCount: (items: { productId: number; counted: string }[], date?: string | null) => countStock(app, items, date), stockUndo: (id: number) => undoMove(app, id), stockTrack: (ids: number[]) => trackStock(app, ids),
+    stockArrivals: (incomingId: number) => ({ lines: arrivals(app, incomingId), booked: arrivedOn(app, incomingId) }), stockArrive: (incomingId: number, items: Parameters<typeof bookArrival>[2]) => bookArrival(app, incomingId, items),
+    stockExport: async (until: string | null, as: 'pdf' | 'csv' | 'count') => file(await stockExport(app, until, as)),
+
+    saleTotals: (x: SaleInput) => { const d = saleDoc(app, x), t = computeTotals(d); return { gross: t.gross, lines: d.lines.map((l, i) => ({ name: l.name, gross: t.lines[i].gross ?? '0.00' })), groups: t.groups, needsCustomer: d.kind !== 'small' && !d.partner.name } },
+    sell: (x: SaleInput) => sell(app, x), salePaid: (id: number) => salePaid(app, id), saleCancel: (id: number) => saleCancel(app, id), saleReturn: (id: number, items: { line: string; qty: string }[], o: { restock: boolean; refund: boolean }) => saleReturn(app, id, items, o), saleLines: (id: number) => saleLines(app, id), saleDay: (date: string) => saleDay(app, date), saleQr: (id: number) => saleQr(app, id), saleTop: () => bestSellers(app),
 
     dashboard: () => app.dashboard(), verify: () => app.db.verify(),
     backup: async () => { const p = await host.pickSave(`neu-rechnung-${localToday()}.nrbackup`); if (p) app.backup(p); return p },

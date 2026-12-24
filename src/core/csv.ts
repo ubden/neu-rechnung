@@ -1,4 +1,6 @@
-import { dec, plain } from './calc.ts'
+import { cleanCode } from './barcode.ts'
+import { dec, m2, plain } from './calc.ts'
+import type { ContentUnit, Goods } from './goods.ts'
 import type { TaxCase } from './types.ts'
 import { UNITS } from './units.ts'
 
@@ -45,8 +47,10 @@ export const COLUMNS = {
     country: 'land laendercode landcode country countrycode ulke', email: 'email emailadresse mail emailaddress eposta epostaadresi', phone: 'telefon telefonnummer tel telefon1 phone phonenumber mobil mobile telefonno', vatId: 'ustidnr ustid umsatzsteuerid umsatzsteueridentnummer vatid vatnumber vat ustidentnr kdvno', taxNumber: 'steuernummer steuernr taxnumber taxid vergino', iban: 'iban', bic: 'bic swift swiftbic', leitwegId: 'leitwegid leitweg', note: 'notiz bemerkung bemerkungen notizen kommentar note notes comment not',
   },
   product: {
-    name: 'bezeichnung artikelbezeichnung artikelname produktname produkt leistung titel name title productname product item urun urunadi hizmet ad', articleNo: 'artikelnummer artikelnr artnr produktnummer sku articlenumber itemnumber productnumber urunno stokkodu nummer nr', description: 'beschreibung langtext artikelbeschreibung description aciklama',
+    name: 'bezeichnung artikelbezeichnung artikelname produktname artikel produkt leistung titel name title productname product item urun urunadi hizmet ad', articleNo: 'artikelnummer artikelnr artnr produktnummer sku articlenumber itemnumber productnumber urunno stokkodu nummer nr', description: 'beschreibung langtext artikelbeschreibung description aciklama',
     unit: 'einheit mengeneinheit me unit birim', price: 'preisnetto nettopreis vknetto verkaufspreisnetto einzelpreisnetto netto netprice unitprice netfiyat verkaufspreis vk einzelpreis preis price fiyat', grossPrice: 'preisbrutto bruttopreis vkbrutto verkaufspreisbrutto einzelpreisbrutto brutto grossprice brutfiyat', tax: 'ust ustsatz mwst mwstsatz umsatzsteuer steuersatz steuer ust% mwst% vatrate vat taxrate tax kdv kdvorani',
+    gtin: 'gtin ean eancode ean13 barcode strichcode upc gtin13 barkod', stock: 'bestand lagerbestand lagermenge menge anzahl stock quantity qty onhand stok stokadedi stokmiktari', minStock: 'mindestbestand meldebestand minbestand minstock reorderpoint reorderlevel asgaristok minstok', cost: 'einkaufspreis ek eknetto einkaufspreisnetto einstandspreis cost costprice purchaseprice alisfiyati maliyet',
+    content: 'inhalt fuellmenge packungsgroesse grundpreismenge content packsize netcontent icerik', group: 'warengruppe kategorie gruppe category group producttype productgroup urungrubu kategori', deposit: 'pfand deposit depozito',
   },
 } as const
 export type ImportKind = keyof typeof COLUMNS
@@ -93,8 +97,15 @@ export function parseCountry(s: string): string {
 }
 
 export interface ContactRow { name: string; country: string; [k: string]: string | undefined }
-export interface ProductRow { name: string; unit: string; price: string; taxCase: TaxCase; description?: string; articleNo?: string }
+export interface ProductRow extends Goods { description?: string; group?: string; cost?: string; minStock?: string; stock?: boolean; /** Bestand aus der Liste */ onHand?: string }
 const cell = (r: string[], m: Mapping, f: string) => (m[f] >= 0 ? (r[m[f]] ?? '').trim() : '')
+/** Liest Packungsinhalte wie "250 g", "0,75 l" oder "1.5 L". */
+export function parseContent(s: string): { qty: string; unit: ContentUnit } | undefined {
+  const x = /^([\d.,]+)\s*(kg|g|gr|ml|l|ltr|liter|cm|m|m2|m²|qm|m3|m³)\.?$/i.exec(s.trim()), n = x && parseNumbers([x[1]])[0]
+  if (!x || !n || !dec(n).gt(0)) return undefined
+  const unit = ({ kg: 'KGM', g: 'GRM', gr: 'GRM', ml: 'MLT', l: 'LTR', ltr: 'LTR', liter: 'LTR', cm: 'CMT', m: 'MTR', m2: 'MTK', 'm²': 'MTK', qm: 'MTK', m3: 'MTQ', 'm³': 'MTQ' } as const)[x[2].toLowerCase()]
+  return unit && { qty: n, unit }
+}
 /** Zeilen ohne Namen werden ausgelassen und gezählt. */
 export function toContacts(rows: string[][], m: Mapping): { list: ContactRow[]; skipped: number } {
   const list = rows.flatMap((r): ContactRow[] => {
@@ -109,14 +120,16 @@ export function toContacts(rows: string[][], m: Mapping): { list: ContactRow[]; 
   return { list, skipped: rows.length - list.length }
 }
 export function toProducts(rows: string[][], m: Mapping, small: boolean): { list: ProductRow[]; skipped: number } {
-  const nums = (f: Field<'product'>) => parseNumbers(rows.map((r) => cell(r, m, f))), net = nums('price'), gross = nums('grossPrice')
+  const nums = (f: Field<'product'>) => parseNumbers(rows.map((r) => cell(r, m, f))), net = nums('price'), gross = nums('grossPrice'), stock = nums('stock'), min = nums('minStock'), cost = nums('cost'), deposit = nums('deposit')
   const list = rows.flatMap((r, i): ProductRow[] => {
     const v = (f: Field<'product'>) => cell(r, m, f), name = v('name'), rate = parseNumbers([v('tax')])[0]
     if (!name) return []
     const pct = rate === null ? null : dec(rate).gt(0) && dec(rate).lt(1) ? dec(rate).times(100) : dec(rate)
     const taxCase: TaxCase = small ? 'KU' : pct?.eq(7) ? 'S7' : pct?.eq(0) ? 'E4' : 'S19', factor = taxCase === 'S19' ? '1.19' : taxCase === 'S7' ? '1.07' : '1'
     const price = net[i] ?? (gross[i] === null ? '0' : plain(dec(gross[i]).div(factor).round(4)))
-    return [{ name, unit: parseUnit(v('unit')), price, taxCase, ...(v('description') ? { description: v('description') } : {}), ...(v('articleNo') ? { articleNo: v('articleNo') } : {}) }]
+    const code = cleanCode(v('gtin')), content = parseContent(v('content'))
+    // Aus einer langen Nummer macht Excel gern 4,00638E+12. Das ist keine GTIN mehr.
+    return [{ name, unit: parseUnit(v('unit')), price, taxCase, ...(gross[i] !== null ? { gross: m2(dec(gross[i])) } : net[i] !== null ? { gross: undefined } : {}), ...(code && !/e\+/i.test(code) ? { gtin: code } : {}), ...(content ? { content } : {}), ...(v('group') ? { group: v('group') } : {}), ...(deposit[i] !== null && dec(deposit[i]).gt(0) ? { deposit: m2(dec(deposit[i])) } : {}), ...(cost[i] !== null ? { cost: cost[i]! } : {}), ...(min[i] !== null ? { minStock: min[i]!, stock: true } : {}), ...(stock[i] !== null && !dec(stock[i]).lt(0) ? { onHand: stock[i]!, stock: true } : {}), ...(v('description') ? { description: v('description') } : {}), ...(v('articleNo') ? { articleNo: v('articleNo') } : {}) }]
   })
   return { list, skipped: rows.length - list.length }
 }

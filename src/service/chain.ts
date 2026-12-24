@@ -6,19 +6,20 @@ import type { PayStatus } from './types.ts'
 
 type Sum = Map<string, ReturnType<typeof dec>>
 /** Mengen je Zeilenkennung: bestellt oder geliefert, davon geliefert, davon berechnet. */
-export interface Chain { qty: Sum; delivered: Sum; billed: Sum; docs: Map<number, { kind: DocKind; lines: DocLine[] }>; links: { doc_id: number; ref_id: number; kind: DocKind }[] }
+export interface Chain { qty: Sum; delivered: Sum; billed: Sum; docs: Map<number, { kind: DocKind; lines: DocLine[] }>; links: { doc_id: number; ref_id: number; kind: DocKind }[]; /** Zurückgezogen, storniert oder durch eine Korrektur ersetzt */ gone: Set<number> }
 // Abschläge und Vorkasse berechnen Beträge und keine Mengen, Storno und Erstattung heben nichts ab.
 const NO_QTY = new Set<DocKind>(['partial', 'prepayment', 'cancellation', 'credit_note'])
 const covers = (done: ReturnType<typeof dec> | undefined, q: ReturnType<typeof dec>) => (q.gte(0) ? dec(done?.toString()).gte(q) : dec(done?.toString()).lte(q))
 
 /** Liest nur Belege, die von einem Auftrag oder Lieferschein abstammen. So bleibt die Übersicht auch bei vielen Rechnungen schnell. */
 export function readChain(app: App, without: number[] = []): Chain {
-  const c: Chain = { qty: new Map(), delivered: new Map(), billed: new Map(), docs: new Map(), links: [] }
+  const c: Chain = { qty: new Map(), delivered: new Map(), billed: new Map(), docs: new Map(), links: [], gone: new Set() }
   const rows = app.db.all<{ id: number; kind: DocKind; data: string }>(`WITH RECURSIVE c(id) AS (SELECT id FROM documents WHERE status = 'final' AND kind IN ('order','delivery') UNION SELECT l.doc_id FROM doc_links l JOIN c ON c.id = l.ref_id)
     SELECT d.id, d.kind, d.data FROM documents d JOIN c ON c.id = d.id`)
   if (!rows.length) return c
   c.links = app.db.all('SELECT doc_id, ref_id, kind FROM doc_links')
   const gone = new Set([...without, ...app.db.all<{ doc_id: number }>('SELECT doc_id FROM doc_voids').map((r) => r.doc_id), ...c.links.filter((l) => l.kind === 'cancellation' || l.kind === 'correction').map((l) => l.ref_id)])
+  c.gone = gone
   const add = (m: Sum, k: string, v: string) => m.set(k, (m.get(k) ?? dec(0)).plus(dec(v)))
   for (const r of rows) {
     const { lines } = JSON.parse(r.data) as DocData

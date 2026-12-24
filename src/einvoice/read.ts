@@ -46,7 +46,7 @@ export function readCii(d: XmlDocument): ParsedInvoice {
     paymentTerms: o(d, `${S}/ram:SpecifiedTradePaymentTerms/ram:Description`), paymentMeans: o(d, `${S}/ram:SpecifiedTradeSettlementPaymentMeans/ram:TypeCode`),
     iban: o(d, `${S}/ram:SpecifiedTradeSettlementPaymentMeans/ram:PayeePartyCreditorFinancialAccount/ram:IBANID`), bic: o(d, `${S}/ram:SpecifiedTradeSettlementPaymentMeans/ram:PayeeSpecifiedCreditorFinancialInstitution/ram:BICID`),
     lines: all(d, `${T}/ram:IncludedSupplyChainTradeLineItem`).map((l) => ({
-      id: s(l, 'ram:AssociatedDocumentLineDocument/ram:LineID'), name: s(l, 'ram:SpecifiedTradeProduct/ram:Name'), description: o(l, 'ram:SpecifiedTradeProduct/ram:Description'),
+      id: s(l, 'ram:AssociatedDocumentLineDocument/ram:LineID'), name: s(l, 'ram:SpecifiedTradeProduct/ram:Name'), description: o(l, 'ram:SpecifiedTradeProduct/ram:Description'), articleNo: o(l, 'ram:SpecifiedTradeProduct/ram:SellerAssignedID'), gtin: o(l, "ram:SpecifiedTradeProduct/ram:GlobalID[@schemeID='0160']"),
       qty: s(l, 'ram:SpecifiedLineTradeDelivery/ram:BilledQuantity'), unit: s(l, 'ram:SpecifiedLineTradeDelivery/ram:BilledQuantity/@unitCode'),
       price: s(l, 'ram:SpecifiedLineTradeAgreement/ram:NetPriceProductTradePrice/ram:ChargeAmount'),
       net: s(l, 'ram:SpecifiedLineTradeSettlement/ram:SpecifiedTradeSettlementLineMonetarySummation/ram:LineTotalAmount'),
@@ -81,7 +81,7 @@ export function readUbl(d: XmlDocument): ParsedInvoice {
     lines: all(d, `${R}/${credit ? 'cac:CreditNoteLine' : 'cac:InvoiceLine'}`).map((l) => {
       const q = credit ? 'cbc:CreditedQuantity' : 'cbc:InvoicedQuantity'
       return {
-        id: s(l, 'cbc:ID'), name: s(l, 'cac:Item/cbc:Name'), description: o(l, 'cac:Item/cbc:Description'), qty: s(l, q), unit: s(l, `${q}/@unitCode`), price: s(l, 'cac:Price/cbc:PriceAmount'), net: s(l, 'cbc:LineExtensionAmount'),
+        id: s(l, 'cbc:ID'), name: s(l, 'cac:Item/cbc:Name'), description: o(l, 'cac:Item/cbc:Description'), articleNo: o(l, 'cac:Item/cac:SellersItemIdentification/cbc:ID'), gtin: o(l, "cac:Item/cac:StandardItemIdentification/cbc:ID[@schemeID='0160']"), qty: s(l, q), unit: s(l, `${q}/@unitCode`), price: s(l, 'cac:Price/cbc:PriceAmount'), net: s(l, 'cbc:LineExtensionAmount'),
         category: s(l, 'cac:Item/cac:ClassifiedTaxCategory/cbc:ID'), rate: o(l, 'cac:Item/cac:ClassifiedTaxCategory/cbc:Percent'),
       }
     }),

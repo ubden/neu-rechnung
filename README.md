@@ -18,6 +18,9 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 - **Bank**: Kontoauszug aus dem Online-Banking (CAMT, MT940, CSV oder Excel) ins Fenster ziehen. Das Programm schlägt zu Zahlungen die passende Rechnung vor, auch bei Skonto, Teilzahlung und Sammelüberweisung, und merkt sich, was wiederkehrt.
 - **Ausgaben**: Beleg als Foto, PDF oder E-Rechnung ablegen. Aus PDF und E-Rechnung liest das Programm Lieferant, Betrag, Datum und Steuer, bei Fotos bleiben meist drei Felder.
 - **Einnahmen und Ausgaben (EÜR)**: Übersicht nach den Zeilen der Anlage EÜR, mit Abschreibung, Bewirtung zu 70 % und Kilometerpauschale, als PDF und CSV für die Steuerberatung.
+- **Schnellverkauf**: Artikel scannen oder antippen, dann mit Karte, GiroCode oder auf Rechnung verkaufen. Beleg auf A4 oder als Bon mit 80 und 58 mm, Rückgabe mit wenigen Klicks. Bargeld ist bewusst nicht dabei, siehe [Grenzen](#grenzen).
+- **Lager**: Verkauf und Lieferschein buchen den Bestand ab, die E-Rechnung des Lieferanten bucht ihn auf Wunsch zu. Bestand zählen mit dem Handscanner, Meldung bei knapper Ware, Inventarliste mit Warenwert.
+- **Etiketten**: Preisschilder mit Strichcode, Grundpreis und Pfand, für gängige A4-Bogen und Etikettendrucker. Angefangene Bogen druckt das Programm dort weiter, wo noch Platz ist. Eigene Entwürfe entstehen mit der Maus.
 - **Mehrere Firmen** in einem Programm, jede mit eigener Datenbank, eigenen Nummern und eigener Sicherung.
 - **Übernahme aus dem alten Programm**: Kunden und Artikel aus CSV oder Excel. Die Spalten erkennt das Programm selbst.
 - **Module**: Was ein Betrieb nicht braucht, lässt sich ausschalten und verschwindet aus dem Menü.
@@ -28,6 +31,8 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 ![Übersicht mit offenen Posten und Umsatz](docs/images/de-home.png)
 
 ![Einnahmen und Ausgaben je Monat und nach Zeilen der Anlage EÜR](docs/images/de-gewinn.png)
+
+![Schnellverkauf mit Warenkorb und Zahlung per Karte oder GiroCode](docs/images/de-verkauf.png)
 
 ## Installieren
 
@@ -91,6 +96,8 @@ Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md)
 - Die Übersicht der Einnahmen und Ausgaben ist keine Steuererklärung und ersetzt keine Bilanz. Die Zeilennummern folgen den Vordrucken 2025 und 2026. Die private Nutzung eines Firmenwagens, Rücklagen und Sonderabschreibungen fehlen.
 - Kontoauszüge kommen als Datei, einen direkten Abruf bei der Bank gibt es nicht. CSV-Dateien erkennt das Programm an ihren Spalten. Geprüft ist das mit nachgebauten Beispielen, nicht mit einer echten Datei von jeder Bank.
 - Text auf Fotos liest das Programm nicht. Ausgaben sind noch nicht im DATEV-Export enthalten.
+- Der Schnellverkauf nimmt kein Bargeld an. Dafür verlangt [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) eine zertifizierte technische Sicherheitseinrichtung (TSE), die das Programm noch nicht anbindet. Mit dem Kartengerät ist es nicht verbunden: Den Betrag tippen Sie dort ein.
+- Etiketten und Bons sind als PDF maßhaltig geprüft, aber noch nicht auf jedem Etiketten- und Bondrucker. Drucken Sie zuerst ein einzelnes Etikett. Alter Preis und niedrigster Preis der letzten 30 Tage (§ 11 PAngV) beruhen auf den Preisen, die im Programm gespeichert waren.
 - Die Cloud-Sicherung ist mit einem nachgebauten S3-Speicher und den veröffentlichten Beispielen von AWS geprüft, noch nicht mit einem Konto bei jedem Anbieter.
 - Ein Benutzer, ein Rechner. Mehrplatzbetrieb gibt es nicht.
 - macOS und Linux werden automatisch gebaut, sind aber noch wenig erprobt.

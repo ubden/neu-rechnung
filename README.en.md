@@ -18,6 +18,9 @@ Desktop software for German e-invoices: write, validate, send and receive. Free,
 - **Bank**: drop a statement file from your online banking (CAMT, MT940, CSV or Excel). The app suggests the matching invoice for payments, including early-payment discounts, part payments and collective transfers, and remembers recurring ones.
 - **Expenses**: drop a receipt as a photo, PDF or e-invoice. From PDFs and e-invoices the app reads supplier, amount, date and VAT; for photos there are usually three fields to fill in.
 - **Income and expense overview (EÜR)** in the order of the official Anlage EÜR form, with depreciation, 70 % business meals and mileage, as PDF and CSV for your tax adviser.
+- **Quick sale**: scan or tap products, then sell by card, GiroCode or on invoice. Print on A4 or on 80 and 58 mm receipt paper; returns take a few clicks. Cash is left out on purpose, see [Limits](#limits).
+- **Stock**: sales and delivery notes reduce stock, and a supplier's e-invoice can add to it. Count with a hand scanner, get a warning when goods run low, export an inventory list with values.
+- **Labels**: price tags with barcode, unit price (Grundpreis) and deposit for common A4 sheets and label printers. The app continues on partly used sheets. Design your own labels with the mouse.
 - **Several companies** in one app, each with its own database, numbers and backup.
 - **Import from your old software**: customers and products from CSV or Excel, with columns recognised automatically.
 - **Modules**: switch off what you do not need and it disappears from the menu.
@@ -51,6 +54,8 @@ All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Wi
 - The income and expense overview is not a tax return and does not replace a balance sheet. Line numbers follow the 2025 and 2026 forms. Private use of a company car, reserves and special depreciation are missing.
 - Bank statements come in as files; there is no direct connection to banks. CSV files are recognised by their columns. This was tested with self-made samples, not with a real file from every bank.
 - The app does not read text on photos. Expenses are not part of the DATEV export yet.
+- Quick sale does not take cash. [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) requires a certified security device (TSE) for that, which the app does not support yet. It is not connected to the card terminal either: you type the amount there.
+- Labels and receipts are checked for size as PDF, but not on every label or receipt printer. Print a single label first. The old price and the lowest price of the last 30 days (§ 11 PAngV) come from the prices saved in the app.
 - The cloud backup is tested against a simulated S3 storage and the examples published by AWS, not yet with an account at every provider.
 - One user, one computer.
 - macOS and Linux builds are produced automatically but have had little testing.

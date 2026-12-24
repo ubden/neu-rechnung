@@ -9,7 +9,7 @@ import { useT, type Key } from '../i18n/index.ts'
 
 const LABEL: Record<ImportKind, Record<string, Key>> = {
   contact: { name: 'c_company', customerNo: 'c_no', contactName: 'c_person', firstName: 'csv_first', lastName: 'csv_last', street: 'c_street', houseNo: 'csv_house', street2: 'c_street2', zip: 'c_zip', city: 'c_city', country: 'c_country', email: 'c_email', phone: 'c_phone', vatId: 'c_vat', taxNumber: 'c_taxno', iban: 'c_iban', bic: 'c_bic', leitwegId: 'c_leitweg', note: 'note' },
-  product: { name: 'ed_line_name', articleNo: 'ed_article', description: 'ed_desc', unit: 'ed_unit', price: 'p_price', grossPrice: 'csv_gross', tax: 'ed_taxcase' },
+  product: { name: 'ed_line_name', articleNo: 'ed_article', description: 'ed_desc', unit: 'ed_unit', price: 'p_price', grossPrice: 'csv_gross', tax: 'ed_taxcase', gtin: 'p_gtin', content: 'p_content', deposit: 'p_deposit', group: 'p_group', stock: 'sk_have', minStock: 'sk_min', cost: 'sk_cost' },
 }
 /** Liste ablegen, kurz ansehen, übernehmen. Die Spalten ordnet das Programm selbst zu, ändern lässt sich alles. */
 export function CsvImport({ kind, onClose }: { kind: ImportKind; onClose: () => void }) {

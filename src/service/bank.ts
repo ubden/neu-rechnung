@@ -60,7 +60,7 @@ export function undoImport(app: App, id: number): void {
 }
 
 // ---- Was offen ist ----
-interface Target extends Omit<BankTarget, 'skonto'> { left: Big; key: string; match(text: string): boolean; skonto?: { until: string; pay: Big } }
+interface Target extends Omit<BankTarget, 'skonto'> { left: Big; key: string; match(text: string): boolean; skonto?: { until: string; pay: Big }; /** Zahlung am Kartengerät */ card?: boolean }
 const squash = (s: string) => fold(s).replace(/[^a-z0-9]/g, '')
 // Derselbe Text wird nacheinander mit allen offenen Belegen verglichen, deshalb nur einmal aufbereitet.
 let ready = { text: '', folded: '', glued: '' }
@@ -111,11 +111,12 @@ function targets(app: App): Target[] {
 /** Von Hand eingetragene Zahlungen, zu denen noch kein Kontoumsatz gehört */
 function handPays(app: App): Target[] {
   const docs = new Map(app.listDocs({ status: 'final' }).map((d) => [d.id, d])), entries = new Map(listEntries(app).map((e) => [e.id, e]))
+  const cards = new Set(app.db.all<{ id: number }>("SELECT id FROM documents WHERE status = 'final' AND json_extract(data, '$.payment') = 'card'").map((r) => r.id))
   return livePays(app, "bank_tx IS NULL AND type = 'payment'").flatMap((p): Target[] => {
     const d = p.doc_id === null ? undefined : docs.get(p.doc_id), e = p.entry_id === null ? undefined : entries.get(p.entry_id)
     if (!d && !e) return []
     const left = dec(p.amount).times(d ? docSign(d.kind) : entrySign(e!.category)), number = d?.number ?? e?.number ?? ''
-    return [{ key: `p${p.id}`, paymentId: p.id, docId: d?.id, entryId: e?.id, kind: 'payment', number, party: d?.partner ?? e!.supplier, date: p.date, dueDate: null, amount: m2(left), left, match: number ? numberMatcher(number) : () => false, iban: e?.iban }]
+    return [{ key: `p${p.id}`, paymentId: p.id, docId: d?.id, entryId: e?.id, kind: 'payment', card: !!d && cards.has(d.id), number, party: d?.partner ?? e!.supplier, date: p.date, dueDate: null, amount: m2(left), left, match: number ? numberMatcher(number) : () => false, iban: e?.iban }]
   })
 }
 
@@ -139,15 +140,35 @@ function combine(list: Target[], sum: Big): Target[] | null {
   }
   return null
 }
+const CARD_BANKS = /sumup|zettle|nexi|concardis|payone|adyen|stripe|mypos|worldline|six payment|vr.?payment|telecash|first data|fiserv|elavon|worldpay|viva wallet|viva\.com|flatpay|ccv|card ?process|kartenzahlung|kartenumsa/
+/**
+ * Findet die Kartenzahlungen, die in einer Sammelauszahlung stecken. Der Anbieter zieht seine Gebühr vorher ab,
+ * deshalb darf die Summe der Verkäufe bis zu vier Prozent höher sein. Verglichen werden zuerst ganze Tage, danach einzelne Zahlungen.
+ */
+function cardPayout(pays: Target[], t: Tx, rest: Big): { list: Target[]; fee: Big } | null {
+  const mine = pays.filter((x) => x.card && x.date <= t.date && x.date >= addDays(t.date, -35)).sort((a, b) => a.date.localeCompare(b.date) || a.paymentId! - b.paymentId!).slice(-400)
+  const byDay = new Map<string, Target[]>(); for (const x of mine) { const l = byDay.get(x.date); if (l) l.push(x); else byDay.set(x.date, [x]) }
+  const max = rest.div('0.96').plus('0.30')
+  for (const groups of [[...byDay.values()], mine.map((x) => [x])]) for (let i = 0; i < groups.length; i++) {
+    let sum = dec(0)
+    for (let j = i; j < groups.length && sum.lte(max); j++) { sum = groups[j].reduce((s, x) => s.plus(x.left), sum); if (sum.gte(rest) && sum.lte(max)) return { list: groups.slice(i, j + 1).flat(), fee: sum.minus(rest) } }
+  }
+  return null
+}
 function suggest(c: Ctx, t: Tx, rest: Big): { s: BankSuggestion; use: [Target, Big][] } | null {
   const text = `${t.purpose} ${t.ref}`, who = partyOf(t), inflow = rest.gt(0), learnedNames = who.iban ? c.ibans.get(who.iban) : undefined
   const mine = (x: Target) => (!!x.iban && x.iban === who.iban) || !!learnedNames?.has(x.party) || sameParty(x.party, who.name)
-  const pick = (level: BankSuggestion['level'], why: BankSuggestion['why'], list: [Target, Big, 'skonto'?][]) => ({ s: { level, why, items: list.map(([x, a, r]) => item(x, a, r)) }, use: list.map(([x, a, r]): [Target, Big] => [x, r ? x.left : a]) })
+  const pick = (level: BankSuggestion['level'], why: BankSuggestion['why'], list: [Target, Big, 'skonto'?][]): { s: BankSuggestion; use: [Target, Big][] } => ({ s: { level, why, items: list.map(([x, a, r]) => item(x, a, r)) }, use: list.map(([x, a, r]): [Target, Big] => [x, r ? x.left : a]) })
   const create = (level: BankSuggestion['level'], why: BankSuggestion['why'], x: BankCreate) => ({ s: { level, why, items: [], create: x }, use: [] })
   if (t.iban && c.own.has(t.iban)) return create('sure', 'own', { category: 'transfer', taxRate: '0', supplier: who.name })
 
   const paid = c.pays.filter((x) => x.left.eq(rest) && lately(t.date, x.date, 14)), paidMine = paid.filter((x) => x.match(text) || mine(x))
   if (paidMine.length) return pick('sure', 'linked', [[paidMine[0], rest]])
+
+  if (inflow && CARD_BANKS.test(fold(`${t.name} ${t.purpose}`))) {
+    const pay = cardPayout(c.pays.filter((x) => !x.left.eq(0)), t, rest)
+    if (pay) { const r = pick(pay.fee.eq(0) ? 'sure' : 'likely', 'cards', pay.list.map((x) => [x, x.left])); if (pay.fee.gt(0)) r.s.create = { category: 'other', taxRate: '0', supplier: who.name, note: 'Gebühr für Kartenzahlungen' }; return r }
+  }
 
   const cands = c.targets.filter((x) => !x.left.eq(0) && x.left.gt(0) === inflow), inTime = (x: Target) => t.date >= addDays(x.date, -3)
   const withSkonto = (x: Target) => !!x.skonto && x.skonto.pay.minus(rest).abs().lte('0.01') && t.date <= addDays(x.skonto.until, 3)
@@ -221,7 +242,9 @@ function apply(app: App, id: number, items: BankItem[], create?: BankCreate | nu
   let rest = restOf(t, livePays(app, 'bank_tx = ?', id))
   const total = items.reduce((s, x) => s.plus(dec(x.amount)), dec(0))
   // Nie mehr verteilen, als auf dem Konto bewegt wurde. Abzüge wie Gebühren dürfen das Vorzeichen wechseln.
-  if (rest.eq(0) || total.abs().gt(rest.abs()) || (!total.eq(0) && total.gt(0) !== rest.gt(0)) || (!items.length && !create)) throw new AppError('bank_amount')
+  // Kartenanbieter zahlen weniger aus, als verkauft wurde. Die Differenz ist dann die Gebühr und wird als Ausgabe gebucht.
+  const cardFee = !!create && category(create.category).dir === 'out' && rest.gt(0) && total.gt(rest) && total.minus(rest).lte(total.times('0.1')) && items.every((x) => x.paymentId)
+  if (rest.eq(0) || (total.abs().gt(rest.abs()) && !cardFee) || (!total.eq(0) && total.gt(0) !== rest.gt(0)) || (!items.length && !create)) throw new AppError('bank_amount')
   for (const x of items) {
     const b = dec(x.amount)
     if (x.paymentId) {

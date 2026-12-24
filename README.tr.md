@@ -18,6 +18,9 @@ Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz
 - **Banka:** internet bankacılığından indirdiğiniz hesap özetini (CAMT, MT940, CSV veya Excel) pencereye sürükleyin. Program ödemelere uygun faturayı önerir; Skonto, kısmi ödeme ve toplu havaleyi de tanır, tekrar edenleri öğrenir.
 - **Giderler:** fişi fotoğraf, PDF veya e-fatura olarak bırakın. PDF ve e-faturadan satıcıyı, tutarı, tarihi ve KDV'yi program okur; fotoğrafta genellikle üç alan doldurursunuz.
 - **Gelir ve gider özeti (EÜR):** Anlage EÜR formunun satırlarına göre; amortisman, %70 temsil yemeği ve kilometre gideri dahil. Mali müşavir için PDF ve CSV olarak alınır.
+- **Hızlı satış:** ürünü okutun veya dokunun, kartla, GiroCode ile ya da faturayla satın. Belge A4 veya 80 ve 58 mm fiş olarak basılır, iade birkaç tıkla biter. Nakit bilerek yoktur, nedeni [Sınırlar](#sınırlar) bölümünde.
+- **Stok:** satış ve irsaliye stoktan düşer, tedarikçinin e-faturası isterseniz stoğa ekler. El okuyucusuyla sayım, azalan ürün uyarısı ve değeriyle birlikte envanter listesi vardır.
+- **Etiketler:** barkodlu, birim fiyatlı (Grundpreis) ve depozitolu fiyat etiketleri; yaygın A4 kâğıtları ve etiket yazıcıları hazır gelir. Yarım kalan kâğıtta program boş yerden devam eder. Kendi tasarımınızı fareyle yaparsınız.
 - **Birden çok firma:** her birinin veritabanı, numaraları ve yedeği ayrıdır.
 - **Eski programdan geçiş:** müşteri ve ürünleri CSV veya Excel dosyasından alır, sütunları kendisi tanır.
 - **Modüller:** ihtiyaç duymadığınız özelliği kapatırsınız, menüden kaybolur.
@@ -28,6 +31,8 @@ Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz
 ![Açık alacaklar ve ciro özeti](docs/images/tr-home.png)
 
 ![Hesap hareketleri ve program önerileri](docs/images/tr-banka.png)
+
+![Etiket tasarımı ve A4 kâğıdın önizlemesi](docs/images/tr-etiket.png)
 
 ## Kurulum
 
@@ -91,6 +96,8 @@ Her şey kendi bilgisayarınızda tek klasörde durur:
 - Gelir ve gider özeti vergi beyannamesi değildir, bilançonun yerini de tutmaz. Satır numaraları 2025 ve 2026 formlarına göredir. Şirket aracının özel kullanımı, karşılıklar ve özel amortismanlar yoktur.
 - Hesap özeti dosya olarak alınır, bankaya doğrudan bağlantı yoktur. CSV dosyalarını program sütunlarından tanır; bu, hazırladığımız örneklerle sınandı, her bankanın gerçek dosyasıyla değil.
 - Fotoğraftaki yazıyı program okumaz. Giderler henüz DATEV dosyasında yoktur.
+- Hızlı satış nakit kabul etmez. Nakit için [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) sertifikalı bir güvenlik modülü (TSE) ister, program henüz buna bağlanmaz. Kart cihazına da bağlı değildir: tutarı cihaza siz yazarsınız.
+- Etiket ve fişlerin ölçüsü PDF üzerinde sınandı, her etiket ve fiş yazıcısında değil. Önce tek etiket basın. Eski fiyat ve son 30 günün en düşük fiyatı (§ 11 PAngV), programda kayıtlı fiyatlara dayanır.
 - Bulut yedeği, taklit bir S3 deposuyla ve AWS'nin yayımladığı örneklerle sınandı; henüz her sağlayıcıda gerçek hesapla denenmedi.
 - Tek kullanıcı ve tek bilgisayar içindir. Çok kullanıcılı çalışma yoktur.
 - macOS ve Linux sürümleri otomatik üretilir, ama henüz az denendi.

@@ -60,6 +60,12 @@ export interface DocLine {
   qty: string
   unit: string
   unitPrice: string
+  /** Einzelpreis mit Steuer. Zählt nur, wenn der Beleg mit Endpreisen rechnet. */
+  gross?: string
+  /** Rückgabe: Position der ursprünglichen Rechnung */
+  returns?: string
+  /** Artikel aus dem eigenen Bestand */
+  productId?: number
   discountPct?: string
   taxCase: TaxCase
   periodStart?: string
@@ -92,6 +98,8 @@ export interface DocData {
   partner: Party
   deliverTo?: Party
   lines: DocLine[]
+  /** Preise mit Steuer: Der Endpreis steht fest, Netto und Steuer werden herausgerechnet. */
+  prices?: 'gross'
   docDiscountPct?: string
   shipping?: string
   shippingTaxCase?: TaxCase
@@ -117,11 +125,21 @@ export interface DocData {
   eformat: EFormat
   templateId: string
   language: 'de' | 'de-tr'
+  /** Bezieht sich auf eine Kleinbetragsrechnung und kommt wie diese ohne Kundenanschrift aus (§ 33 UStDV) */
+  small?: boolean
+  /** Aus dem Schnellverkauf */
+  sale?: boolean
+  /** Tag, an dem der Betrag schon bezahlt war, etwa mit Karte am Tresen */
+  paidOn?: string
+  /** Bon auf der Rolle statt A4, Breite in Millimetern */
+  paper?: 80 | 58
+  /** Rechnungskorrektur: Die Ware kommt zurück ins Lager. Ohne Angabe ja. */
+  restock?: boolean
 }
 
 export interface TaxGroup { taxCase: TaxCase; category: string; rate: string; basis: string; tax: string }
 
-export interface LineTotal { id: string; net: string; discount: string }
+export interface LineTotal { id: string; net: string; discount: string; /** Nur bei Preisen mit Steuer */ gross?: string }
 
 export interface Totals {
   lines: LineTotal[]
@@ -134,6 +152,8 @@ export interface Totals {
   gross: string
   payable: string
   groups: TaxGroup[]
+  /** Zwischensumme, Rabatt und Versand mit Steuer, nur bei Preisen mit Steuer */
+  shown?: { lines: string; docDiscount: string; shipping: string }
 }
 
 export interface FieldIssue { field: string; code: string; severity: 'error' | 'warning'; params?: Record<string, string> }
@@ -181,7 +201,7 @@ export interface ParsedInvoice {
   paymentMeans?: string
   iban?: string
   bic?: string
-  lines: { id: string; name: string; description?: string; qty: string; unit: string; price: string; net: string; category: string; rate?: string }[]
+  lines: { id: string; name: string; description?: string; /** Nummer beim Verkäufer (BT-155) */ articleNo?: string; /** GTIN (BT-157) */ gtin?: string; qty: string; unit: string; price: string; net: string; category: string; rate?: string }[]
   charges: { amount: string; reason?: string; isCharge: boolean }[]
   groups: { category: string; rate?: string; basis: string; tax: string; reason?: string }[]
   lineNet: string

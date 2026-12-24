@@ -1,5 +1,5 @@
 /** Hauptprozess: Fenster, Dialoge, Schlüsselspeicher und die Brücke zum Dienst. */
-import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { extname, join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, screen, session, shell, type FileFilter, type MenuItemConstructorOptions } from 'electron'
@@ -54,7 +54,28 @@ const pickSave = async (name: string) => {
   lastDir = join(r.filePath, '..')
   return r.filePath
 }
+/**
+ * Druckt ein PDF in Originalgröße über ein unsichtbares Fenster mit eigener Sitzung. Die Datei liegt nur dafür kurz auf der Platte.
+ * Aufträge laufen nacheinander, damit sich Etiketten und Belege nicht in die Quere kommen.
+ */
+const printDir = () => join(app.getPath('userData'), 'Druck')
+async function printPdf(bytes: Uint8Array, o: { printer?: string; width: number; height: number }): Promise<boolean> {
+  mkdirSync(printDir(), { recursive: true })
+  const file = join(printDir(), `${Date.now()}.pdf`), s = session.fromPartition('druck')
+  writeFileSync(file, bytes)
+  s.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(file|chrome-extension|chrome|blob|data):/.test(d.url) }))
+  const w = new BrowserWindow({ show: false, webPreferences: { session: s, sandbox: true, plugins: true } }), c = w.webContents
+  try {
+    // Der Betrachter meldet, wann alle Seiten bereit sind. Vorher käme leeres Papier heraus.
+    const ready = new Promise<void>((ok) => { (c as unknown as NodeJS.EventEmitter).once('-pdf-ready-to-print', () => ok()); setTimeout(ok, 10_000) })
+    await w.loadURL(pathToFileURL(file).href); await ready
+    return await new Promise<boolean>((ok, bad) => c.print({ silent: !!o.printer, ...(o.printer ? { deviceName: o.printer } : {}), margins: { marginType: 'none' }, pageSize: { width: Math.round(o.width * 1000), height: Math.round(o.height * 1000) }, printBackground: true, scaleFactor: 100 }, (done, why) => { if (done) ok(true); else if (/cancel/i.test(why)) ok(false); else bad(new AppError('print_failed', why)) }))
+  } finally { setTimeout(() => { if (!w.isDestroyed()) w.destroy(); rmSync(file, { force: true }) }, 4000) }
+}
+let printing: Promise<unknown> = Promise.resolve()
 const host: Host = {
+  printers: async () => (await win!.webContents.getPrintersAsync()).map((p) => ({ name: p.name, label: p.displayName || p.name, isDefault: !!(p as { isDefault?: boolean }).isDefault })),
+  print: (bytes, o) => { const job = printing.then(() => printPdf(bytes, o)); printing = job.catch(() => undefined); return job },
   pickSave,
   saveFile: async (name, bytes) => { const p = await pickSave(name); if (p) writeFileSync(p, bytes); return p },
   pickOpen: async (kind) => { const r = await dialog.showOpenDialog(win!, { filters: filters(kind), properties: kind === 'invoice' ? ['openFile', 'multiSelections'] : ['openFile'] }); return r.canceled ? [] : r.filePaths },
@@ -169,6 +190,7 @@ else {
         : `Die Daten lassen sich nicht öffnen. / Veriler açılamadı.\n\n${dataDir}\n\n${(e as Error).message}`)
       return app.quit()
     }
+    rmSync(printDir(), { recursive: true, force: true })
     menu(); lockDown(); serveUi(); bridge(); open()
     // Die Regeln laden erst, wenn das Fenster steht. So öffnet das Programm schneller.
     win!.once('show', () => setTimeout(() => { validator.start(); backup(); setTimeout(cloud, 10_000) }, 400))

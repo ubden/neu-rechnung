@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Ban, BellRing, ClipboardCheck, Copy, FileCheck2, FileCode2, FileDown, HandCoins, Lock, Mail, PencilLine, Repeat, RotateCcw, ShieldCheck, Truck, Undo2, Wallet } from 'lucide-react'
+import { Ban, BellRing, ClipboardCheck, Copy, FileCheck2, FileCode2, FileDown, HandCoins, Lock, Mail, PencilLine, Printer, Repeat, RotateCcw, ShieldCheck, Truck, Undo2, Wallet } from 'lucide-react'
 import type { DocKind } from '../../core/types.ts'
 import type { AppState, DocDetail, DocSummary } from '../../service/types.ts'
 import { DOC_TYPES } from '../../core/doctypes.ts'
@@ -8,15 +8,18 @@ import { kindOn } from '../../core/modules.ts'
 import { api } from '../api.ts'
 import { Badge, Button, DateInput, Field, fmtDate, fmtEur, IconButton, Menu, Modal, Num, Segmented, Select, Switch, Text, useBusy, useLoad, useToast } from '../ui.tsx'
 import { PdfView } from '../pdf.tsx'
+import { usePrint } from '../print.tsx'
 import { useT, type Key } from '../i18n/index.ts'
 import type { Go } from '../app.tsx'
 import { Internal } from './internal.tsx'
 import { Report } from './report.tsx'
+import { ReturnDialog } from './sale.tsx'
 import { SendDialog } from './send.tsx'
 
 export function Detail({ d, state, go }: { d: DocDetail; state: AppState; go: Go }) {
-  const { t, locale } = useT(), toast = useToast(), { busy, run } = useBusy(), [dlg, setDlg] = useState<null | 'send' | 'pay' | 'refund' | 'report' | 'repeat' | { pick: DocKind } | 'bundle'>(null)
+  const { t, locale } = useT(), toast = useToast(), { busy, run } = useBusy(), [dlg, setDlg] = useState<null | 'send' | 'pay' | 'refund' | 'report' | 'repeat' | 'return' | { pick: DocKind } | 'bundle'>(null)
   const pdf = d.artifacts.find((a) => a.role === 'pdf')!, xml = d.artifacts.find((a) => a.role === 'xml'), { data: file } = useLoad(() => api.artifactBytes(pdf.id), [pdf.id])
+  const use = d.data.paper ? 'receipts' : 'documents', printer = usePrint(state.prefs.printers[use])
   const inv = DOC_TYPES[d.kind].isInvoice, live = ['open', 'overdue', 'partial', 'paid'].includes(d.payStatus) && !['cancellation', 'credit_note'].includes(d.kind), owed = ['open', 'overdue', 'partial'].includes(d.payStatus)
   const { data: others } = useLoad(() => (d.kind === 'delivery' ? api.docDeliveries(d.id) : Promise.resolve([])), [d.id]), choices = d.kind === 'quote' && d.data.lines.some((l) => l.optional)
   const follow = (k: DocKind | 'copy', more?: number[], pick?: string[]) => void run(async () => go({ page: 'doc', id: await api.docFollowUp(d.id, k, more, pick) }))
@@ -36,8 +39,9 @@ export function Detail({ d, state, go }: { d: DocDetail; state: AppState; go: Go
         {canBill && !again && <Button icon={FileCheck2} busy={busy} onClick={() => start('invoice')}>{t(d.kind === 'quote' || d.kind === 'proforma' ? 'act_to_invoice' : 'act_to_bill')}</Button>}
         {owed && <Button icon={Wallet} onClick={() => setDlg('pay')}>{t('act_pay')}</Button>}
         {Number(d.refund) > 0 && <Button icon={Wallet} onClick={() => setDlg('refund')}>{t('rf_do')}</Button>}
-        <div className="actions"><Button small icon={FileDown} onClick={() => saveFile(pdf.id)}>{t('act_pdf')}</Button>{xml && <Button small icon={FileCode2} onClick={() => saveFile(xml.id)}>{t('act_xml')}</Button>}
+        <div className="actions"><Button small icon={Printer} busy={printer.busy} onClick={() => void printer.print((name) => api.docPrint(pdf.id, use, name))}>{t('act_print')}</Button><Button small icon={FileDown} onClick={() => saveFile(pdf.id)}>{t('act_pdf')}</Button>{xml && <Button small icon={FileCode2} onClick={() => saveFile(xml.id)}>{t('act_xml')}</Button>}
           <Menu kind="ghost" label={t('more')} items={[
+            ...(live && d.data.sale ? [{ label: t('sa_return'), icon: Undo2, onClick: () => setDlg('return') }] : []),
             ...(live ? [{ label: t('act_cancel'), icon: Ban, onClick: () => follow('cancellation') }, { label: t('act_correct'), icon: PencilLine, onClick: () => follow('correction') }, { label: t('act_credit'), icon: Undo2, onClick: () => follow('credit_note') }] : []),
             // Ist aus dem Angebot schon etwas entstanden, bleiben weitere Belege möglich, drängen sich aber nicht mehr auf.
             ...(again ? [...(canOrder ? [{ label: t('act_to_order'), icon: ClipboardCheck, onClick: () => start('order') }] : []), { label: t('act_to_invoice'), icon: FileCheck2, onClick: () => start('invoice') }] : []),
@@ -46,7 +50,7 @@ export function Detail({ d, state, go }: { d: DocDetail; state: AppState; go: Go
             ...(before && !used ? [gone ? { label: t('act_reopen'), icon: RotateCcw, onClick: () => void run(() => api.docVoid(d.id, false)) } : { label: t(d.kind === 'quote' ? 'act_decline' : 'act_void'), icon: Ban, onClick: () => void run(() => api.docVoid(d.id, true)) }] : []),
             ...(owed && d.kind !== 'self_billing' ? [{ label: t('act_dun'), icon: BellRing, onClick: () => go({ page: 'open' }) }] : []),
             ...(['invoice', 'self_billing', 'small'].includes(d.kind) && kindOn('recurring_invoice', state.prefs.modules) ? [{ label: t('act_recurring'), icon: Repeat, onClick: () => setDlg('repeat') }] : []),
-            { label: t('act_copy'), icon: Copy, onClick: () => follow('copy') },
+            { label: t('act_copy'), icon: Copy, onClick: () => follow('copy') }, { label: t('pr_other'), icon: Printer, onClick: () => void printer.print((name) => api.docPrint(pdf.id, use, name), true) },
           ]} /></div>
       </section>
       <section>
@@ -60,6 +64,7 @@ export function Detail({ d, state, go }: { d: DocDetail; state: AppState; go: Go
     </aside>
     {dlg && typeof dlg === 'object' && <PickDialog d={d} busy={busy} onClose={() => setDlg(null)} onGo={(pick) => follow(dlg.pick, undefined, pick)} />}
     {dlg === 'bundle' && <BundleDialog d={d} others={others ?? []} busy={busy} onClose={() => setDlg(null)} onGo={(more) => follow('invoice', more)} />}
+    {printer.dialog}{dlg === 'return' && <ReturnDialog id={d.id} state={state} onClose={() => setDlg(null)} onDone={(r) => go({ page: 'doc', id: r.id })} />}
     {dlg === 'send' && <SendDialog refTo={{ docId: d.id }} onClose={() => setDlg(null)} go={go} />}
     {dlg === 'pay' && <PayDialog d={d} onClose={() => setDlg(null)} />}{dlg === 'refund' && <PayDialog refund d={{ ...d, open: d.refund }} onClose={() => setDlg(null)} />}
     {dlg === 'repeat' && <RepeatDialog d={d} onClose={() => setDlg(null)} onDone={() => go({ page: 'recurring' })} />}

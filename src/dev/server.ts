@@ -26,6 +26,8 @@ const host: Host = {
   pickDir: async () => out,
   openExternal: async (url) => console.log('openExternal', url),
   showFolder: async (p) => console.log('showFolder', p),
+  printers: async () => [{ name: 'dev-a4', label: 'Testdrucker A4', isDefault: true }, { name: 'dev-label', label: 'Testdrucker Etiketten', isDefault: false }],
+  print: async (bytes, o) => { writeFileSync(join(out, `druck-${o.printer ?? 'dialog'}-${Math.round(o.width)}x${Math.round(o.height)}.pdf`), bytes); return true },
 }
 const hub = new Companies(options, host)
 const pack = (_k: string, v: unknown) => {

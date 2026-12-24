@@ -6,18 +6,23 @@ import { checkDraft } from '../core/check.ts'
 import { DOC_TYPES } from '../core/doctypes.ts'
 import { AppError } from '../core/errors.ts'
 import { fillName, validNamePattern } from '../core/filename.ts'
+import { unitLabel } from '../core/units.ts'
+import { byCode, shelf } from '../core/goods.ts'
+import { cleanCode } from '../core/barcode.ts'
 import { obligation } from '../core/legal-rules.ts'
 import { MODULES } from '../core/modules.ts'
 import { Db, sha256 } from '../db/db.ts'
 import { writeCii } from '../einvoice/cii.ts'
 import { toSemantic } from '../einvoice/model.ts'
 import { writeUbl } from '../einvoice/ubl.ts'
+import { renderReceipt } from '../pdf/receipt.ts'
 import { renderPdf } from '../pdf/render.ts'
 import { BUILTIN_TEMPLATES, sanitizeTemplate, type Template } from '../pdf/template.ts'
 import type { ValidationResult } from '../validation/validator.ts'
 import { exceeded, openLines, orderStatus, readChain } from './chain.ts'
 import { DEFAULT_PREFS } from './defaults.ts'
 import { bankOpen } from './bank.ts'
+import { lowCount, moveForDoc, shortages } from './stock.ts'
 import { dropPayment, putPayment } from './entries.ts'
 import type { Fetch, SyncFolder } from '../cloud/store.ts'
 import { cloudNotice } from './cloud.ts'
@@ -69,8 +74,8 @@ export class App {
   }
   state(): AppState {
     const company = this.setting<Company>('company') ?? null
-    const n = (s: string) => Number(this.db.get<{ n: number }>(s)!.n)
-    return { setup: !!company, company, cloud: cloudNotice(this), prefs: this.prefs(), version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), companies: [] }
+    const n = (s: string) => Number(this.db.get<{ n: number }>(s)!.n), prefs = this.prefs()
+    return { setup: !!company, company, cloud: cloudNotice(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, companies: [] }
   }
   saveCompany(c: Company): Company {
     if (!c.name?.trim()) throw new AppError('required', 'name')
@@ -134,11 +139,22 @@ export class App {
   }
   archiveContact(id: number): void { this.db.run('UPDATE contacts SET archived = 1 WHERE id = ?', id) }
   listProducts(): Product[] { return this.db.all<{ id: number; data: string }>('SELECT id, data FROM products WHERE archived = 0 ORDER BY name COLLATE NOCASE').map((r) => ({ ...(JSON.parse(r.data) as Product), id: r.id })) }
-  saveProduct(p: Omit<Product, 'id'> & { id?: number }): Product {
+  /** Auch archivierte Artikel, damit alte Belege und Bewegungen lesbar bleiben */
+  product(id: number): Product | undefined { const r = this.db.get<{ data: string }>('SELECT data FROM products WHERE id = ?', id); return r && { ...(JSON.parse(r.data) as Product), id } }
+  saveProduct(p: Omit<Product, 'id'> & { id?: number }): Product { return this.db.tx(() => this.saveProductRow(p)) }
+  /** Nur in einer Transaktion aufrufen. */
+  saveProductRow(p: Omit<Product, 'id'> & { id?: number; onHand?: string }): Product {
     if (!p.name?.trim()) throw new AppError('required', 'name')
-    const { id: old, ...data } = p, now = new Date().toISOString()
+    const { id: old, onHand: _live, ...rest } = p, now = new Date().toISOString(), gtin = cleanCode(rest.gtin) || undefined, data = { ...rest, gtin }
+    // Ein Scan muss immer genau einen Artikel treffen.
+    if (gtin) { const same = byCode(this.listProducts().filter((x) => x.id !== old && x.gtin), gtin); if (same?.gtin) throw new AppError('gtin_taken', same.name) }
+    const before = old === undefined ? undefined : this.db.get<{ data: string; updated_at: string }>('SELECT data, updated_at FROM products WHERE id = ?', old)
     const id = old ?? this.db.run('INSERT INTO products (name, data, updated_at) VALUES (?, ?, ?)', data.name, '{}', now)
     this.db.run('UPDATE products SET name = ?, data = ?, updated_at = ? WHERE id = ?', data.name.trim(), JSON.stringify(data), now, id)
+    const price = shelf(data), last = this.db.get<{ price: string }>('SELECT price FROM product_prices WHERE product_id = ? ORDER BY id DESC LIMIT 1', id)?.price
+    // Der bisherige Preis eines älteren Artikels galt mindestens seit seiner letzten Änderung.
+    if (last === undefined && before) { const was = shelf(JSON.parse(before.data) as Product); if (was !== price) this.db.run('INSERT INTO product_prices (product_id, price, at) VALUES (?,?,?)', id, was, before.updated_at) }
+    if (last !== price) this.db.run('INSERT INTO product_prices (product_id, price, at) VALUES (?,?,?)', id, price, last === undefined && before && shelf(JSON.parse(before.data) as Product) === price ? before.updated_at : now)
     return { ...data, id }
   }
   archiveProduct(id: number): void { this.db.run('UPDATE products SET archived = 1 WHERE id = ?', id) }
@@ -274,13 +290,15 @@ export class App {
       else if (d.kind === 'cancellation' && src && !dec(totals.gross).eq(dec(src.gross).neg())) issues.push({ field: 'lines', code: 'cancel_differs', severity: 'error', params: { gross: m2(dec(src.gross).neg()).replace('.', ',') } })
     }
     if (d.lines.some((l) => l.trace?.length)) for (const i of exceeded(readChain(this, (d.preceding ?? []).flatMap((r) => (r.id === undefined ? [] : [r.id]))), d)) issues.push({ field: `lines.${i}.qty`, code: d.kind === 'delivery' ? 'over_delivery' : 'already_billed', severity: 'warning' })
+    for (const s of shortages(this, d)) issues.push({ field: `lines.${s.line}.qty`, code: 'stock_short', severity: 'warning', params: { n: `${s.have.replace('.', ',')} ${unitLabel(s.product.unit)}` } })
     return { issues, totals, obligation: ob }
   }
 
   async preview(d: DocData, tpl?: Partial<Template>, as?: Company): Promise<Uint8Array> {
     const template = tpl ? { ...sanitizeTemplate(tpl as Partial<Template> & Record<string, unknown>), id: 'preview' } : this.template(d.templateId)
     const c = as ?? this.setting<Company>('company') ?? { name: 'Ihre Firma', country: 'DE', smallBusiness: false, turnoverAbove800k: false }
-    return renderPdf({ data: d, company: c, number: 'ENTWURF', template, fontsDir: this.opt.fontsDir, draft: true })
+    const x = { data: d, company: c, number: 'ENTWURF', template, fontsDir: this.opt.fontsDir, draft: true }
+    return d.paper && d.eformat === 'pdf' ? renderReceipt(x) : renderPdf(x)
   }
 
   fileName(title: string, number: string, date: string, p: Party): string {
@@ -290,7 +308,7 @@ export class App {
   private async build(d: DocData, c: Company, number: string): Promise<{ files: { role: string; name: string; mime: string; bytes: Uint8Array }[]; report: ValidationReport | null }> {
     const type = DOC_TYPES[d.kind], base = this.fileName(type.titleDe, number, d.date, d.partner), template = this.template(d.templateId)
     const common = { data: d, company: c, number, template, fontsDir: this.opt.fontsDir }
-    if (!type.isInvoice || d.eformat === 'pdf') return { files: [{ role: 'pdf', name: `${base}.pdf`, mime: 'application/pdf', bytes: await renderPdf(common) }], report: null }
+    if (!type.isInvoice || d.eformat === 'pdf') return { files: [{ role: 'pdf', name: `${base}.pdf`, mime: 'application/pdf', bytes: await (d.paper ? renderReceipt : renderPdf)(common) }], report: null }
     const x = d.eformat !== 'zugferd'
     const sem = toSemantic(d, c, number, x ? 'xrechnung' : 'zugferd')
     const xml = d.eformat === 'xrechnung-ubl' ? writeUbl(sem) : writeCii(sem)
@@ -320,6 +338,7 @@ export class App {
         const refs = new Set([...(d.preceding ?? []).map((r) => r.id), ...(d.sourceIds ?? [])].filter((x): x is number => x !== undefined && !!this.db.get("SELECT 1 FROM documents WHERE id = ? AND status = 'final'", x)))
         for (const ref of refs) this.db.run('INSERT INTO doc_links (doc_id, ref_id, kind) VALUES (?,?,?)', id, ref, d.kind)
         this.db.run("UPDATE documents SET status = 'final', number = ?, net = ?, tax = ?, gross = ?, company = ?, report = ?, finalized_at = ? WHERE id = ?", num.number, t.net, t.tax, t.gross, JSON.stringify(snapshot), report ? JSON.stringify(report) : null, now, id)
+        moveForDoc(this, id, d)
         this.db.audit('finalize', 'document', id, { number: num.number, kind: d.kind, gross: t.gross, hash: this.db.docHash(id) })
       })
       return id
@@ -365,6 +384,7 @@ export class App {
     if (on && later) throw new AppError('void_linked', later.number)
     this.db.tx(() => {
       if (on) this.db.run('INSERT OR IGNORE INTO doc_voids (doc_id, at) VALUES (?, ?)', id, new Date().toISOString()); else this.db.run('DELETE FROM doc_voids WHERE doc_id = ?', id)
+      moveForDoc(this, id, JSON.parse(row.data) as DocData, on ? 'void' : 'restore')
       this.db.audit(on ? 'void' : 'unvoid', 'document', id, { number: row.number })
     })
   }

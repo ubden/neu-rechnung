@@ -93,6 +93,25 @@ export const MIGRATIONS: string[] = [
   CREATE TRIGGER payments_locked_u2 BEFORE UPDATE OF entry_id, bank_made ON payments BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   CREATE TRIGGER payments_locked_v BEFORE UPDATE ON payments WHEN OLD.voided = 1 BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   `,
+  `
+  -- Lagerbewegungen. Der Bestand ist immer ihre Summe. Nichts wird geändert, nur gegengebucht.
+  CREATE TABLE stock_moves (
+    id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id), kind TEXT NOT NULL CHECK (kind IN ('in','out','sale','return','count')), qty TEXT NOT NULL, counted TEXT, date TEXT NOT NULL, cost TEXT,
+    doc_id INTEGER REFERENCES documents(id), incoming_id INTEGER REFERENCES incoming(id), undo_of INTEGER REFERENCES stock_moves(id), note TEXT NOT NULL, created_at TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX stock_moves_product ON stock_moves(product_id, date);
+  CREATE INDEX stock_moves_doc ON stock_moves(doc_id) WHERE doc_id IS NOT NULL;
+  CREATE INDEX stock_moves_incoming ON stock_moves(incoming_id) WHERE incoming_id IS NOT NULL;
+  CREATE UNIQUE INDEX stock_moves_undo ON stock_moves(undo_of) WHERE undo_of IS NOT NULL;
+  -- Verlauf der Endpreise. Wer mit einer Preissenkung wirbt, muss den niedrigsten Preis der letzten 30 Tage nennen (§ 11 PAngV).
+  CREATE TABLE product_prices (id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL REFERENCES products(id), price TEXT NOT NULL, at TEXT NOT NULL) STRICT;
+  CREATE INDEX product_prices_product ON product_prices(product_id, at);
+  CREATE TABLE label_designs (id TEXT PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
+  CREATE TRIGGER stock_moves_locked_u BEFORE UPDATE ON stock_moves BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER stock_moves_locked_d BEFORE DELETE ON stock_moves BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER product_prices_locked_u BEFORE UPDATE ON product_prices BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER product_prices_locked_d BEFORE DELETE ON product_prices BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  `,
 ]
 const APP_ID = 0x4e527231 // "NRr1"
 

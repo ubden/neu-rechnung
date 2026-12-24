@@ -1,8 +1,10 @@
-import type { Company, DocData, DocKind, FieldIssue, Lang3, ParsedInvoice, Party, Totals, ValidationReport } from '../core/types.ts'
+import type { Company, DocData, DocKind, FieldIssue, Lang3, ParsedInvoice, Party, TaxCase, Totals, ValidationReport } from '../core/types.ts'
 import type { Obligation } from '../core/legal-rules.ts'
 import type { ModuleId } from '../core/modules.ts'
 import type { CategoryId } from '../core/categories.ts'
+import type { Goods } from '../core/goods.ts'
 import type { CloudNotice } from './cloud.ts'
+import type { LabelPrefs } from '../core/labels.ts'
 
 export interface Prefs {
   uiLanguage: 'de' | 'en' | 'tr'
@@ -21,6 +23,14 @@ export interface Prefs {
   datev: { consultant: string; client: string; chart: 'SKR03' | 'SKR04'; accountLength: number; fiscalYearStart: string; debtor: string; accounts: Record<string, string> }
   backupDir?: string
   lastBackup?: string
+  /** Papier für Belege aus dem Schnellverkauf: Blatt oder Rolle in Millimetern */
+  receiptPaper: 'a4' | 80 | 58
+  /** Beleg nach dem Verkauf gleich drucken */
+  receiptPrint: boolean
+  /** Zuletzt gewählte Drucker dieses Rechners */
+  printers: { labels?: string; receipts?: string; documents?: string }
+  /** Zuletzt gewähltes Etikett: Format, Entwurf und Feinabgleich in Millimetern */
+  label: LabelPrefs
 }
 export interface MailSettings {
   fromName: string; fromAddress: string
@@ -41,14 +51,33 @@ export interface DocFile { id: number; name: string; mime: string; size: number;
 /** Internes zum Beleg. Beides bleibt auch nach dem Festschreiben änderbar und steht nie auf dem Beleg. */
 export interface DocExtras { note: string; files: DocFile[] }
 export interface Contact extends Party { id: number; eformat?: DocData['eformat']; note?: string; /** Weitere Empfänger jeder E-Mail an diesen Kunden */ cc?: string }
-export interface Product { id: number; name: string; description?: string; articleNo?: string; unit: string; price: string; taxCase: DocData['lines'][number]['taxCase'] }
+export interface Product extends Goods {
+  id: number; description?: string
+  /** Warengruppe für die Kacheln im Schnellverkauf */ group?: string
+  /** Bestand führen, melden ab diesem Bestand, Einkaufspreis netto */ stock?: boolean; minStock?: string; cost?: string
+  /** So heißt der Artikel beim Lieferanten `s`. `f` rechnet dessen Einheit in die eigene um. */ alias?: { s: string; k: string; f?: string }[]
+}
+/** Artikel mit aktuellem Bestand, wie ihn die Oberfläche bekommt */
+export interface ProductRow extends Product { onHand?: string }
+export interface StockRow { product: Product; qty: string; /** Durchschnittlicher Einkaufspreis */ cost: string | null; value: string | null; low: boolean; /** Tag der letzten Zählung */ counted: string | null }
+export interface StockState { rows: StockRow[]; value: string; low: number; /** Artikel mit Bestand, aber ohne Einkaufspreis */ noCost: number; untracked: number }
+export interface StockMove { id: number; productId: number; name: string; unit: string; kind: 'in' | 'out' | 'sale' | 'return' | 'count'; qty: string; counted: string | null; date: string; cost: string | null; note: string; docId: number | null; number: string | null; incomingId: number | null; undoOf: number | null; undone: boolean; at: string }
+/** Zeile einer Eingangsrechnung mit dem Vorschlag, welcher Artikel das ist */
+export interface StockArrival { name: string; articleNo?: string; gtin?: string; billed: string; unit: string; qty: string; net: string; productId: number | null }
 export interface CheckResult { issues: FieldIssue[]; totals: Totals; obligation: Obligation }
 export interface IncomingSummary { id: number; name: string; source: string; sender: string | null; supplier: string | null; number: string | null; date: string | null; due_date: string | null; gross: string | null; currency: string | null; status: string; verdict: ValidationReport['verdict']; duplicate_of: number | null; received_at: string }
 export interface IncomingDetail extends IncomingSummary { parsed: ParsedInvoice | null; report: ValidationReport; note: string | null; isPdf: boolean; entryId: number | null }
 export interface Recurring { id: number; name: string; interval: 'monthly' | 'quarterly' | 'halfyearly' | 'yearly'; anchor_day: number; next_date: string; end_date: string | null; active: number; data: DocData }
 /** Eine Firma im Programm. Jede hat ihre eigene Datenbank, eigene Einstellungen und eigene Sicherungen. */
 export interface CompanyInfo { id: string; name: string; active: boolean }
-export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; companies: CompanyInfo[] }
+export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; companies: CompanyInfo[] }
+
+/** Zeile im Warenkorb. Ohne Artikel braucht sie einen Namen, einen Endpreis und einen Steuersatz. */
+export interface SaleLine { productId?: number; name?: string; qty: string; gross?: string; discountPct?: string; taxCase?: TaxCase }
+export interface SaleResult { id: number; number: string; gross: string; paid: boolean; artifactId: number; /** GiroCode als Pfad in Modulen */ qr: { size: number; path: string } | null; kind: DocKind; paper: 'a4' | 80 | 58; email: string }
+/** Verkauf aus Sicht der Rückgabe: `qty` ist die Menge, die noch zurückkommen kann. */
+export interface SaleLines { id: number; number: string; date: string; paid: boolean; card: boolean; lines: { id: string; name: string; unit: string; qty: string; sold: string; gross: string }[] }
+export interface SaleDay { date: string; sales: { id: number; number: string; kind: DocKind; partner: string; gross: string; payment: 'card' | 'transfer'; payStatus: PayStatus }[]; total: string; /** Kartenzahlungen abzüglich Erstattungen */ card: string; open: string }
 
 /** Eine Zahlung in der Einnahmen-Überschuss-Übersicht */
 export interface ProfitItem { date: string; party: string; number: string; amount: string; docId?: number; entryId?: number }
@@ -78,7 +107,7 @@ export interface Supplier { name: string; category: CategoryId; taxRate: '19' | 
 export interface BankTarget { docId?: number; entryId?: number; paymentId?: number; kind: 'invoice' | 'refund' | 'entry' | 'payment'; number: string; party: string; date: string; dueDate: string | null; amount: string; /** Betrag nach Skonto */ skonto?: string; iban?: string }
 export interface BankItem { docId?: number; entryId?: number; paymentId?: number; amount: string; /** Was mit dem Fehlbetrag geschieht. Ohne Angabe bleibt er offen. */ rest?: 'skonto' | 'writeoff'; number?: string; party?: string; kind?: BankTarget['kind']; /** Was danach noch offen ist, nur zur Anzeige */ stays?: string }
 export interface BankCreate { category: CategoryId; taxRate: '19' | '7' | '0'; supplier?: string; years?: number; note?: string; files?: { name: string; bytes: Uint8Array }[] }
-export interface BankSuggestion { level: 'sure' | 'likely'; why: 'number' | 'name' | 'amount' | 'skonto' | 'sum' | 'linked' | 'learned' | 'word' | 'own'; items: BankItem[]; create?: BankCreate }
+export interface BankSuggestion { level: 'sure' | 'likely'; why: 'number' | 'name' | 'amount' | 'skonto' | 'sum' | 'linked' | 'learned' | 'word' | 'own' | 'cards'; items: BankItem[]; create?: BankCreate }
 export interface BankRow { id: number; account: string; date: string; amount: string; name: string; iban: string; purpose: string; rest: string; suggestion: BankSuggestion | null; items: { docId?: number; entryId?: number; number: string; party: string; category?: CategoryId; amount: string; type: string; paid: string; noFile: boolean }[] }
 export interface BankState { rows: BankRow[]; open: number; sure: number; accounts: string[]; imports: { id: number; name: string; at: string; count: number; from: string; to: string }[] }
 export interface BankChoices { targets: BankTarget[]; /** weitere offene Umsätze desselben Partners */ alike: number[]; create: BankCreate }

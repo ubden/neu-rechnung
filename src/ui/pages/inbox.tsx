@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, CircleAlert, CircleCheck, CircleX, FileDown, Inbox, MailSearch, Paperclip, Receipt, TriangleAlert } from 'lucide-react'
+import { ArrowLeft, CircleAlert, CircleCheck, CircleX, FileDown, Inbox, MailSearch, PackagePlus, Paperclip, Receipt, TriangleAlert } from 'lucide-react'
 import type { ParsedInvoice } from '../../core/types.ts'
 import type { AppState, IncomingSummary } from '../../service/types.ts'
 import type { ImportResult } from '../../service/incoming.ts'
@@ -13,6 +13,7 @@ import { isKey, useT, type Key } from '../i18n/index.ts'
 import type { Go } from '../app.tsx'
 import { EntryDialog } from './entry.tsx'
 import { Report } from './report.tsx'
+import { ArriveDialog } from './stock.tsx'
 
 export function useImportToast() {
   const { t } = useT(), toast = useToast()
@@ -36,7 +37,7 @@ export function InboxPage({ go, id, state }: { state: AppState; go: Go; id?: num
   </Page>
 }
 function IncomingDetail({ id, go, state }: { id: number; go: Go; state: AppState }) {
-  const { t } = useT(), toast = useToast(), { run } = useBusy(), { data: d } = useLoad(() => api.incomingGet(id), [id]), [view, setView] = useState<'doc' | 'pdf' | 'report'>(), [book, setBook] = useState(false)
+  const { t } = useT(), toast = useToast(), { run } = useBusy(), { data: d } = useLoad(() => api.incomingGet(id), [id]), [view, setView] = useState<'doc' | 'pdf' | 'report'>(), [book, setBook] = useState(false), [arrive, setArrive] = useState(false)
   const { data: file } = useLoad(() => (d?.isPdf ? api.incomingBytes(id) : Promise.resolve(undefined)), [id, d?.isPdf])
   if (!d) return null
   const v = view ?? (d.isPdf ? 'pdf' : d.parsed ? 'doc' : 'report'), bad = !['valid', 'warnings'].includes(d.verdict), status = (s: 'new' | 'checked' | 'rejected' | 'ignored') => void run(() => api.incomingStatus(id, s))
@@ -47,9 +48,10 @@ function IncomingDetail({ id, go, state }: { id: number; go: Go; state: AppState
       <section><button type="button" className="link" onClick={() => go({ page: 'inbox' })} style={{ display: 'flex', gap: 6, alignItems: 'center' }}><ArrowLeft size={15} />{t('nav_inbox')}</button><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}><h1>{d.supplier ?? d.name}</h1><Badge prefix="in" status={d.status} /></div>{d.number && <p className="muted">{d.number}, {fmtDate(d.date ?? '')}</p>}{d.gross && <p className="big">{d.currency === 'EUR' ? fmtEur(d.gross) : `${fmtNum(d.gross)} ${d.currency}`}</p>}{d.due_date && <p className="muted">{t('due')}: {fmtDate(d.due_date)}</p>}</section>
       <button type="button" className={`note ${bad ? (d.verdict === 'content' || d.verdict === 'rules' ? 'warn' : 'bad') : 'good'}`} style={{ border: 0, cursor: 'pointer', textAlign: 'left' }} onClick={() => setView('report')}><VIcon v={d.verdict} /><span><b>{t(`v_${d.verdict}` as Key)}</b><br />{t(`vd_${d.verdict}` as Key)}</span></button>
       {d.duplicate_of && <div className="note warn"><TriangleAlert size={17} aria-hidden /><span>{t('in_dup')} <button type="button" className="link" style={{ color: 'inherit' }} onClick={() => go({ page: 'inbox', id: d.duplicate_of! })}>{t('open')}</button></span></div>}
-      <section className="stack">{d.status === 'new' ? <><Button kind="primary" icon={CircleCheck} onClick={() => status('checked')}>{t('in_mark_checked')}</Button><Button icon={CircleX} onClick={() => status('rejected')}>{t('in_reject')}</Button><Button kind="ghost" onClick={() => status('ignored')}>{t('in_ignore')}</Button></> : <Button onClick={() => status('new')}>{t('in_reset')}</Button>}{(d.entryId !== null || (state.prefs.modules.includes('expenses') && d.status !== 'rejected' && (d.isPdf || d.parsed))) && <Button icon={Receipt} onClick={() => setBook(true)}>{t(d.entryId === null ? 'xp_book' : 'xp_booked_as')}</Button>}<Button icon={FileDown} onClick={() => void run(async () => { const p = await api.incomingSave(id); if (p) toast.ok(t('file_saved', { p })) })}>{t('in_save_original')}</Button></section>
+      <section className="stack">{d.status === 'new' ? <><Button kind="primary" icon={CircleCheck} onClick={() => status('checked')}>{t('in_mark_checked')}</Button><Button icon={CircleX} onClick={() => status('rejected')}>{t('in_reject')}</Button><Button kind="ghost" onClick={() => status('ignored')}>{t('in_ignore')}</Button></> : <Button onClick={() => status('new')}>{t('in_reset')}</Button>}{(d.entryId !== null || (state.prefs.modules.includes('expenses') && d.status !== 'rejected' && (d.isPdf || d.parsed))) && <Button icon={Receipt} onClick={() => setBook(true)}>{t(d.entryId === null ? 'xp_book' : 'xp_booked_as')}</Button>}{state.prefs.modules.includes('stock') && d.parsed && !['rejected', 'ignored'].includes(d.status) && <Button icon={PackagePlus} onClick={() => setArrive(true)}>{t('sk_arrive')}</Button>}<Button icon={FileDown} onClick={() => void run(async () => { const p = await api.incomingSave(id); if (p) toast.ok(t('file_saved', { p })) })}>{t('in_save_original')}</Button></section>
       {bad && <p className="muted">{t('in_reject_hint')}</p>}
     </aside>
+    {arrive && <ArriveDialog incomingId={d.id} state={state} go={go} onClose={() => setArrive(false)} />}
     {book && <EntryDialog src={d.entryId === null ? { incomingId: d.id } : { id: d.entryId }} onClose={() => setBook(false)} />}
   </div>
 }

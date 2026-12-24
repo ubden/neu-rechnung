@@ -76,9 +76,21 @@ Die Prüfung läuft [vierteljährlich] durch [Person], Ergebnis: [Ablage].
 
 ## 10. Zugriff der Finanzverwaltung
 
-Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die Originaldateien (XML und PDF) und Listen der Belege, Zahlungen und Ausgaben.
+Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die Originaldateien (XML und PDF) und Listen der Belege, Zahlungen, Ausgaben und Lagerbuchungen.
 
-## 11. Änderungen
+## 11. Schnellverkauf und Lager
+
+[Nur ausfüllen, wenn die Module „Schnellverkauf“ und „Lager“ eingeschaltet sind.]
+
+1. [Person] verkauft über den Schnellverkauf gegen Karte, GiroCode oder auf Rechnung. Jeder Verkauf wird sofort als Rechnung festgeschrieben, mit fortlaufender Nummer nach Abschnitt 3. Bis 250 Euro genügt eine Kleinbetragsrechnung (§ 33 UStDV), darüber verlangt das Programm einen Kunden mit Anschrift.
+2. Bargeld nimmt das Unternehmen in diesem Programm nicht an. [Falls es Barverkäufe gibt: Kasse, Hersteller und technische Sicherheitseinrichtung nennen.]
+3. Das Kartengerät ist nicht verbunden. [Person] tippt den Betrag ein und bestätigt die Zahlung erst, wenn das Gerät sie genehmigt hat. Den Tagesabschluss des Geräts vergleicht [Person] [täglich] mit der Summe unter „Verkäufe heute“.
+4. Bei GiroCode bestätigt [Person] die Zahlung erst nach dem Blick auf das Konto. Zahlt der Kunde nicht, entsteht eine Stornorechnung.
+5. Eine Rückgabe erzeugt eine Erstattung (kaufmännische Gutschrift) mit Bezug auf den Verkauf. Kein Artikel lässt sich öfter zurücknehmen, als er verkauft wurde.
+6. Festgeschriebene Verkäufe, Rechnungen und Lieferscheine buchen den Bestand ab, jeden Artikel nur einmal. Lagerbuchungen lassen sich nicht ändern oder löschen, nur durch eine Gegenbuchung aufheben.
+7. Zum [Bilanzstichtag] zählt [Person] den Bestand. Zählliste und Inventarliste werden als PDF in [Ablage] aufbewahrt. Den Warenwert rechnet das Programm zum gleitenden Durchschnitt der Einkaufspreise. [Bewertung und Abschläge für nicht mehr verkäufliche Ware mit der Steuerberatung klären.]
+
+## 12. Änderungen
 
 | Datum | Version | Änderung | Name |
 |---|---|---|---|

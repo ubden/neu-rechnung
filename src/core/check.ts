@@ -18,8 +18,9 @@ export function checkDraft(d: DocData, c: Company): FieldIssue[] {
   const priced = d.kind !== 'delivery'
   const p = d.partner
 
-  if (!p.name?.trim()) err('partner.name', 'required')
-  const simple = d.kind === 'small'
+  // § 33 UStDV: Bis 250 Euro gehören Name und Anschrift des Kunden nicht zu den Pflichtangaben.
+  const simple = d.kind === 'small' || (!!d.small && ['cancellation', 'correction', 'credit_note'].includes(d.kind))
+  if (!p.name?.trim() && (!simple || e)) err('partner.name', 'required')
   if (!simple || e) {
     if (!p.street?.trim() && !simple) err('partner.street', 'required')
     if (!p.zip?.trim()) err('partner.zip', 'required')
@@ -63,7 +64,7 @@ export function checkDraft(d: DocData, c: Company): FieldIssue[] {
   if (priced && !c.smallBusiness && !selfBilling && cases.has('KU')) err('lines', 'not_small_business')
 
   const totals = computeTotals(d)
-  if (simple && dec(totals.gross).gt(LEGAL.smallInvoiceLimit)) err('lines', 'small_limit')
+  if (simple && dec(totals.gross).abs().gt(LEGAL.smallInvoiceLimit)) err('lines', 'small_limit')
   if (simple && [...cases].some((x) => ['RC13B', 'IC', 'RC_EU'].includes(x))) err('kind', 'small_excluded')
   if (d.kind === 'final' && dec(totals.gross).lt(0)) warn('lines', 'final_negative')
   if (d.kind === 'credit_note' && dec(totals.gross).lt(0)) err('lines', 'credit_negative')

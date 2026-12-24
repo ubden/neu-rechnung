@@ -4,7 +4,7 @@ import * as fontkit from 'fontkit'
 import PDFDocument from 'pdfkit'
 import QRCode from 'qrcode'
 import type { Company, DocData, Party } from '../core/types.ts'
-import { computeTotals, dec } from '../core/calc.ts'
+import { computeTotals, dec, lineGross, m2, r2 } from '../core/calc.ts'
 import { DOC_TYPES } from '../core/doctypes.ts'
 import { fmtDate, fmtEur, fmtNum } from '../core/format.ts'
 import { formatIban } from '../core/ids.ts'
@@ -47,7 +47,7 @@ export const fontFile = (path: string): unknown => { let f = fonts.get(path); if
 export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
   const { data: d, company: c, template: t, number, dunning } = inp
   const type = DOC_TYPES[d.kind], delivery = d.kind === 'delivery' && !dunning
-  const tot = computeTotals(d)
+  const tot = computeTotals(d), gross = d.prices === 'gross'
   const bi = d.language === 'de-tr'
   const L = (de: string, tr: string) => (bi ? `${de} / ${tr}` : de)
   const fdir = join(inp.fontsDir, t.font)
@@ -257,12 +257,12 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
       cols.push({ key: 'name', label: L('Beschreibung', 'Açıklama'), w: 0, align: 'left' })
       cols.push({ key: 'qty', label: L('Menge', 'Miktar'), w: mm(18 * nw), align: 'right' })
       if (t.columns.unit) cols.push({ key: 'unit', label: L('Einheit', 'Birim'), w: mm(17 * nw), align: 'left' })
-      if (!delivery) cols.push({ key: 'price', label: L('Einzelpreis', 'Birim fiyat'), w: mm(24), align: 'right' })
+      if (!delivery) cols.push({ key: 'price', label: gross ? L('Preis brutto', 'Brüt fiyat') : L('Einzelpreis', 'Birim fiyat'), w: mm(24), align: 'right' })
       if (showDisc) cols.push({ key: 'disc', label: L('Rabatt', 'İsk.'), w: mm(15), align: 'right' })
       if (showTax) cols.push({ key: 'tax', label: L('USt.', 'KDV'), w: mm(13), align: 'right' })
-      if (!delivery) cols.push({ key: 'net', label: L('Netto', 'Net'), w: mm(25), align: 'right' })
+      if (!delivery) cols.push({ key: 'net', label: gross ? L('Brutto', 'Brüt') : L('Netto', 'Net'), w: mm(25), align: 'right' })
       table(cols, d.lines.map((l, i) => ({
-        cells: { pos: String(i + 1), art: l.articleNo ?? '', name: l.name, qty: num(l.qty, 0, 4) + (t.columns.unit ? '' : ` ${unitLabel(l.unit)}`), unit: unitLabel(l.unit), price: num(l.unitPrice, 2, 6), disc: dec(l.discountPct).gt(0) ? `${num(l.discountPct!, 0, 2)} %` : '', tax: `${TAX[l.taxCase].rate} %`, net: l.optional ? `(${num(tot.lines[i].net)})` : num(tot.lines[i].net) },
+        cells: { pos: String(i + 1), art: l.articleNo ?? '', name: l.name, qty: num(l.qty, 0, 4) + (t.columns.unit ? '' : ` ${unitLabel(l.unit)}`), unit: unitLabel(l.unit), price: gross ? num(m2(r2(lineGross(l)))) : num(l.unitPrice, 2, 6), disc: dec(l.discountPct).gt(0) ? `${num(l.discountPct!, 0, 2)} %` : '', tax: `${TAX[l.taxCase].rate} %`, net: ((v: string) => (l.optional ? `(${num(v)})` : num(v)))(gross ? tot.lines[i].gross! : tot.lines[i].net) },
         sub: [l.optional && OPTIONAL[l.optional], l.description, [l.deliveryNote && `Lieferschein ${l.deliveryNote}`, l.periodStart && `${fmtDate(l.periodStart)}${l.periodEnd && l.periodEnd !== l.periodStart ? ` – ${fmtDate(l.periodEnd)}` : ''}`].filter(Boolean).join(', ')].filter(Boolean).join('\n') || undefined,
       })))
     },
@@ -276,12 +276,14 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
         rows.push([L('Zu zahlen', 'Ödenecek'), eur(dunning.total), true])
       } else {
         const disc = !dec(tot.docDiscount).eq(0), ship = !dec(tot.shipping).eq(0)
-        if (disc || ship) rows.push([L('Zwischensumme', 'Ara toplam'), eur(tot.lineNet)])
-        if (disc) rows.push([`${L('Rabatt', 'İskonto')} ${num(d.docDiscountPct!, 0, 2)} %`, eur(dec(tot.docDiscount).neg().toFixed(2))])
-        if (ship) rows.push([L('Versandkosten', 'Kargo'), eur(tot.shipping)])
-        rows.push([L('Nettobetrag', 'Net tutar'), eur(tot.net)])
-        for (const g of tot.groups) if (['S', 'Z'].includes(g.category)) rows.push([`${L('USt.', 'KDV')} ${g.rate} % ${tot.groups.length > 1 ? `auf ${eur(g.basis)}` : ''}`.trim(), eur(g.tax)])
+        if (disc || ship) rows.push([L('Zwischensumme', 'Ara toplam'), eur(tot.shown?.lines ?? tot.lineNet)])
+        if (disc) rows.push([`${L('Rabatt', 'İskonto')} ${num(d.docDiscountPct!, 0, 2)} %`, eur(dec(tot.shown?.docDiscount ?? tot.docDiscount).neg().toFixed(2))])
+        if (ship) rows.push([L('Versandkosten', 'Kargo'), eur(tot.shown?.shipping ?? tot.shipping)])
+        // Bei Endpreisen steht die Summe zuerst und die enthaltene Steuer darunter, sonst andersherum.
+        const taxes: typeof rows = [[L('Nettobetrag', 'Net tutar'), eur(tot.net)], ...tot.groups.filter((g) => ['S', 'Z'].includes(g.category)).map((g): [string, string] => [`${gross ? L('enthaltene USt.', 'dahil KDV') : L('USt.', 'KDV')} ${g.rate} % ${tot.groups.length > 1 ? `auf ${eur(g.basis)}` : ''}`.trim(), eur(g.tax)])]
+        if (!gross) rows.push(...taxes)
         rows.push([d.kind === 'quote' ? L('Angebotssumme', 'Teklif toplamı') : d.kind === 'order' ? L('Auftragssumme', 'Sipariş toplamı') : L('Gesamtbetrag', 'Genel toplam'), eur(tot.gross), true])
+        if (gross) rows.push(...taxes)
       }
       const w = mm(bi ? 92 : 82), x = right - w, lh = fs + (compact ? 5 : 6.5), bigH = lh + 6
       space((rows.length - 1) * lh + bigH + 6)
