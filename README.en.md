@@ -1,0 +1,49 @@
+# Neu-Rechnung
+
+[Deutsch](README.md) | [Türkçe](README.tr.md) | **English**
+
+Desktop software for German e-invoices: write, validate, send and receive. Free, open source and local, with no cloud and no account. The user interface is in German and Turkish.
+
+![Writing an invoice with a live PDF preview](docs/images/de-editor.png)
+
+## What it does
+
+- **Writes e-invoices** as ZUGFeRD (PDF with embedded data) or XRechnung (CII and UBL). Every e-invoice runs through the official rules before it is finalised. An invalid one cannot be finalised.
+- **Validates e-invoices**: drop an XML or PDF file. The report separates format errors, business rule violations and content errors.
+- **Receives invoices** from files, saved e-mails or your mailbox (IMAP, read-only).
+- **Sends invoices** through your own mail server (SMTP).
+- **Templates**: five ready layouts with logo, bank details and GiroCode (EPC QR), plus an editor with live preview.
+- **Quotes, open items, payment reminders and recurring invoices.**
+- **DATEV export** (EXTF 700 posting batches for SKR03 and SKR04) and a ZIP archive of all documents.
+
+It covers standard, partial, prepayment, final, cancellation, correction, credit and self-billing invoices (BT-3 codes 380, 381, 384, 389, 326, 875, 876, 877) and the common German VAT cases.
+
+## Install
+
+Download the file for your system from [Releases](../../releases): Windows `.exe`, macOS `.dmg`, Linux `.AppImage`. Nothing else is needed, no Java, Docker or database. The files are not signed with a purchased certificate yet, so Windows and macOS show a warning. Each release has a `SHA256SUMS.txt`.
+
+## Validation
+
+The app runs the official KoSIT rules for XRechnung 3.0.2 (2026-08-31), the EN 16931 rules 1.3.16 and the XML schemas, all on your machine. As of 2026-12-24:
+
+- 108 of 108 generated sample invoices also pass the [official KoSIT validator](https://github.com/itplr-kosit/validator).
+- The official XRechnung test suite runs without false alarms.
+- 9 of 9 sample PDFs pass veraPDF as PDF/A-3b.
+
+## Data and privacy
+
+All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Windows). There is no telemetry, and the app connects only to your own mail server. The operating system encrypts mail passwords. Finalised documents are locked against changes, and a hash-chained log makes tampering detectable. Backups are up to you: choose a folder under Settings and the app makes a daily copy.
+
+## Limits
+
+- This is not tax advice, and the software is not GoBD-certified.
+- Microsoft 365 and Outlook.com do not allow mailbox access with a password. Import those files by hand.
+- The DATEV export contains outgoing invoices, not self-billing or incoming ones. Do a test import with your tax adviser before you rely on it.
+- One user, one computer.
+- macOS and Linux builds are produced automatically but have had little testing.
+
+## Contributing and licence
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Licensed under [Apache-2.0](LICENSE). Validation uses SaxonJS by Saxonica, which is free but not open source. All third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+DATEV, ZUGFeRD and XRechnung are names of their respective owners. This project is not affiliated with them.

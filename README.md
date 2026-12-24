@@ -1,0 +1,91 @@
+# Neu-Rechnung
+
+**Deutsch** | [Türkçe](README.tr.md) | [English](README.en.md)
+
+E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und auf dem eigenen Rechner, ohne Cloud und ohne Konto. Oberfläche auf Deutsch und Türkisch.
+
+![Rechnung schreiben, rechts entsteht das PDF](docs/images/de-editor.png)
+
+## Was das Programm kann
+
+- **E-Rechnungen schreiben** als ZUGFeRD (PDF mit eingebetteten Daten) oder XRechnung (CII und UBL). Vor dem Festschreiben läuft jede E-Rechnung durch die amtlichen Prüfregeln. Eine fehlerhafte lässt sich nicht festschreiben.
+- **E-Rechnungen prüfen**: XML oder PDF ins Fenster ziehen. Der Bericht unterscheidet Formatfehler, Verstöße gegen Geschäftsregeln und Inhaltsfehler, auf Deutsch oder Türkisch.
+- **Rechnungen empfangen**: aus Dateien, aus gespeicherten E-Mails oder direkt aus dem Postfach (IMAP). Das Postfach wird nur gelesen.
+- **Per E-Mail senden** über den eigenen Mailserver (SMTP).
+- **Vorlagen**: fünf fertige Layouts mit Logo, Bankverbindung und GiroCode. Eigene Vorlagen entstehen im Editor mit Live-Vorschau.
+- **Angebote, offene Posten, Mahnungen, wiederkehrende Rechnungen.**
+- **DATEV-Export** (Buchungsstapel für SKR03 und SKR04) und ein Archiv aller Belege als ZIP.
+
+![Übersicht mit offenen Posten und Umsatz](docs/images/de-home.png)
+
+## Installieren
+
+1. Unter [Releases](../../releases) die Datei für das eigene System laden: Windows `.exe`, macOS `.dmg`, Linux `.AppImage`.
+2. Öffnen und den Schritten folgen. Administratorrechte sind unter Windows nicht nötig.
+3. Beim ersten Start Firmendaten, Steuernummer und Bankverbindung eintragen. Danach ist die erste Rechnung schreibbar.
+
+Weitere Programme wie Java, Docker oder eine Datenbank sind nicht nötig.
+
+> Die Installationsdateien sind noch nicht mit einem gekauften Zertifikat signiert. Windows zeigt deshalb „Der Computer wurde durch Windows geschützt“ (Weitere Informationen → Trotzdem ausführen), macOS verlangt eine Freigabe unter Systemeinstellungen → Datenschutz & Sicherheit. Zu jeder Version liegt eine `SHA256SUMS.txt` bei, mit der sich die Datei vergleichen lässt.
+
+## Belegarten
+
+| Beleg | Code (BT-3) |
+|---|---|
+| Rechnung, Kleinbetrags-, Sammel- und Dauerrechnung | 380 |
+| Abschlags-, Anzahlungs- und Teilrechnung | 326, Bau 875 |
+| Teilschlussrechnung (Bau) | 876 |
+| Schlussrechnung mit Abzug der Abschläge | 380, Bau 877 |
+| Stornorechnung, Rechnungskorrektur | 384 |
+| Erstattung (kaufmännische Gutschrift) | 381 |
+| Gutschrift nach § 14 Abs. 2 UStG | 389 |
+| Angebot, Proforma, Mahnung | keine Rechnung, nur PDF |
+
+Steuerfälle: 19 %, 7 %, 0 % (§ 12 Abs. 3), Kleinunternehmer (§ 19), Steuerschuldnerschaft des Leistungsempfängers (§ 13b), innergemeinschaftliche Lieferung, Ausfuhr, Befreiungen nach § 4, Differenzbesteuerung (§ 25a), Reiseleistungen (§ 25), Dreiecksgeschäft (§ 25b). Die vorgeschriebenen Hinweise setzt das Programm selbst.
+
+![Fünf Vorlagen](docs/images/de-vorlagen.png)
+
+## Wie geprüft wird
+
+Es laufen die amtlichen Regeln der KoSIT für XRechnung 3.0.2 (Stand 31.08.2026) mit den EN-16931-Regeln 1.3.16, dazu die XML-Schemas. Alles geschieht auf dem eigenen Rechner.
+
+Stand 24.12.2026:
+
+- 108 von 108 erzeugten Beispielrechnungen über alle Belegarten und Steuerfälle bestehen auch den [amtlichen KoSIT-Validator](https://github.com/itplr-kosit/validator).
+- Die offizielle XRechnung-Testsuite läuft ohne Fehlalarm durch.
+- 9 von 9 Beispiel-PDFs bestehen veraPDF als PDF/A-3b.
+
+## Daten
+
+Alles liegt in einem Ordner auf dem eigenen Rechner:
+
+| System | Ordner |
+|---|---|
+| Windows | `%APPDATA%\Neu-Rechnung\Daten` |
+| macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
+| Linux | `~/.config/Neu-Rechnung/Daten` |
+
+- Keine Telemetrie. Verbindungen gehen nur zum eigenen Mailserver.
+- Mail-Passwörter verschlüsselt das Betriebssystem. Sie gelten nur auf diesem Rechner und müssen nach einem Umzug neu eingegeben werden.
+- Festgeschriebene Belege, Zahlungen und empfangene Dateien sind gegen Ändern und Löschen gesperrt. Ein verkettetes Protokoll macht Eingriffe in die Datenbank erkennbar.
+- **Die Sicherung ist Ihre Aufgabe.** Unter Einstellungen → Sicherung einen Ordner auf einem zweiten Laufwerk wählen, dann entsteht täglich eine Kopie.
+
+Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md) liegt bei.
+
+## Grenzen
+
+- Das Programm ist keine Steuerberatung und nicht nach GoBD zertifiziert. Die Rechtslage ist mit Stand 24.12.2026 eingearbeitet. Lassen Sie Ihren Ablauf von einer Steuerberatung prüfen.
+- Microsoft 365 und Outlook.com erlauben keinen Abruf mit Passwort. Solche Rechnungen als Datei speichern und in den Eingang ziehen.
+- Der DATEV-Export folgt der veröffentlichten Formatbeschreibung (EXTF 700). Er enthält Ausgangsrechnungen, aber keine Gutschriften nach § 14 Abs. 2 UStG und keine Eingangsrechnungen. Machen Sie vor dem ersten echten Einsatz einen Probeimport mit Ihrer Kanzlei.
+- Ein Benutzer, ein Rechner. Mehrplatzbetrieb gibt es nicht.
+- macOS und Linux werden automatisch gebaut, sind aber noch wenig erprobt.
+
+## Mitmachen
+
+Fehler und Wünsche bitte als [Issue](../../issues), ohne echte Rechnungs- oder Kundendaten. Wie man das Programm baut, steht in [CONTRIBUTING.md](CONTRIBUTING.md), Sicherheitslücken bitte wie in [SECURITY.md](SECURITY.md) beschrieben melden.
+
+## Lizenz
+
+[Apache-2.0](LICENSE). Zum Prüfen nutzt das Programm SaxonJS von Saxonica, das kostenlos, aber nicht quelloffen ist. Alle Bestandteile Dritter stehen in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+DATEV, ZUGFeRD und XRechnung sind Bezeichnungen ihrer jeweiligen Inhaber. Dieses Projekt ist mit ihnen nicht verbunden.

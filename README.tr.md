@@ -1,0 +1,91 @@
+# Neu-Rechnung
+
+[Deutsch](README.md) | **Türkçe** | [English](README.en.md)
+
+Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz, açık kaynak ve kendi bilgisayarınızda çalışır; bulut ve hesap gerekmez. Arayüz Almanca ve Türkçe.
+
+![Fatura yazılırken PDF sağda oluşur](docs/images/tr-editor.png)
+
+## Neler yapar
+
+- **E-fatura keser:** ZUGFeRD (içinde veri taşıyan PDF) veya XRechnung (CII ve UBL). Her e-fatura kesilmeden önce resmi kurallarla doğrulanır. Hatalı e-fatura kesilemez.
+- **E-fatura doğrular:** XML veya PDF dosyasını pencereye sürükleyin. Rapor biçim hatasını, kural ihlalini ve içerik hatasını ayrı gösterir.
+- **Fatura alır:** dosyadan, kaydedilmiş e-postadan veya doğrudan posta kutunuzdan (IMAP). Posta kutusu yalnızca okunur, hiçbir ileti silinmez.
+- **E-postayla gönderir:** kendi posta sunucunuz (SMTP) üzerinden.
+- **Şablonlar:** logo, banka bilgisi ve GiroCode içeren beş hazır tasarım. Canlı önizlemeli düzenleyiciyle kendi şablonunuzu da yapabilirsiniz.
+- **Teklif, açık alacak takibi, ödeme ihtarı (Mahnung) ve tekrarlayan faturalar.**
+- **DATEV dışa aktarma** (SKR03 ve SKR04 için Buchungsstapel) ve bütün belgelerin ZIP arşivi.
+
+![Açık alacaklar ve ciro özeti](docs/images/tr-home.png)
+
+## Kurulum
+
+1. [Releases](../../releases) sayfasından sisteminize uygun dosyayı indirin: Windows `.exe`, macOS `.dmg`, Linux `.AppImage`.
+2. Dosyayı açıp adımları izleyin. Windows'ta yönetici yetkisi gerekmez.
+3. İlk açılışta firma bilgilerinizi, vergi numaranızı ve banka bilgilerinizi girin. Ardından ilk faturanızı kesebilirsiniz.
+
+Java, Docker veya ayrı bir veritabanı kurmanız gerekmez.
+
+> Kurulum dosyaları henüz satın alınmış bir sertifikayla imzalı değil. Bu yüzden Windows "Bilgisayarınız Windows tarafından korundu" uyarısı verir (Ek bilgi → Yine de çalıştır). macOS'ta Sistem Ayarları → Gizlilik ve Güvenlik bölümünden izin vermeniz gerekir. Her sürümde, indirdiğiniz dosyayı karşılaştırabileceğiniz bir `SHA256SUMS.txt` bulunur.
+
+## Belge türleri
+
+| Belge | Kod (BT-3) |
+|---|---|
+| Rechnung (fatura), Kleinbetrags-, Sammel- ve Dauerrechnung | 380 |
+| Abschlags-, Anzahlungs- ve Teilrechnung (ara ve ön ödeme) | 326, inşaatta 875 |
+| Teilschlussrechnung (inşaat) | 876 |
+| Schlussrechnung (kesin hesap, ara ödemeler düşülür) | 380, inşaatta 877 |
+| Stornorechnung (iptal), Rechnungskorrektur (düzeltme) | 384 |
+| İade (kaufmännische Gutschrift) | 381 |
+| § 14 Abs. 2 UStG'ye göre Gutschrift | 389 |
+| Angebot (teklif), Proforma, Mahnung (ihtar) | fatura değil, yalnızca PDF |
+
+Vergi durumları: %19, %7, %0 (§ 12 Abs. 3), küçük işletme (§ 19), verginin alıcıda olması (§ 13b), AB içi teslim, ihracat, § 4 muafiyetleri, fark vergilendirmesi (§ 25a), seyahat hizmeti (§ 25), AB üçgen işlemi (§ 25b). Yasanın istediği Almanca ibareleri program kendisi ekler.
+
+![Gelen e-faturada içerik hatası uyarısı](docs/images/tr-pruefung.png)
+
+## Doğrulama nasıl çalışır
+
+KoSIT'in XRechnung 3.0.2 için resmi kuralları (31.08.2026 sürümü), EN 16931 kuralları 1.3.16 ve XML şemaları kullanılır. Hepsi kendi bilgisayarınızda çalışır.
+
+24.12.2026 itibarıyla:
+
+- Bütün belge türlerini ve vergi durumlarını kapsayan 108 örnek faturanın 108'i [resmi KoSIT doğrulayıcısından](https://github.com/itplr-kosit/validator) da geçti.
+- Resmi XRechnung test paketinde yanlış alarm yok.
+- 9 örnek PDF'in 9'u veraPDF'te PDF/A-3b olarak geçti.
+
+## Verileriniz
+
+Her şey kendi bilgisayarınızda tek klasörde durur:
+
+| Sistem | Klasör |
+|---|---|
+| Windows | `%APPDATA%\Neu-Rechnung\Daten` |
+| macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
+| Linux | `~/.config/Neu-Rechnung/Daten` |
+
+- Kullanım verisi toplanmaz. Program yalnızca kendi posta sunucunuza bağlanır.
+- E-posta parolalarını işletim sistemi şifreler. Yalnızca o bilgisayarda geçerlidirler, başka bilgisayara geçince yeniden girilmeleri gerekir.
+- Kesilen belgeler, ödemeler ve gelen dosyalar değiştirmeye ve silmeye karşı kilitlidir. Zincirleme kayıt, veritabanına yapılan müdahaleyi belli eder.
+- **Yedek almak sizin sorumluluğunuzdadır.** Ayarlar → Yedekleme bölümünde ikinci bir diskte klasör seçin, her gün otomatik kopya alınır.
+
+[Verfahrensdokumentation](docs/verfahrensdokumentation.md) (işlem belgesi) için Almanca bir taslak da var.
+
+## Sınırlar
+
+- Program vergi danışmanlığı yerine geçmez ve GoBD sertifikası yoktur. Yasal durum 24.12.2026 tarihine göre işlendi. İş akışınızı bir Steuerberater'e kontrol ettirin.
+- Microsoft 365 ve Outlook.com, parolayla posta almaya izin vermez. Bu faturaları dosya olarak kaydedip gelen kutusuna sürükleyin.
+- DATEV dosyası, yayımlanmış biçim tanımına (EXTF 700) göre üretilir. Kestiğiniz faturaları içerir; § 14 Abs. 2 UStG Gutschrift belgeleri ve gelen faturalar içinde yoktur. İlk gerçek kullanımdan önce mali müşavirinizle deneme aktarımı yapın.
+- Tek kullanıcı ve tek bilgisayar içindir. Çok kullanıcılı çalışma yoktur.
+- macOS ve Linux sürümleri otomatik üretilir, ama henüz az denendi.
+
+## Katkı
+
+Hata ve istekleri [Issue](../../issues) olarak yazın; gerçek fatura veya müşteri bilgisi eklemeyin. Derleme adımları [CONTRIBUTING.md](CONTRIBUTING.md), güvenlik açığı bildirimi [SECURITY.md](SECURITY.md) dosyasında.
+
+## Lisans
+
+[Apache-2.0](LICENSE). Doğrulama için Saxonica'nın SaxonJS yazılımı kullanılır; ücretsizdir ama açık kaynak değildir. Üçüncü taraf bileşenlerin tamamı [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) dosyasında.
+
+DATEV, ZUGFeRD ve XRechnung adları kendi sahiplerine aittir. Bu projenin onlarla bağlantısı yoktur.

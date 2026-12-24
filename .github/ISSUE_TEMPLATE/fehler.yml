@@ -1,0 +1,20 @@
+name: Fehler / Hata / Bug
+description: Etwas funktioniert nicht. / Bir şey çalışmıyor. / Something is broken.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Bitte keine echten Rechnungen oder Kundendaten anhängen.** / **Lütfen gerçek fatura veya müşteri bilgisi eklemeyin.** / **Please do not attach real invoices or customer data.**
+  - type: textarea
+    id: what
+    attributes: { label: Was ist passiert? / Ne oldu? / What happened? }
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes: { label: Schritte / Adımlar / Steps }
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version und System / Sürüm ve sistem / Version and system, placeholder: '0.1.0, Windows 11' }
+    validations: { required: true }
