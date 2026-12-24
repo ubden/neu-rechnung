@@ -18,6 +18,8 @@ const compile = (s: string) => s.split(/ (?=[^ ])/).map((x) => {
   return new RegExp(`^${src}$`)
 })
 export const HEAD_RULES = compile(HEAD), BODY_RULES = compile(BODY)
+/** Textfelder brauchen auch leer Anführungszeichen, Zahlen und Datumsfelder dürfen keine haben. */
+const isText = (r: RegExp) => /^\^\(?"/.test(r.source)
 const MUST_HEAD = [1, 2, 3, 4, 5, 6, 11, 12, 13, 14, 15, 16], MUST_BODY = [1, 2, 7, 8, 10, 11]
 
 const split = (line: string): string[] => { const out: string[] = []; let cur = '', quoted = false; for (const c of line) { if (c === '"') quoted = !quoted; if (c === ';' && !quoted) { out.push(cur); cur = '' } else cur += c } return [...out, cur] }
@@ -27,7 +29,7 @@ export function checkBatch(bytes: Uint8Array): { problems: string[]; rows: strin
   if (lines.pop() !== '' || /[^\r]\n|\r[^\n]/.test(text)) problems.push('Zeilenende')
   const fields = (where: string, f: string[], rules: RegExp[], must: number[]) => {
     if (f.length !== rules.length) problems.push(`${where}: ${f.length} statt ${rules.length} Felder`)
-    rules.forEach((r, i) => { const v = f[i] ?? '', empty = v === '' || v === '""'; if (empty ? must.includes(i + 1) : !r.test(v)) problems.push(`${where} Feld ${i + 1}: ${v || 'leer'}`) })
+    rules.forEach((r, i) => { const v = f[i] ?? '', empty = v === '' || v === '""'; if (empty ? must.includes(i + 1) : !r.test(v)) problems.push(`${where} Feld ${i + 1}: ${v || 'leer'}`); if (empty && where !== 'Kopf' && isText(r) !== (v === '""')) problems.push(`${where} Feld ${i + 1}: Anführungszeichen`) })
   }
   const header = split(lines[0]), rows = lines.slice(2).map(split), len = Number(header[13])
   fields('Kopf', header, HEAD_RULES, MUST_HEAD)

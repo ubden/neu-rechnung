@@ -15,6 +15,9 @@ export const COLUMNS: string[] = [
   'Abrechnungsreferenz', 'BVV-Position', 'EU-Land u. UStID (Ursprung)', 'EU-Steuersatz (Ursprung)', 'Abw. Skontokonto',
 ]
 const at = (name: string) => COLUMNS.indexOf(name)
+const span = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i)
+/** Textfelder (Zählung ab 1). Auch leer stehen sie in Anführungszeichen, sonst warnt das DATEV-Format-Prüfprogramm. */
+const TEXT = new Set([2, 3, 6, 9, 11, 12, 14, 16, ...span(20, 38), 40, 42, ...span(48, 87), 91, 95, 96, 98, 102, 103, 105, 107, 109, 110, 112, 118, 120, 121, 123])
 
 const HIGH = '\u20ac\0\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\0\u017d\0\0\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\0\u017e\u0178'
 const TRANSLIT: Record<string, string> = { ş: 's', Ş: 'S', ğ: 'g', Ğ: 'G', ı: 'i', İ: 'I', ł: 'l', Ł: 'L', đ: 'd', Đ: 'D' }
@@ -41,7 +44,7 @@ export function bookingBatch(h: DatevHeader, bookings: Booking[]): Uint8Array {
   const stamp = `${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}${p(t.getHours())}${p(t.getMinutes())}${p(t.getSeconds())}${p(t.getMilliseconds(), 3)}`
   const header = ['"EXTF"', '700', '21', '"Buchungsstapel"', '13', stamp, '', '"RE"', '""', '""', h.consultant, h.client, ymd(h.fiscalYearStart), String(h.accountLength), ymd(h.from), ymd(h.to), q(h.label.replace(/[^\w.\-/ ]/g, '').slice(0, 30)), '""', '1', '0', '0', '"EUR"', '', '""', '', '', q(h.chart.slice(3)), '', '', '""', '"Neu-Rechnung"']
   const rows = bookings.map((b) => {
-    const r = COLUMNS.map(() => ''), negative = b.amount.startsWith('-'), set = (n: string, v: string) => { r[at(n)] = v }
+    const r = COLUMNS.map((_, i) => (TEXT.has(i + 1) ? '""' : '')), negative = b.amount.startsWith('-'), set = (n: string, v: string) => { r[at(n)] = v }
     set('Umsatz (ohne Soll/Haben-Kz)', b.amount.replace('-', '').replace('.', ',')); set('Soll/Haben-Kennzeichen', negative ? '"H"' : '"S"'); set('WKZ Umsatz', '"EUR"')
     set('Konto', b.account); set('Gegenkonto (ohne BU-Schlüssel)', b.contra); set('Belegdatum', `${b.date.slice(8, 10)}${b.date.slice(5, 7)}`)
     set('Belegfeld 1', q(belegfeld(b.ref))); set('Belegfeld 2', q(belegfeld(b.ref2 ?? '', 12))); set('Buchungstext', q(b.text.slice(0, 60)))
