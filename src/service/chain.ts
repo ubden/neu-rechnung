@@ -20,15 +20,17 @@ export function readChain(app: App, without: number[] = []): Chain {
   c.links = app.db.all('SELECT doc_id, ref_id, kind FROM doc_links')
   const gone = new Set([...without, ...app.db.all<{ doc_id: number }>('SELECT doc_id FROM doc_voids').map((r) => r.doc_id), ...c.links.filter((l) => l.kind === 'cancellation' || l.kind === 'correction').map((l) => l.ref_id)])
   c.gone = gone
-  const add = (m: Sum, k: string, v: string) => m.set(k, (m.get(k) ?? dec(0)).plus(dec(v)))
+  const full = new Set<string>(), add = (m: Sum, k: string, v: string) => m.set(k, (m.get(k) ?? dec(0)).plus(dec(v)))
   for (const r of rows) {
     const { lines } = JSON.parse(r.data) as DocData
     c.docs.set(r.id, { kind: r.kind, lines })
     if (r.kind === 'order' || r.kind === 'delivery') for (const l of lines) c.qty.set(l.id, dec(l.qty))
     if (gone.has(r.id) || NO_QTY.has(r.kind)) continue
     const target = r.kind === 'delivery' ? c.delivered : DOC_TYPES[r.kind].isInvoice ? c.billed : undefined
-    if (target) for (const l of lines) for (const t of l.trace ?? []) add(target, t, l.qty)
+    if (target) for (const l of lines) for (const t of l.trace ?? []) { add(target, t, l.qty); if (l.measured && target === c.billed) full.add(t) }
   }
+  // Ein Aufmaß ersetzt die beauftragte Menge. Auch wenn weniger herauskam, ist der Posten damit berechnet.
+  for (const t of full) { const q = c.qty.get(t); if (q && c.billed.get(t)!.lt(q)) c.billed.set(t, q) }
   return c
 }
 /** Eine Lieferung gilt auch dann als berechnet, wenn die Rechnung direkt aus dem Auftrag kam. */
@@ -55,5 +57,5 @@ export function openLines(c: Chain, lines: DocLine[], to: 'delivery' | 'invoice'
 export function exceeded(c: Chain, d: DocData): number[] {
   if (d.kind !== 'delivery' && (!DOC_TYPES[d.kind].isInvoice || NO_QTY.has(d.kind))) return []
   const done = d.kind === 'delivery' ? c.delivered : c.billed
-  return d.lines.flatMap((l, i) => ((l.trace ?? []).some((t) => { const q = c.qty.get(t); return q && q.gt(0) && (done.get(t) ?? dec(0)).plus(dec(l.qty)).gt(q) }) ? [i] : []))
+  return d.lines.flatMap((l, i) => ((l.trace ?? []).some((t) => { const q = c.qty.get(t); return q && q.gt(0) && (l.measured ? (done.get(t) ?? dec(0)).gte(q) : (done.get(t) ?? dec(0)).plus(dec(l.qty)).gt(q)) }) ? [i] : []))
 }

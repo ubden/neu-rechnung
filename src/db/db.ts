@@ -112,6 +112,30 @@ export const MIGRATIONS: string[] = [
   CREATE TRIGGER product_prices_locked_u BEFORE UPDATE ON product_prices BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   CREATE TRIGGER product_prices_locked_d BEFORE DELETE ON product_prices BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   `,
+  `
+  -- Arbeitszeiten und Aufmaße. Beide bleiben änderbar, bis sie in einer gültigen Rechnung stehen. Das Blatt zur Rechnung liegt unveränderbar in artifacts.
+  CREATE TABLE times (
+    id INTEGER PRIMARY KEY, contact_id INTEGER REFERENCES contacts(id), customer TEXT NOT NULL, project TEXT NOT NULL, activity TEXT NOT NULL, product_id INTEGER REFERENCES products(id), note TEXT NOT NULL, person TEXT NOT NULL,
+    date TEXT NOT NULL, start_at TEXT, end_at TEXT, pause INTEGER NOT NULL, minutes INTEGER NOT NULL CHECK (minutes > 0), rate TEXT NOT NULL, tax_case TEXT NOT NULL, billable INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX times_date ON times(date);
+  CREATE TABLE measures (id INTEGER PRIMARY KEY, title TEXT NOT NULL, customer TEXT NOT NULL, contact_id INTEGER REFERENCES contacts(id), date TEXT NOT NULL, source_id INTEGER REFERENCES documents(id), data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL) STRICT;
+  -- Welche Rechnungszeile aus welchem Zeiteintrag oder welcher Aufmaßposition stammt. minutes ist die berechnete Zeit nach dem Aufrunden auf step.
+  CREATE TABLE doc_work (
+    id INTEGER PRIMARY KEY, doc_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE, line_id TEXT NOT NULL, time_id INTEGER REFERENCES times(id), minutes INTEGER, step INTEGER,
+    measure_id INTEGER REFERENCES measures(id), pos_id TEXT, CHECK ((time_id IS NULL) <> (measure_id IS NULL))
+  ) STRICT;
+  CREATE UNIQUE INDEX doc_work_time ON doc_work(doc_id, time_id) WHERE time_id IS NOT NULL;
+  CREATE INDEX doc_work_by_time ON doc_work(time_id) WHERE time_id IS NOT NULL;
+  CREATE INDEX doc_work_by_measure ON doc_work(measure_id) WHERE measure_id IS NOT NULL;
+  CREATE INDEX doc_work_line ON doc_work(line_id);
+  CREATE TRIGGER doc_work_locked_i BEFORE INSERT ON doc_work WHEN (SELECT status FROM documents WHERE id = NEW.doc_id) = 'final' BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER doc_work_locked_u BEFORE UPDATE ON doc_work WHEN (SELECT status FROM documents WHERE id = OLD.doc_id) = 'final' BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER doc_work_locked_d BEFORE DELETE ON doc_work WHEN (SELECT status FROM documents WHERE id = OLD.doc_id) = 'final' BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER times_locked_u BEFORE UPDATE ON times WHEN EXISTS (SELECT 1 FROM doc_work w JOIN documents d ON d.id = w.doc_id WHERE w.time_id = OLD.id AND d.status = 'final' AND NOT EXISTS (SELECT 1 FROM doc_links l WHERE l.ref_id = d.id AND l.kind IN ('cancellation','correction'))) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER times_locked_d BEFORE DELETE ON times WHEN EXISTS (SELECT 1 FROM doc_work w JOIN documents d ON d.id = w.doc_id WHERE w.time_id = OLD.id AND d.status = 'final') BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER measures_locked_d BEFORE DELETE ON measures WHEN EXISTS (SELECT 1 FROM doc_work w JOIN documents d ON d.id = w.doc_id WHERE w.measure_id = OLD.id AND d.status = 'final') BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  `,
 ]
 const APP_ID = 0x4e527231 // "NRr1"
 

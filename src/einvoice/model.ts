@@ -1,6 +1,7 @@
 import Big from 'big.js'
 import type { Company, DocData, DocRef, Party, Totals } from '../core/types.ts'
 import { computeTotals, dec, m2, netUnit, plain, r2 } from '../core/calc.ts'
+import { laborNote } from '../core/labor.ts'
 import { TAX } from '../core/tax.ts'
 import { DOC_TYPES, typeCode } from '../core/doctypes.ts'
 import { cleanIban, cleanVatId, formatIban } from '../core/ids.ts'
@@ -31,6 +32,8 @@ export interface SemInvoice {
   seller: SemParty; buyer: SemParty; deliverTo?: SemParty; deliveryDate?: string; periodStart?: string; periodEnd?: string
   payment: { code: string; iban?: string; accountName?: string; bic?: string; reference?: string; mandate?: string; creditorId?: string; debitedIban?: string }
   terms?: string
+  /** Rechnungsbegründende Unterlagen (BG-24) */
+  attachments?: { id: string; description: string; name: string; mime: string; bytes: Uint8Array }[]
   lines: SemLine[]; allowances: SemAllowance[]
   groups: { category: string; rate: string; basis: string; tax: string; reason?: string; vatex?: string }[]
   totals: Totals
@@ -89,6 +92,8 @@ export function toSemantic(d: DocData, company: Company, number: string, target:
   if (d.intro) notes.push({ code: 'AAI', text: d.intro })
   if (d.closing) notes.push({ code: 'AAI', text: d.closing })
   if (d.retentionNotice) notes.push({ code: 'AAI', text: RETENTION_NOTE })
+  const labor = laborNote(d)
+  if (labor) notes.push({ code: 'AAI', text: labor })
   if (!selfBilling) {
     const reg = [company.registerCourt, company.registerId, company.managers && `Geschäftsführung: ${company.managers}`].filter(Boolean).join(', ')
     if (reg) notes.push({ code: 'REG', text: reg })

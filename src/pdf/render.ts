@@ -11,6 +11,7 @@ import { formatIban } from '../core/ids.ts'
 import { TAX } from '../core/tax.ts'
 import { unitLabel } from '../core/units.ts'
 import { giroForDocument, giroPayload } from '../einvoice/girocode.ts'
+import { laborNote } from '../core/labor.ts'
 import { RETENTION_NOTE, termsText } from '../einvoice/model.ts'
 import type { Block, Template } from './template.ts'
 
@@ -303,6 +304,8 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
       const notes = [...new Set(taxCases.flatMap((k) => { const de = k === 'E4' && d.exemptionText ? d.exemptionText : TAX[k].noteDe; return de ? [bi && TAX[k].noteTr ? `${de} / ${TAX[k].noteTr}` : de] : [] }))]
       for (const n of notes) paragraph(n, { font: 'S' })
       if (d.retentionNotice) paragraph(RETENTION_NOTE)
+      const labor = laborNote(d)
+      if (labor) paragraph(labor)
     },
     payment: () => {
       if (d.kind === 'quote' || d.kind === 'order') return

@@ -75,6 +75,10 @@ export interface DocLine {
   deductionOf?: string
   /** Nur im Angebot: steht mit Preis da, zählt aber nicht zur Summe */
   optional?: 'optional' | 'alternative'
+  /** Anteil der Arbeitskosten in Prozent (§ 35a EStG). Stunden zählen ohne Angabe voll. */
+  labor?: string
+  /** Menge aus einem Aufmaß. Sie ersetzt die beauftragte Menge, der Posten gilt damit als vollständig berechnet. */
+  measured?: boolean
   /** Kennungen der Zeilen, aus denen diese entstand. Daraus ergibt sich, was schon geliefert und berechnet ist. */
   trace?: string[]
 }
@@ -121,6 +125,10 @@ export interface DocData {
   exemptionText?: string
   /** Hinweis auf zweijährige Aufbewahrungspflicht privater Bauherren */
   retentionNotice?: boolean
+  /** Arbeitskosten für § 35a EStG nennen. Ohne Angabe nur bei Privatpersonen. */
+  laborNote?: boolean
+  /** Stundennachweis oder Aufmaß beilegen. Ohne Angabe ja, sobald Zeilen daraus stammen. */
+  sheet?: boolean
   validUntil?: string
   eformat: EFormat
   templateId: string

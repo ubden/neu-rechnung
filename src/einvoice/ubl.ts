@@ -39,6 +39,8 @@ export function writeUbl(i: SemInvoice): string {
     ...i.preceding.map((r) => el('cac:BillingReference', el('cac:InvoiceDocumentReference', tx('cbc:ID', r.number), tx('cbc:IssueDate', r.date)))),
     el('cac:DespatchDocumentReference', tx('cbc:ID', i.despatchRef)),
     el('cac:ContractDocumentReference', tx('cbc:ID', i.contractRef)),
+    ...(i.attachments ?? []).map((a) => el('cac:AdditionalDocumentReference', tx('cbc:ID', a.id), tx('cbc:DocumentDescription', a.description),
+      el('cac:Attachment', tx('cbc:EmbeddedDocumentBinaryObject', Buffer.from(a.bytes).toString('base64'), { mimeCode: a.mime, filename: a.name })))),
     credit
       ? i.projectRef ? el('cac:AdditionalDocumentReference', tx('cbc:ID', i.projectRef), tx('cbc:DocumentTypeCode', '50')) : ''
       : el('cac:ProjectReference', tx('cbc:ID', i.projectRef)),

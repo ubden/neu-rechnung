@@ -21,6 +21,9 @@ Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz
 - **Hızlı satış:** ürünü okutun veya dokunun, kartla, GiroCode ile ya da faturayla satın. Belge A4 veya 80 ve 58 mm fiş olarak basılır, iade birkaç tıkla biter. Nakit bilerek yoktur, nedeni [Sınırlar](#sınırlar) bölümünde.
 - **Stok:** satış ve irsaliye stoktan düşer, tedarikçinin e-faturası isterseniz stoğa ekler. El okuyucusuyla sayım, azalan ürün uyarısı ve değeriyle birlikte envanter listesi vardır.
 - **Etiketler:** barkodlu, birim fiyatlı (Grundpreis) ve depozitolu fiyat etiketleri; yaygın A4 kâğıtları ve etiket yazıcıları hazır gelir. Yarım kalan kâğıtta program boş yerden devam eder. Kendi tasarımınızı fareyle yaparsınız.
+- **Çalışma süresi:** “8-12, 13-16:30” yazın ya da sayacı başlatın. Müşteri, iş ve saat ücreti son kullanımdan hazır gelir. Açık süreler birkaç tıkla süre dökümü ekli faturaya dönüşür, isterseniz önce müşteriye imzalatacağınız sayfayı basarsınız.
+- **Metraj (Aufmaß):** odayı bir kez ölçün; duvar, tavan, zemin ve çevreyi program hesaplar. “3,20 x 2,50 - 0,8” gibi hesapları da anlar. Kalemler ve fiyatlar tekliften veya siparişten gelir. Fatura ölçülen miktara göre, hakediş veya kesin hesap olarak da kesilir ve metraj sayfası eklenir.
+- **Özel müşteriler için işçilik tutarı** (§ 35a EStG): payı biliniyorsa program faturaya kendisi yazar.
 - **Birden çok firma:** her birinin veritabanı, numaraları ve yedeği ayrıdır.
 - **Eski programdan geçiş:** müşteri ve ürünleri CSV veya Excel dosyasından alır, sütunları kendisi tanır.
 - **Modüller:** ihtiyaç duymadığınız özelliği kapatırsınız, menüden kaybolur.
@@ -33,6 +36,8 @@ Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz
 ![Hesap hareketleri ve program önerileri](docs/images/tr-banka.png)
 
 ![Etiket tasarımı ve A4 kâğıdın önizlemesi](docs/images/tr-etiket.png)
+
+![Çalışma süreleri, sayaç ve faturalanmamış tutar](docs/images/tr-sure.png)
 
 ## Kurulum
 
@@ -98,6 +103,9 @@ Her şey kendi bilgisayarınızda tek klasörde durur:
 - Fotoğraftaki yazıyı program okumaz. Giderler henüz DATEV dosyasında yoktur.
 - Hızlı satış nakit kabul etmez. Nakit için [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) sertifikalı bir güvenlik modülü (TSE) ister, program henüz buna bağlanmaz. Kart cihazına da bağlı değildir: tutarı cihaza siz yazarsınız.
 - Etiket ve fişlerin ölçüsü PDF üzerinde sınandı, her etiket ve fiş yazıcısında değil. Önce tek etiket basın. Eski fiyat ve son 30 günün en düşük fiyatı (§ 11 PAngV), programda kayıtlı fiyatlara dayanır.
+- Çalışma süreleri müşteriye fatura kesmek içindir, çalışanlar için yasal mesai kaydının yerini tutmaz.
+- Metraj odaları dikdörtgen kabul eder. Eğimli ve farklı şekiller hesap olarak yazılır. Küçük pencere ve kapıların düşülmemesi kuralı (VOB/C) yalnızca VOB kararlaştırıldıysa geçerlidir ve mesleğe göre değişir. Hazır ayar hepsini düşer.
+- Süre dökümü ve metraj sayfası Almancadır. İmza kâğıt üzerinde atılır.
 - Bulut yedeği, taklit bir S3 deposuyla ve AWS'nin yayımladığı örneklerle sınandı; henüz her sağlayıcıda gerçek hesapla denenmedi.
 - Tek kullanıcı ve tek bilgisayar içindir. Çok kullanıcılı çalışma yoktur.
 - macOS ve Linux sürümleri otomatik üretilir, ama henüz az denendi.

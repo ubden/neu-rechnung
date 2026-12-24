@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, CircleAlert, CircleCheck, CircleDashed, Copy, PackagePlus, Plus, SlidersHorizontal, Trash2, TriangleAlert } from 'lucide-react'
+import { ArrowDown, ArrowUp, CircleAlert, CircleCheck, CircleDashed, Copy, FileText, PackagePlus, Plus, SlidersHorizontal, Timer, Trash2, TriangleAlert } from 'lucide-react'
 import type { DocData, DocLine, EFormat } from '../../core/types.ts'
 import type { AppState, Contact, ProductRow } from '../../service/types.ts'
-import { addDays, computeTotals, dec } from '../../core/calc.ts'
+import { addDays, computeTotals } from '../../core/calc.ts'
 import { DOC_TYPES } from '../../core/doctypes.ts'
 import { grossOf, netOf, shelf } from '../../core/goods.ts'
+import { laborCost, laborPct } from '../../core/labor.ts'
+import { deductions } from '../../core/partials.ts'
+import { hm } from '../../core/worktime.ts'
 import { UNITS, unitLabel } from '../../core/units.ts'
 import { api, CallError, pendingSaves } from '../api.ts'
 import { Area, Button, Combo, cx, DateInput, Field, fmtDate, fmtEur, IconButton, Modal, Num, Segmented, Select, Switch, Text, useBusy, useDebounced, useLoad, useToast } from '../ui.tsx'
@@ -19,6 +22,7 @@ import { ContactDialog, useTaxOptions } from './masterdata.tsx'
 import { RuleList } from './report.tsx'
 import type { RuleMessage } from '../../core/types.ts'
 import { TemplateThumbs } from './templates.tsx'
+import { BillDialog } from './times.tsx'
 
 const FORMATS: EFormat[] = ['zugferd', 'xrechnung-cii', 'xrechnung-ubl', 'pdf']
 const newLine = (taxCase: DocLine['taxCase']): DocLine => ({ id: Math.random().toString(36).slice(2, 10), name: '', qty: '1', unit: 'C62', unitPrice: '', taxCase })
@@ -31,6 +35,8 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
   const { data: contacts } = useLoad(() => api.contacts()), { data: products } = useLoad(() => api.products())
   const slow = useDebounced(d, 450), quick = useDebounced(d, 150)
   const { data: check } = useLoad(() => api.docCheck(quick), [quick]), { data: pdf } = useLoad(() => api.docPreview(slow), [slow]), { data: number } = useLoad(() => api.docNumberPreview(d.kind, d.date || state.company!.name), [d.kind, d.date])
+  const billable = type.isInvoice && !self && !['cancellation', 'credit_note'].includes(d.kind), { data: open } = useLoad(() => (billable && state.prefs.modules.includes('time') && d.partner.name ? api.timeOpen(d.contactId ?? null, d.partner.name) : Promise.resolve(null)), [d.contactId, d.partner.name]), [take, setTake] = useState(false), [sheets, setSheets] = useState(false)
+  const labor = billable && (d.partner.isPrivate || d.laborNote !== undefined) && !!laborCost(d)
   const totals = useMemo(() => computeTotals(d), [d]), lineNet = new Map(totals.lines.map((l) => [l.id, l.gross ?? l.net]))
   const all = check?.issues.filter((i) => i.severity === 'error') ?? [], errors = d.partner.name ? all : all.filter((i) => !i.field.startsWith('partner.') || i.field === 'partner.name'), warns = check?.issues.filter((i) => i.severity === 'warning') ?? []
   const errOf = (f: string) => { const i = errors.find((x) => x.field === f); return i && (dirty || i.code !== 'required') ? issueText(i, false) : undefined }
@@ -84,8 +90,10 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
       <section className="ed-sec">
         <div style={{ display: 'flex', justifyContent: 'space-between' }}><h2>{t('ed_lines')}</h2><div className="actions">{!plain && !small && !self && <Segmented label={t('ed_prices')} value={gross ? 'gross' : 'net'} onChange={setPrices} options={[{ value: 'net', label: t('ed_net') }, { value: 'gross', label: t('ed_gross') }]} />}{['final', 'partial_final'].includes(d.kind) && <Button small onClick={() => setPartials(true)} disabled={!d.partner.name}>{t('partials_t')}</Button>}</div></div>
         <div className={cx('line-labels', plain && 'np')} aria-hidden><span>{t('ed_line_name')}</span><span className="num">{t('ed_qty')}</span><span>{t('ed_unit')}</span>{!plain && <><span className="num">{t(gross ? 'ed_price_gross' : 'ed_price')}</span><span>{t('ed_taxcase')}</span></>}</div>
-        <div className="lines">{d.lines.map((l, i) => <LineRow key={l.id} kind={d.kind} gross={gross} l={l} i={i} n={d.lines.length} net={lineNet.get(l.id) ?? '0'} products={products ?? []} bad={(f) => errors.some((x) => x.field === `lines.${i}.${f}`)} set={(p) => setLine(i, p)} move={(by) => move(i, by)} copy={() => u({ lines: [...d.lines.slice(0, i + 1), { ...l, id: Math.random().toString(36).slice(2, 10) }, ...d.lines.slice(i + 1)] })} remove={() => u({ lines: d.lines.filter((_, k) => k !== i) })} />)}</div>
-        <div><Button icon={Plus} onClick={() => u({ lines: [...d.lines, newLine(d.lines.at(-1)?.taxCase ?? (small ? 'KU' : 'S19'))] })}>{t('ed_add_line')}</Button></div>
+        <div className="lines">{d.lines.map((l, i) => <LineRow key={l.id} labor={!plain && !self && (!!d.partner.isPrivate || !!l.labor)} kind={d.kind} gross={gross} l={l} i={i} n={d.lines.length} net={lineNet.get(l.id) ?? '0'} products={products ?? []} bad={(f) => errors.some((x) => x.field === `lines.${i}.${f}`)} set={(p) => setLine(i, p)} move={(by) => move(i, by)} copy={() => u({ lines: [...d.lines.slice(0, i + 1), { ...l, id: Math.random().toString(36).slice(2, 10) }, ...d.lines.slice(i + 1)] })} remove={() => u({ lines: d.lines.filter((_, k) => k !== i) })} />)}</div>
+        <div className="actions"><Button icon={Plus} onClick={() => u({ lines: [...d.lines, newLine(d.lines.at(-1)?.taxCase ?? (small ? 'KU' : 'S19'))] })}>{t('ed_add_line')}</Button>{open && <Button icon={Timer} busy={busy} onClick={() => void run(async () => { await save(); setTake(true) })}>{t('ed_take_time', { n: hm(open.minutes) })}</Button>}</div>
+        {billable && !!check?.sheets.length && <div className="ed-sheet"><Switch checked={d.sheet !== false} onChange={(v) => u({ sheet: v ? undefined : false })} label={t(check.sheets.length > 1 ? 'ed_attach_both' : check.sheets[0] === 'time' ? 'tm_attach' : 'ms_attach')} hint={t(d.eformat.startsWith('xrechnung') ? 'ed_attach_xml' : 'ed_attach_pdf')} />{d.sheet !== false && <Button small icon={FileText} busy={busy} onClick={() => void run(async () => { await save(); setSheets(true) })}>{t('ed_attach_view')}</Button>}</div>}
+        {labor && <Switch checked={d.laborNote ?? !!d.partner.isPrivate} onChange={(v) => u({ laborNote: v === !!d.partner.isPrivate ? undefined : v })} label={t('ed_labor_note')} hint={t('ed_labor_note_h', { n: fmtEur(laborCost(d)!.gross) })} />}
         {d.kind === 'credit_note' && state.prefs.modules.includes('stock') && d.lines.some((l) => products?.find((p) => p.id === l.productId)?.stock) && <Switch checked={d.restock !== false} onChange={(v) => u({ restock: v })} label={t('sa_restock')} hint={t('sa_restock_h')} />}
         {!plain && d.lines.some((l) => l.taxCase === 'E4') && <Field label={t('ed_exemption')}>{(fid) => <Text id={fid} value={d.exemptionText} placeholder="Steuerfrei nach § 4 Nr. 14 UStG" onChange={(v) => u({ exemptionText: v || undefined })} />}</Field>}
       </section>
@@ -127,24 +135,26 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
 
     {dialog && <ContactDialog initial={dialog} compact supplier={self} onClose={() => setDialog(null)} onSaved={(c) => { setDialog(null); pickContact(c) }} />}
     {partials && <PartialsDialog d={d} onClose={() => setPartials(false)} onApply={(lines, preceding) => { setPartials(false); u({ lines: [...d.lines.filter((l) => !l.deductionOf && l.name), ...lines], preceding }) }} />}
+    {take && open && <BillDialog first={open.key} state={state} go={go} docId={id} onClose={() => setTake(false)} onDone={() => void api.doc(id).then((x) => { set(x.data); setDirty(false) }, toast.fail)} />}
+    {sheets && <SheetsDialog id={id} onClose={() => setSheets(false)} />}
     {confirm && <Modal title={t('fin_title', { k: t(`k_${d.kind}` as Key), n: number ?? '' })} onClose={() => !busy && setConfirm(false)} footer={<><Button disabled={busy} onClick={() => setConfirm(false)}>{t('cancel')}</Button><Button kind="primary" busy={busy} onClick={() => void finalize()}>{t('fin_go')}</Button></>}><p>{t(type.isInvoice ? 'fin_body' : 'fin_body_other')}</p>{busy && <p className="muted">{t('fin_busy')}</p>}</Modal>}
     {failed && <Modal wide title={t('e_validation_failed')} onClose={() => setFailed(null)}><RuleList messages={failed} /></Modal>}
   </div>
 }
 
-function LineRow({ kind, gross, l, i, n, net, products, bad, set, move, copy, remove }: { kind: DocData['kind']; gross: boolean; l: DocLine; i: number; n: number; net: string; products: ProductRow[]; bad: (f: string) => boolean; set: (p: Partial<DocLine>) => void; move: (by: number) => void; copy: () => void; remove: () => void }) {
-  const { t, lang } = useT(), toast = useToast(), tax = useTaxOptions(), [open, setOpen] = useState(!!(l.description || l.discountPct || l.articleNo || l.deliveryNote || l.optional)), plain = kind === 'delivery'
+function LineRow({ labor, kind, gross, l, i, n, net, products, bad, set, move, copy, remove }: { /** Arbeitskosten sind hier wichtig */ labor: boolean; kind: DocData['kind']; gross: boolean; l: DocLine; i: number; n: number; net: string; products: ProductRow[]; bad: (f: string) => boolean; set: (p: Partial<DocLine>) => void; move: (by: number) => void; copy: () => void; remove: () => void }) {
+  const { t, lang } = useT(), toast = useToast(), tax = useTaxOptions(), [open, setOpen] = useState(!!(l.description || l.discountPct || l.articleNo || l.deliveryNote || l.optional || (l.labor && !l.deductionOf))), plain = kind === 'delivery'
   const known = products.some((p) => p.name === l.name), price = (v: string): Partial<DocLine> => (gross ? { gross: v || undefined, unitPrice: v ? netOf(v, l.taxCase) : '' } : { unitPrice: v })
   return <div className={cx('line', plain && 'np')}>
     <div className="line-main">
-      <Combo value={l.name} aria-label={t('ed_line_name')} placeholder={t('ed_line_find')} onText={(name) => set({ name })} options={products.map((p) => ({ key: String(p.id), label: p.name, sub: [p.articleNo, p.onHand !== undefined && `${t('sk_have')}: ${qtyOf(p.onHand, p.unit, lang)}`].filter(Boolean).join(', '), find: p.gtin, right: plain ? unitLabel(p.unit, lang) : `${fmtEur(gross ? shelf(p) : p.price)} / ${unitLabel(p.unit, lang)}`, item: p }))} onPick={(p) => { set({ name: p.name, description: p.description, articleNo: p.articleNo, unit: p.unit, ...(gross ? { gross: shelf(p), unitPrice: netOf(shelf(p), p.taxCase) } : { gross: undefined, unitPrice: p.price }), taxCase: p.taxCase, productId: p.id }); if (p.description) setOpen(true) }} />
+      <Combo value={l.name} aria-label={t('ed_line_name')} placeholder={t('ed_line_find')} onText={(name) => set({ name })} options={products.map((p) => ({ key: String(p.id), label: p.name, sub: [p.articleNo, p.onHand !== undefined && `${t('sk_have')}: ${qtyOf(p.onHand, p.unit, lang)}`].filter(Boolean).join(', '), find: p.gtin, right: plain ? unitLabel(p.unit, lang) : `${fmtEur(gross ? shelf(p) : p.price)} / ${unitLabel(p.unit, lang)}`, item: p }))} onPick={(p) => { set({ name: p.name, description: p.description, articleNo: p.articleNo, unit: p.unit, ...(gross ? { gross: shelf(p), unitPrice: netOf(shelf(p), p.taxCase) } : { gross: undefined, unitPrice: p.price }), taxCase: p.taxCase, labor: p.labor, productId: p.id }); if (p.description) setOpen(true) }} />
       <div data-l={t('ed_qty')}><Num aria-label={t('ed_qty')} className={bad('qty') ? 'bad' : ''} value={l.qty} max={4} onChange={(v) => set({ qty: v })} /></div>
       <div data-l={t('ed_unit')}><Select aria-label={t('ed_unit')} value={l.unit} onChange={(v) => set({ unit: v })} options={UNITS.map((x) => ({ value: x.code, label: x[lang] }))} /></div>
       {!plain && <><div data-l={t(gross ? 'ed_price_gross' : 'ed_price')}><Num aria-label={t(gross ? 'ed_price_gross' : 'ed_price')} min={2} value={gross ? l.gross ?? (l.unitPrice && grossOf(l.unitPrice, l.taxCase)) : l.unitPrice} onChange={(v) => set(price(v))} /></div>
       <div data-l={t('ed_taxcase')}><Select aria-label={t('ed_taxcase')} value={l.taxCase} onChange={(v) => set({ taxCase: v, ...(gross && l.gross ? { unitPrice: netOf(l.gross, v) } : {}) })} options={tax} /></div></>}
       <IconButton icon={Trash2} label={t('remove')} disabled={n === 1} onClick={remove} />
     </div>
-    {open && <div className="grid g4"><Field label={t('ed_desc')} className="span2">{(id) => <Area id={id} rows={2} value={l.description} onChange={(v) => set({ description: v || undefined })} />}</Field><Field label={t('ed_article')}>{(id) => <Text id={id} value={l.articleNo} onChange={(v) => set({ articleNo: v || undefined })} />}</Field>{!plain && <Field label={t('ed_discount')}>{(id) => <Num id={id} max={2} value={l.discountPct} onChange={(v) => set({ discountPct: v || undefined })} />}</Field>}{DOC_TYPES[kind].isInvoice && <Field label={t('ed_delivery_note')}>{(id) => <Text id={id} value={l.deliveryNote} onChange={(v) => set({ deliveryNote: v || undefined })} />}</Field>}{kind === 'quote' && <Field label={t('ed_linekind')} className="span2" hint={l.optional && t('ed_linekind_h')}>{(id) => <Select id={id} value={l.optional ?? 'normal'} onChange={(v) => set({ optional: v === 'normal' ? undefined : v })} options={(['normal', 'optional', 'alternative'] as const).map((v) => ({ value: v, label: t(`lk_${v}`) }))} />}</Field>}</div>}
+    {open && <div className="grid g4"><Field label={t('ed_desc')} className="span2">{(id) => <Area id={id} rows={2} value={l.description} onChange={(v) => set({ description: v || undefined })} />}</Field><Field label={t('ed_article')}>{(id) => <Text id={id} value={l.articleNo} onChange={(v) => set({ articleNo: v || undefined })} />}</Field>{!plain && <Field label={t('ed_discount')}>{(id) => <Num id={id} max={2} value={l.discountPct} onChange={(v) => set({ discountPct: v || undefined })} />}</Field>}{labor && !l.deductionOf && <Field label={t('ed_labor')} hint={t('ed_labor_h')}>{(id) => <Num id={id} max={2} value={l.labor ?? (laborPct(l).eq(0) ? '' : laborPct(l).toFixed())} onChange={(v) => set({ labor: v || (laborPct({ ...l, labor: undefined }).eq(0) ? undefined : '0') })} />}</Field>}{DOC_TYPES[kind].isInvoice && <Field label={t('ed_delivery_note')}>{(id) => <Text id={id} value={l.deliveryNote} onChange={(v) => set({ deliveryNote: v || undefined })} />}</Field>}{kind === 'quote' && <Field label={t('ed_linekind')} className="span2" hint={l.optional && t('ed_linekind_h')}>{(id) => <Select id={id} value={l.optional ?? 'normal'} onChange={(v) => set({ optional: v === 'normal' ? undefined : v })} options={(['normal', 'optional', 'alternative'] as const).map((v) => ({ value: v, label: t(`lk_${v}`) }))} />}</Field>}</div>}
     <div className="line-foot">
       <Button small kind="ghost" icon={SlidersHorizontal} aria-expanded={open} onClick={() => setOpen(!open)}>{t('ed_details')}</Button>
       {l.name.trim() && !known && !l.deductionOf && !plain && <Button small kind="ghost" icon={PackagePlus} onClick={() => void api.productSave({ name: l.name, description: l.description, articleNo: l.articleNo, unit: l.unit, price: l.unitPrice || '0', gross: gross ? l.gross : undefined, taxCase: l.taxCase }).then((p) => { set({ productId: p.id }); toast.ok(t('saved')) }, toast.fail)}>{t('ed_save_product')}</Button>}
@@ -154,13 +164,16 @@ function LineRow({ kind, gross, l, i, n, net, products, bad, set, move, copy, re
   </div>
 }
 
+function SheetsDialog({ id, onClose }: { id: number; onClose: () => void }) {
+  const { t } = useT(), { data } = useLoad(() => api.docSheets(id), [id])
+  return <Modal wide title={t('ed_attach_t')} onClose={onClose}><div className="desk">{data?.map((s, i) => <PdfView key={i} bytes={s.bytes} />)}</div></Modal>
+}
 function PartialsDialog({ d, onClose, onApply }: { d: DocData; onClose: () => void; onApply: (lines: DocLine[], preceding: DocData['preceding']) => void }) {
   const { t } = useT(), { busy, run } = useBusy(), { data } = useLoad(() => api.docPartials(d.contactId, d.partner.name), []), [sel, setSel] = useState<Set<number> | null>(null)
   const on = sel ?? new Set((data ?? []).filter((x) => x.payStatus === 'paid').map((x) => x.id))
   const apply = () => run(async () => {
     const docs = await Promise.all((data ?? []).filter((x) => on.has(x.id)).map((x) => api.doc(x.id)))
-    const lines = docs.flatMap((p) => computeTotals(p.data).groups.map((g): DocLine => ({ id: Math.random().toString(36).slice(2, 10), name: `Abzug Abschlagsrechnung ${p.number} vom ${fmtDate(p.date)}`, description: dec(g.rate).gt(0) ? `darin enthaltene USt. ${g.rate} %: ${g.tax.replace('.', ',')} €` : undefined, qty: '-1', unit: 'C62', unitPrice: g.basis, taxCase: g.taxCase, deductionOf: p.number! })))
-    onApply(lines, docs.map((p) => ({ id: p.id, number: p.number!, date: p.date })))
+    onApply(deductions(docs.map((p) => ({ number: p.number!, date: p.date, data: p.data }))).map((l) => (d.prices === 'gross' ? l : { ...l, gross: undefined })), docs.map((p) => ({ id: p.id, number: p.number!, date: p.date })))
   })
   return <Modal title={t('partials_t')} onClose={onClose} footer={<><Button onClick={onClose}>{t('cancel')}</Button><Button kind="primary" busy={busy} disabled={!on.size} onClick={() => void apply()}>{t('partials_apply')}</Button></>}>
     <p>{t('partials_b')}</p>{data && !data.length && <p className="muted">{t('partials_none')}</p>}

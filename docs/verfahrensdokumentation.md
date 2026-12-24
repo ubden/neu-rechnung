@@ -76,7 +76,7 @@ Die Prüfung läuft [vierteljährlich] durch [Person], Ergebnis: [Ablage].
 
 ## 10. Zugriff der Finanzverwaltung
 
-Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die Originaldateien (XML und PDF) und Listen der Belege, Zahlungen, Ausgaben und Lagerbuchungen.
+Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die Originaldateien (XML und PDF) und Listen der Belege, Zahlungen, Ausgaben, Lagerbuchungen, Arbeitszeiten und Aufmaße.
 
 ## 11. Schnellverkauf und Lager
 
@@ -90,7 +90,17 @@ Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die
 6. Festgeschriebene Verkäufe, Rechnungen und Lieferscheine buchen den Bestand ab, jeden Artikel nur einmal. Lagerbuchungen lassen sich nicht ändern oder löschen, nur durch eine Gegenbuchung aufheben.
 7. Zum [Bilanzstichtag] zählt [Person] den Bestand. Zählliste und Inventarliste werden als PDF in [Ablage] aufbewahrt. Den Warenwert rechnet das Programm zum gleitenden Durchschnitt der Einkaufspreise. [Bewertung und Abschläge für nicht mehr verkäufliche Ware mit der Steuerberatung klären.]
 
-## 12. Änderungen
+## 12. Zeiten und Aufmaß
+
+[Nur ausfüllen, wenn die Module „Zeiten“ und „Aufmaß“ eingeschaltet sind.]
+
+1. [Person] erfasst Arbeitszeiten für Kunden [täglich] mit Datum, Dauer und Tätigkeit. Die Erfassung dient der Abrechnung. Die Arbeitszeit der Beschäftigten wird in [Verfahren] aufgezeichnet.
+2. Offene Zeiten lassen sich ändern und löschen, das Protokoll hält beides fest. Sobald die Rechnung festgeschrieben ist, sind die abgerechneten Zeiten gesperrt. Jede Zeit lässt sich nur einmal berechnen. Nach einem Storno ist sie wieder offen.
+3. Stundenzettel unterschreibt der Kunde [wöchentlich / nach Abschluss der Arbeit] auf Papier. Die Originale liegen in [Ablage].
+4. Aufmaße nimmt [Person] [allein / gemeinsam mit dem Auftraggeber] auf. Das Programm berechnet Mengen aus den eingegebenen Maßen und druckt jeden Rechenweg auf das Aufmaßblatt. Ob kleine Öffnungen abgezogen werden, richtet sich nach [Vertrag, VOB/C].
+5. Stundennachweis und Aufmaßblatt werden beim Festschreiben als PDF mit der Rechnung gespeichert und sind danach unveränderbar. In eine XRechnung werden sie zusätzlich eingebettet. Das Aufmaß selbst bleibt änderbar, zum Beispiel für den nächsten Abschlag.
+
+## 13. Änderungen
 
 | Datum | Version | Änderung | Name |
 |---|---|---|---|

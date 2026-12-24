@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Ban, BellRing, ClipboardCheck, Copy, FileCheck2, FileCode2, FileDown, HandCoins, Lock, Mail, PencilLine, Printer, Repeat, RotateCcw, ShieldCheck, Truck, Undo2, Wallet } from 'lucide-react'
+import { Ban, BellRing, ClipboardCheck, Copy, FileCheck2, FileCode2, FileDown, HandCoins, Lock, Mail, PencilLine, Printer, Repeat, RotateCcw, Ruler, ShieldCheck, Truck, Undo2, Wallet } from 'lucide-react'
 import type { DocKind } from '../../core/types.ts'
 import type { AppState, DocDetail, DocSummary } from '../../service/types.ts'
 import { DOC_TYPES } from '../../core/doctypes.ts'
@@ -18,7 +18,7 @@ import { SendDialog } from './send.tsx'
 
 export function Detail({ d, state, go }: { d: DocDetail; state: AppState; go: Go }) {
   const { t, locale } = useT(), toast = useToast(), { busy, run } = useBusy(), [dlg, setDlg] = useState<null | 'send' | 'pay' | 'refund' | 'report' | 'repeat' | 'return' | { pick: DocKind } | 'bundle'>(null)
-  const pdf = d.artifacts.find((a) => a.role === 'pdf')!, xml = d.artifacts.find((a) => a.role === 'xml'), { data: file } = useLoad(() => api.artifactBytes(pdf.id), [pdf.id])
+  const pdf = d.artifacts.find((a) => a.role === 'pdf')!, xml = d.artifacts.find((a) => a.role === 'xml'), sheets = d.artifacts.filter((a) => a.role === 'sheet'), [shown, setShown] = useState(pdf.id), { data: file } = useLoad(() => api.artifactBytes(shown), [shown])
   const use = d.data.paper ? 'receipts' : 'documents', printer = usePrint(state.prefs.printers[use])
   const inv = DOC_TYPES[d.kind].isInvoice, live = ['open', 'overdue', 'partial', 'paid'].includes(d.payStatus) && !['cancellation', 'credit_note'].includes(d.kind), owed = ['open', 'overdue', 'partial'].includes(d.payStatus)
   const { data: others } = useLoad(() => (d.kind === 'delivery' ? api.docDeliveries(d.id) : Promise.resolve([])), [d.id]), choices = d.kind === 'quote' && d.data.lines.some((l) => l.optional)
@@ -37,6 +37,7 @@ export function Detail({ d, state, go }: { d: DocDetail; state: AppState; go: Go
         {canOrder && !again && <Button icon={ClipboardCheck} busy={busy} onClick={() => start('order')}>{t('act_to_order')}</Button>}
         {canDeliver && d.kind === 'order' && <Button icon={Truck} busy={busy} onClick={() => start('delivery')}>{t('act_to_delivery')}</Button>}
         {canBill && !again && <Button icon={FileCheck2} busy={busy} onClick={() => start('invoice')}>{t(d.kind === 'quote' || d.kind === 'proforma' ? 'act_to_invoice' : 'act_to_bill')}</Button>}
+        {(d.kind === 'order' || d.kind === 'quote') && !gone && !done && state.prefs.modules.includes('measure') && <Button icon={Ruler} busy={busy} onClick={() => void run(async () => go({ page: 'measure', id: await api.measureNew(d.id) }))}>{t('ms_from')}</Button>}
         {owed && <Button icon={Wallet} onClick={() => setDlg('pay')}>{t('act_pay')}</Button>}
         {Number(d.refund) > 0 && <Button icon={Wallet} onClick={() => setDlg('refund')}>{t('rf_do')}</Button>}
         <div className="actions"><Button small icon={Printer} busy={printer.busy} onClick={() => void printer.print((name) => api.docPrint(pdf.id, use, name))}>{t('act_print')}</Button><Button small icon={FileDown} onClick={() => saveFile(pdf.id)}>{t('act_pdf')}</Button>{xml && <Button small icon={FileCode2} onClick={() => saveFile(xml.id)}>{t('act_xml')}</Button>}
@@ -57,6 +58,7 @@ export function Detail({ d, state, go }: { d: DocDetail; state: AppState; go: Go
         {d.report && <button type="button" className="note good" style={{ border: 0, cursor: 'pointer', textAlign: 'left' }} onClick={() => setDlg('report')}><ShieldCheck size={17} aria-hidden /><span>{t(d.report.verdict === 'valid' ? 'checked_ok' : 'checked_warn')}</span></button>}
         <p className="muted" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><Lock size={15} aria-hidden />{t('locked_since')}</p>
       </section>
+      {!!sheets.length && <section><h2>{t('ed_attach_t')}</h2><div className="rows">{sheets.map((a) => <div key={a.id}><button type="button" className="link" onClick={() => setShown(shown === a.id ? pdf.id : a.id)}>{t(a.name.startsWith('Aufm') ? 'nav_measure' : 'sh_time')}</button><span className="row-actions">{shown === a.id && <span className="muted">{t('sh_shown')}</span>}<IconButton icon={Printer} label={t('act_print')} onClick={() => void printer.print((name) => api.docPrint(a.id, 'documents', name))} /><IconButton icon={FileDown} label={t('act_pdf')} onClick={() => saveFile(a.id)} /></span></div>)}</div></section>}
       {!!d.links.length && <section><h2>{t('chain')}</h2><div className="rows">{d.links.map((l) => <div key={`${l.direction}${l.id}`}><button type="button" className="link" onClick={() => go({ page: 'doc', id: l.id })}>{l.number}</button><span className="muted">{t(`k_${l.kind}` as Key)}</span></div>)}</div></section>}
       {inv && !!d.payments.length && <section><h2>{t('payments')}</h2><div className="rows">{d.payments.map((p) => <div key={p.id} className={p.voided ? 'void' : ''}><span>{fmtDate(p.date)}, {t(p.type === 'payment' && p.amount.startsWith('-') ? 'bk_k_refund' : (`pt_${p.type}` as Key))}{!!p.bank && <small className="muted"> {t('bk_from')}</small>}{p.note && <small className="muted"> {p.note}</small>}</span><span className="num" style={{ marginLeft: 'auto' }}>{fmtEur(p.amount)}</span>{!p.voided && <IconButton icon={Undo2} label={t('pay_void')} onClick={() => void run(() => api.paymentVoid(p.id))} />}</div>)}</div></section>}
       {!!d.mails.length && <section><h2>{t('mails')}</h2><div className="rows">{d.mails.map((m) => <div key={m.sent_at}><span>{m.to_addr}{m.cc && <small className="muted"> {m.cc}</small>}</span><span className="muted">{new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeStyle: 'short' }).format(new Date(m.sent_at))}</span></div>)}</div></section>}

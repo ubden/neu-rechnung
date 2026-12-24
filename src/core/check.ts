@@ -52,6 +52,7 @@ export function checkDraft(d: DocData, c: Company): FieldIssue[] {
     if (dec(l.qty).eq(0)) err(`lines.${i}.qty`, 'qty_zero')
     if (l.optional && d.kind !== 'quote') err(`lines.${i}.name`, 'optional_quote_only')
     if (dec(l.discountPct).lt(0) || dec(l.discountPct).gt(100)) err(`lines.${i}.discountPct`, 'percent_range')
+    if (!l.deductionOf && (dec(l.labor).lt(0) || dec(l.labor).gt(100))) err(`lines.${i}.labor`, 'percent_range')
   })
   const cases = new Set(d.lines.map((l) => l.taxCase))
   if (priced && d.lines.length && d.lines.every((l) => l.optional)) err('lines', 'all_optional')

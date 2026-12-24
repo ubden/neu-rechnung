@@ -10,6 +10,8 @@ export interface Goods {
   /** Endpreis mit Steuer, wenn er so festgelegt wurde. Sonst ergibt er sich aus dem Nettopreis. */
   gross?: string
   gtin?: string
+  /** Anteil der Arbeitskosten in Prozent (§ 35a EStG) */
+  labor?: string
   content?: { qty: string; unit: ContentUnit }
   /** Pfand mit Steuer, steht nach § 7 PAngV neben dem Preis und nie darin */
   deposit?: string

@@ -25,9 +25,12 @@ import { addFiles, deleteFile, extraFile, getExtras, saveNote, setFileSend } fro
 import { deleteDesign, keepLabelPrefs, labels, listDesigns, saveDesign, type LabelRequest } from './labels.ts'
 import { bestSellers, saleCancel, saleDay, saleDoc, saleLines, salePaid, saleQr, saleReturn, sell, type SaleInput } from './sale.ts'
 import { arrivals, arrivedOn, bookArrival, bookStock, countStock, onHand, stockExport, stockMoves, stockState, trackStock, undoMove, type Booking } from './stock.ts'
+import { billMeasure, deleteMeasure, getMeasure, listMeasures, measureBill, measureSheet, newMeasure, saveMeasure, type MeasureInvoice } from './measures.ts'
+import { billTimes, deleteTime, editTimer, openTimesFor, previewTimes, saveTime, startTimer, stopTimer, timesCsv, timeSheet, timesState, type TimeBill } from './times.ts'
+import type { MeasureData } from '../core/measure.ts'
 import type { LabelDesign } from '../core/labels.ts'
 import { computeTotals } from '../core/calc.ts'
-import type { BankCreate, BankItem, EntryInput, MailSettings, Prefs, ProductRow } from './types.ts'
+import type { BankCreate, BankItem, EntryInput, MailSettings, Prefs, ProductRow, TimeInput, Timer } from './types.ts'
 
 /** Was die Umgebung bereitstellt: Dateidialoge und das Öffnen von Links. */
 export interface Host {
@@ -127,6 +130,17 @@ export function createApi(app: App, host: Host, hub?: Companies) {
 
     saleTotals: (x: SaleInput) => { const d = saleDoc(app, x), t = computeTotals(d); return { gross: t.gross, lines: d.lines.map((l, i) => ({ name: l.name, gross: t.lines[i].gross ?? '0.00' })), groups: t.groups, needsCustomer: d.kind !== 'small' && !d.partner.name } },
     sell: (x: SaleInput) => sell(app, x), salePaid: (id: number) => salePaid(app, id), saleCancel: (id: number) => saleCancel(app, id), saleReturn: (id: number, items: { line: string; qty: string }[], o: { restock: boolean; refund: boolean }) => saleReturn(app, id, items, o), saleLines: (id: number) => saleLines(app, id), saleDay: (date: string) => saleDay(app, date), saleQr: (id: number) => saleQr(app, id), saleTop: () => bestSellers(app),
+
+    times: (f?: Parameters<typeof timesState>[1]) => timesState(app, f), timeSave: (x: TimeInput) => saveTime(app, x), timeDelete: (id: number) => deleteTime(app, id), timeOpen: (contactId: number | null, name: string) => openTimesFor(app, contactId, name),
+    timerStart: (x: Partial<Timer>) => startTimer(app, x), timerStop: () => stopTimer(app), timerEdit: (x: Partial<Timer>) => editTimer(app, x),
+    timePreview: (x: TimeBill) => previewTimes(app, x), timeBill: (x: TimeBill) => billTimes(app, x),
+    timeSheetSave: async (f: Parameters<typeof timeSheet>[1]) => file(await timeSheet(app, f)), timeSheetPrint: async (f: Parameters<typeof timeSheet>[1], printer?: string | null) => print((await timeSheet(app, f)).bytes, 'documents', printer),
+    timesExport: async (from: string, to: string) => { const s = timesCsv(app, from, to); return s === null ? null : host.saveFile(`Arbeitszeiten_${from}_${to}.csv`, new TextEncoder().encode(s)) },
+    docSheets: (id: number) => app.sheets(id),
+
+    measures: () => listMeasures(app), measureNew: (docId?: number | null) => newMeasure(app, docId), measure: (id: number) => getMeasure(app, id), measureSave: (id: number, d: MeasureData) => saveMeasure(app, id, d), measureDelete: (id: number) => deleteMeasure(app, id),
+    measurePreview: async (id: number, d: MeasureData) => (await measureSheet(app, id, false, d)).bytes, measureSheetSave: async (id: number, blank: boolean) => file(await measureSheet(app, id, blank)), measureSheetPrint: async (id: number, blank: boolean, printer?: string | null) => print((await measureSheet(app, id, blank)).bytes, 'documents', printer),
+    measureBillInfo: (id: number) => measureBill(app, id), measureBill: (id: number, x: MeasureInvoice) => billMeasure(app, id, x),
 
     dashboard: () => app.dashboard(), verify: () => app.db.verify(),
     backup: async () => { const p = await host.pickSave(`neu-rechnung-${localToday()}.nrbackup`); if (p) app.backup(p); return p },

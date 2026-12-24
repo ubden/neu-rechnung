@@ -27,6 +27,8 @@ import { dropPayment, putPayment } from './entries.ts'
 import type { Fetch, SyncFolder } from '../cloud/store.ts'
 import { cloudNotice } from './cloud.ts'
 import { followUp, type SourceDoc } from './followup.ts'
+import { timer } from './times.ts'
+import { copyWork, releaseLines, worksheets, workState } from './work.ts'
 import { formatNumber, sequenceKey, validFormat } from './numbering.ts'
 import type { AppState, CheckResult, Contact, DocDetail, DocSummary, PayStatus, Prefs, Product } from './types.ts'
 import { safeName } from './zip.ts'
@@ -75,7 +77,7 @@ export class App {
   state(): AppState {
     const company = this.setting<Company>('company') ?? null
     const n = (s: string) => Number(this.db.get<{ n: number }>(s)!.n), prefs = this.prefs()
-    return { setup: !!company, company, cloud: cloudNotice(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, companies: [] }
+    return { setup: !!company, company, cloud: cloudNotice(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, timer: timer(this), companies: [] }
   }
   saveCompany(c: Company): Company {
     if (!c.name?.trim()) throw new AppError('required', 'name')
@@ -263,6 +265,7 @@ export class App {
     if (id === undefined) return this.db.run("INSERT INTO documents (status, kind, series, date, partner, contact_id, net, tax, gross, due_date, data, created_at, recurring_id) VALUES ('draft',?,?,?,?,?,?,?,?,?,?,?,?)", ...v, now, recurringId ?? null)
     if (this.row(id).status !== 'draft') throw new AppError('locked')
     this.db.run('UPDATE documents SET kind=?, series=?, date=?, partner=?, contact_id=?, net=?, tax=?, gross=?, due_date=?, data=? WHERE id=?', ...v, id)
+    releaseLines(this, id, data)
     return id
   }
   deleteDraft(id: number): void { if (this.row(id).status !== 'draft') throw new AppError('locked'); this.db.run('DELETE FROM documents WHERE id = ?', id) }
@@ -291,7 +294,9 @@ export class App {
     }
     if (d.lines.some((l) => l.trace?.length)) for (const i of exceeded(readChain(this, (d.preceding ?? []).flatMap((r) => (r.id === undefined ? [] : [r.id]))), d)) issues.push({ field: `lines.${i}.qty`, code: d.kind === 'delivery' ? 'over_delivery' : 'already_billed', severity: 'warning' })
     for (const s of shortages(this, d)) issues.push({ field: `lines.${s.line}.qty`, code: 'stock_short', severity: 'warning', params: { n: `${s.have.replace('.', ',')} ${unitLabel(s.product.unit)}` } })
-    return { issues, totals, obligation: ob }
+    const work = workState(this, d)
+    if (d.sheet !== false) for (const w of work.differs) issues.push({ field: `lines.${w.line}.qty`, code: 'work_differs', severity: 'warning', params: { n: w.qty } })
+    return { issues, totals, obligation: ob, sheets: work.sheets }
   }
 
   async preview(d: DocData, tpl?: Partial<Template>, as?: Company): Promise<Uint8Array> {
@@ -305,18 +310,21 @@ export class App {
     return safeName(fillName(this.prefs().fileName, { BELEGART: title.replace(/ \(.*\)/, ''), NUMMER: number, DATUM: date, JAHR: date.slice(0, 4), MONAT: date.slice(5, 7), KUNDE: p.name, KUNDENNUMMER: p.customerNo ?? '' }))
   }
   /** Erzeugt PDF und XML eines Belegs. Läuft vor der Festschreibung, damit nur Geprüftes gespeichert wird. */
-  private async build(d: DocData, c: Company, number: string): Promise<{ files: { role: string; name: string; mime: string; bytes: Uint8Array }[]; report: ValidationReport | null }> {
+  private async build(d: DocData, c: Company, number: string, sheets: { title: string; bytes: Uint8Array }[] = []): Promise<{ files: { role: string; name: string; mime: string; bytes: Uint8Array }[]; report: ValidationReport | null }> {
     const type = DOC_TYPES[d.kind], base = this.fileName(type.titleDe, number, d.date, d.partner), template = this.template(d.templateId)
     const common = { data: d, company: c, number, template, fontsDir: this.opt.fontsDir }
-    if (!type.isInvoice || d.eformat === 'pdf') return { files: [{ role: 'pdf', name: `${base}.pdf`, mime: 'application/pdf', bytes: await (d.paper ? renderReceipt : renderPdf)(common) }], report: null }
+    // Stundennachweis und Aufmaß liegen als eigene Dateien bei und stecken bei XRechnung zusätzlich in der XML-Datei (BG-24).
+    const extra = sheets.map((s, i) => ({ role: 'sheet', name: `${this.fileName(s.title, number, d.date, d.partner)}${sheets.findIndex((x) => x.title === s.title) < i ? `_${i + 1}` : ''}.pdf`, mime: 'application/pdf', bytes: s.bytes }))
+    if (!type.isInvoice || d.eformat === 'pdf') return { files: [{ role: 'pdf', name: `${base}.pdf`, mime: 'application/pdf', bytes: await (d.paper ? renderReceipt : renderPdf)(common) }, ...extra], report: null }
     const x = d.eformat !== 'zugferd'
     const sem = toSemantic(d, c, number, x ? 'xrechnung' : 'zugferd')
+    if (x && extra.length) sem.attachments = extra.map((f, i) => ({ id: `Anlage ${i + 1}`, description: sheets[i].title, name: f.name, mime: f.mime, bytes: f.bytes }))
     const xml = d.eformat === 'xrechnung-ubl' ? writeUbl(sem) : writeCii(sem)
     const pdf = await renderPdf(x ? common : { ...common, xml })
     const main = x ? { role: 'xml', name: `${base}.xml`, mime: 'application/xml', bytes: enc.encode(xml) } : { role: 'pdf', name: `${base}.pdf`, mime: 'application/pdf', bytes: pdf }
     const { report } = await this.opt.validate(main.bytes, main.name)
     if (!['valid', 'warnings'].includes(report.verdict)) throw new AppError('validation_failed', report.messages.filter((m: RuleMessage) => m.severity === 'fatal' || m.severity === 'error'))
-    return { files: x ? [main, { role: 'pdf', name: `${base}_Ansicht.pdf`, mime: 'application/pdf', bytes: pdf }] : [main], report }
+    return { files: x ? [main, { role: 'pdf', name: `${base}_Ansicht.pdf`, mime: 'application/pdf', bytes: pdf }, ...extra] : [main, ...extra], report }
   }
 
   /** Schreibt einen Entwurf unveränderbar fest: prüfen, erzeugen, validieren, Nummer vergeben, protokollieren. */
@@ -328,7 +336,7 @@ export class App {
       const errors = this.check(d).issues.filter((i: FieldIssue) => i.severity === 'error')
       if (errors.length) throw new AppError('check_failed', errors)
       const num = this.peekNumber(series, d.date)
-      const { files, report } = await this.build(d, c, num.number)
+      const { files, report } = await this.build(d, c, num.number, await worksheets(this, id, d, c, num.number))
       const { logo: _logo, ...snapshot } = c
       const now = new Date().toISOString(), t = computeTotals(d)
       this.db.tx(() => {
@@ -367,8 +375,11 @@ export class App {
       const bad = this.check(d).issues.find((i) => i.code === 'already_cancelled' || i.code === 'already_credited')
       if (bad) throw new AppError(bad.code, bad.params?.number)
     }
-    return this.saveDraft(d)
+    if (d.kind !== 'correction') return this.saveDraft(d)
+    return this.db.tx(() => { const n = this.saveDraft(d); copyWork(this, id, src.data, n, d); return n })
   }
+  /** Nachweise zu einem Entwurf, wie sie der Rechnung beiliegen werden */
+  async sheets(id: number): Promise<{ title: string; bytes: Uint8Array }[]> { return worksheets(this, id, { ...this.getDoc(id).data, sheet: undefined }, this.company()) }
   /** Noch nicht berechnete Lieferscheine desselben Kunden für eine Sammelrechnung. */
   openDeliveries(id: number): DocSummary[] {
     const row = this.db.get<{ contact_id: number | null; partner: string }>('SELECT contact_id, partner FROM documents WHERE id = ?', id)

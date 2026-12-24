@@ -8,6 +8,8 @@ import { TAX } from '../core/tax.ts'
 import { cleanVatId } from '../core/ids.ts'
 import type { App } from './app.ts'
 import { ACCOUNTS, type AccountKey } from './defaults.ts'
+import { measureRows } from './measures.ts'
+import { timesCsv } from './times.ts'
 import { safeName, zip } from './zip.ts'
 
 const ADVANCE = new Set(['partial', 'prepayment', 'part_invoice'])
@@ -92,6 +94,9 @@ export function archiveExport(app: App, from: string, to: string): { zip: Uint8A
   if (bank.length) files.push({ name: 'kontoumsaetze.csv', data: csv([['ID', 'Konto', 'Datum', 'Betrag', 'Name', 'IBAN', 'Verwendungszweck', 'Referenz', 'Importdatei', 'SHA-256', 'Zugeordnet'], ...bank.map((r) => Object.values(r))]) })
   const moves = app.db.all<Record<string, string | number | null>>(`SELECT m.id, m.date, p.name, json_extract(p.data, '$.gtin') gtin, m.kind, m.qty, m.counted, m.cost, d.number, i.number incoming, m.undo_of, m.note, m.created_at FROM stock_moves m JOIN products p ON p.id = m.product_id LEFT JOIN documents d ON d.id = m.doc_id LEFT JOIN incoming i ON i.id = m.incoming_id WHERE m.date BETWEEN ? AND ? ORDER BY m.id`, from, to)
   if (moves.length) files.push({ name: 'lagerbuchungen.csv', data: csv([['ID', 'Datum', 'Artikel', 'GTIN', 'Art', 'Menge', 'Gezaehlt', 'Einkaufspreis', 'Beleg', 'Lieferantenrechnung', 'Hebt auf', 'Notiz', 'Erfasst'], ...moves.map((r) => Object.values(r))]) })
+  const times = timesCsv(app, from, to), sized = measureRows(app, from, to)
+  if (times) files.push({ name: 'arbeitszeiten.csv', data: times })
+  if (sized.length) files.push({ name: 'aufmasse.csv', data: csv([['ID', 'Datum', 'Kunde', 'Baustelle', 'Auftrag', 'Position', 'Raum oder Bauteil', 'Flaeche', 'Formel', 'Ergebnis', 'Einheit'], ...sized]) })
   files.push({ name: 'protokoll.csv', data: csv([['Nr', 'Zeit', 'Aktion', 'Objekt', 'ID', 'Details', 'Vorherige Pruefsumme', 'Pruefsumme'], ...app.db.all<Record<string, string | number | null>>('SELECT id, at, action, entity, entity_id, detail, prev, hash FROM audit ORDER BY id').map((r) => Object.values(r))]) })
   files.push({ name: 'pruefung.json', data: JSON.stringify(app.db.verify(), null, 2) })
   app.db.audit('export', 'archive', null, { from, to, count: docs.length + inc.length + ent.length })

@@ -21,6 +21,9 @@ Desktop software for German e-invoices: write, validate, send and receive. Free,
 - **Quick sale**: scan or tap products, then sell by card, GiroCode or on invoice. Print on A4 or on 80 and 58 mm receipt paper; returns take a few clicks. Cash is left out on purpose, see [Limits](#limits).
 - **Stock**: sales and delivery notes reduce stock, and a supplier's e-invoice can add to it. Count with a hand scanner, get a warning when goods run low, export an inventory list with values.
 - **Labels**: price tags with barcode, unit price (Grundpreis) and deposit for common A4 sheets and label printers. The app continues on partly used sheets. Design your own labels with the mouse.
+- **Time**: type "8-12, 13-16:30" or let the timer run. Customer, activity and rate are filled in from last time. Open time becomes an invoice with a timesheet attached in a few clicks, or a sheet for the customer to sign first.
+- **Site measurement (Aufmaß)**: measure a room once and the app works out walls, ceiling, floor and perimeter; it also understands calculations such as "3,20 x 2,50 - 0,8". Items and prices come from the quote or order. Bill the measured quantity, also as a progress or final invoice, with the measurement sheet attached.
+- **Labour costs for private customers** (section 35a EStG) appear on the invoice automatically once the share is known.
 - **Several companies** in one app, each with its own database, numbers and backup.
 - **Import from your old software**: customers and products from CSV or Excel, with columns recognised automatically.
 - **Modules**: switch off what you do not need and it disappears from the menu.
@@ -56,6 +59,9 @@ All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Wi
 - The app does not read text on photos. Expenses are not part of the DATEV export yet.
 - Quick sale does not take cash. [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) requires a certified security device (TSE) for that, which the app does not support yet. It is not connected to the card terminal either: you type the amount there.
 - Labels and receipts are checked for size as PDF, but not on every label or receipt printer. Print a single label first. The old price and the lowest price of the last 30 days (§ 11 PAngV) come from the prices saved in the app.
+- Time entries are for billing customers. They do not replace the statutory record of employees' working hours.
+- Site measurement treats rooms as rectangles; enter slopes and other shapes as a calculation. The rules for not deducting small openings (VOB/C) only apply if VOB was agreed, and they differ by trade. The default deducts everything.
+- Timesheets and measurement sheets are in German and are signed on paper.
 - The cloud backup is tested against a simulated S3 storage and the examples published by AWS, not yet with an account at every provider.
 - One user, one computer.
 - macOS and Linux builds are produced automatically but have had little testing.

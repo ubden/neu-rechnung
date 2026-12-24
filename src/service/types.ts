@@ -5,6 +5,8 @@ import type { CategoryId } from '../core/categories.ts'
 import type { Goods } from '../core/goods.ts'
 import type { CloudNotice } from './cloud.ts'
 import type { LabelPrefs } from '../core/labels.ts'
+import type { TimeEntry, TimeGroup } from '../core/worktime.ts'
+import type { MeasureData, OpeningRule } from '../core/measure.ts'
 
 export interface Prefs {
   uiLanguage: 'de' | 'en' | 'tr'
@@ -31,6 +33,8 @@ export interface Prefs {
   printers: { labels?: string; receipts?: string; documents?: string }
   /** Zuletzt gewähltes Etikett: Format, Entwurf und Feinabgleich in Millimetern */
   label: LabelPrefs
+  /** Zuletzt gewählte Abrechnung von Arbeitszeiten und Abzugsregel im Aufmaß */
+  work: { group: TimeGroup; step: number; sheet: boolean; openings: OpeningRule }
 }
 export interface MailSettings {
   fromName: string; fromAddress: string
@@ -64,13 +68,27 @@ export interface StockState { rows: StockRow[]; value: string; low: number; /** 
 export interface StockMove { id: number; productId: number; name: string; unit: string; kind: 'in' | 'out' | 'sale' | 'return' | 'count'; qty: string; counted: string | null; date: string; cost: string | null; note: string; docId: number | null; number: string | null; incomingId: number | null; undoOf: number | null; undone: boolean; at: string }
 /** Zeile einer Eingangsrechnung mit dem Vorschlag, welcher Artikel das ist */
 export interface StockArrival { name: string; articleNo?: string; gtin?: string; billed: string; unit: string; qty: string; net: string; productId: number | null }
-export interface CheckResult { issues: FieldIssue[]; totals: Totals; obligation: Obligation }
+export interface CheckResult { issues: FieldIssue[]; totals: Totals; obligation: Obligation; /** Nachweise, die der Rechnung beiliegen können */ sheets: ('time' | 'measure')[] }
 export interface IncomingSummary { id: number; name: string; source: string; sender: string | null; supplier: string | null; number: string | null; date: string | null; due_date: string | null; gross: string | null; currency: string | null; status: string; verdict: ValidationReport['verdict']; duplicate_of: number | null; received_at: string }
 export interface IncomingDetail extends IncomingSummary { parsed: ParsedInvoice | null; report: ValidationReport; note: string | null; isPdf: boolean; entryId: number | null }
 export interface Recurring { id: number; name: string; interval: 'monthly' | 'quarterly' | 'halfyearly' | 'yearly'; anchor_day: number; next_date: string; end_date: string | null; active: number; data: DocData }
 /** Eine Firma im Programm. Jede hat ihre eigene Datenbank, eigene Einstellungen und eigene Sicherungen. */
 export interface CompanyInfo { id: string; name: string; active: boolean }
-export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; companies: CompanyInfo[] }
+export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; timer: Timer | null; companies: CompanyInfo[] }
+
+/** Laufende Zeitmessung. Sie steht in der Datenbank und übersteht einen Neustart. */
+export interface Timer { contactId: number | null; customer: string; project: string; activity: string; productId: number | null; note: string; person: string; rate: string; billable: boolean; at: string }
+export interface TimeRow extends TimeEntry { state: 'open' | 'draft' | 'billed'; docId: number | null; number: string | null }
+export type TimeInput = Partial<Omit<TimeEntry, 'id'>> & { id?: number | null; minutes: number }
+export interface TimeCustomer { key: string; contactId: number | null; customer: string; minutes: number; net: string; count: number }
+export interface TimesState {
+  rows: TimeRow[]; more: boolean; today: number; week: number; openMinutes: number; openNet: string; /** Kunden mit offenen Zeiten */ customers: TimeCustomer[]
+  /** Schon verwendete Tätigkeiten je Kunde mit dem letzten Satz, neueste zuerst */ activities: { key: string; activity: string; productId: number | null; rate: string }[]
+  projects: { key: string; project: string }[]; persons: string[]; last: TimeEntry | null; empty: boolean
+}
+export interface MeasureSummary { id: number; title: string; customer: string; date: string; source: string | null; positions: number; net: string; state: 'open' | 'draft' | 'partial' | 'billed'; docId: number | null; number: string | null }
+export interface MeasureDetail { id: number; data: MeasureData; docs: { id: number; number: string | null; kind: DocKind; status: 'draft' | 'final'; gross: string }[] }
+export interface MeasureBill { positions: { id: string; name: string; qty: string; unit: string; net: string; how: 'measured' | 'planned' | 'none'; /** Rechnung, in der die Position schon voll berechnet ist */ billed?: string }[]; /** Abschläge, die abgezogen werden können. `own`: gehören zu diesem Aufmaß oder Auftrag */ partials: (DocSummary & { own: boolean })[]; kind: 'invoice' | 'partial' | 'final' }
 
 /** Zeile im Warenkorb. Ohne Artikel braucht sie einen Namen, einen Endpreis und einen Steuersatz. */
 export interface SaleLine { productId?: number; name?: string; qty: string; gross?: string; discountPct?: string; taxCase?: TaxCase }

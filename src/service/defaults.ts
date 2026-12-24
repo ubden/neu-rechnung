@@ -12,7 +12,7 @@ export const DEFAULT_PREFS: Prefs = {
   uiLanguage: 'de', theme: 'system', paymentDays: 14, defaultTemplate: 'classic', defaultEFormat: 'zugferd', docLanguage: 'de',
   numberFormats: { invoice: 'RE-{YYYY}-{NNNN}', self_billing: 'GS-{YYYY}-{NNNN}', quote: 'AN-{YYYY}-{NNNN}', order: 'AB-{YYYY}-{NNNN}', delivery: 'LS-{YYYY}-{NNNN}', proforma: 'PF-{YYYY}-{NNNN}', dunning: 'MA-{YYYY}-{NNNN}' },
   modules: [...MODULES], fileName: '{BELEGART}_{NUMMER}',
-  baseRate: '', receiptPaper: 'a4', receiptPrint: false, printers: {}, label: { format: 'a4-65', design: 'price', dx: 0, dy: 0 },
+  baseRate: '', receiptPaper: 'a4', receiptPrint: false, printers: {}, label: { format: 'a4-65', design: 'price', dx: 0, dy: 0 }, work: { group: 'activity', step: 0, sheet: true, openings: 'all' },
   datev: { consultant: '', client: '', chart: 'SKR03', accountLength: 4, fiscalYearStart: '01-01', debtor: '10000', accounts: {} },
 }
 export const DEFAULT_MAIL: MailSettings = {

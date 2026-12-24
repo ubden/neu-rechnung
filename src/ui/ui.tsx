@@ -54,7 +54,7 @@ export function Button({ kind = 'plain', icon: Icon, busy, small, children, ...p
 export function IconButton({ icon: Icon, label, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: LucideIcon; label: string }) {
   return <button type="button" {...p} className={cx('icon-btn', p.className)} aria-label={label} title={label}><Icon size={17} aria-hidden /></button>
 }
-export function Menu({ label, icon: Icon, items, kind = 'plain' }: { label: string; icon?: LucideIcon; kind?: 'primary' | 'plain' | 'ghost'; items: { label: string; icon?: LucideIcon; onClick: () => void; danger?: boolean; disabled?: boolean }[] }) {
+export function Menu({ label, icon: Icon, items, kind = 'plain', up }: { label: string; /** öffnet nach oben */ up?: boolean; icon?: LucideIcon; kind?: 'primary' | 'plain' | 'ghost'; items: { label: string; icon?: LucideIcon; onClick: () => void; danger?: boolean; disabled?: boolean }[] }) {
   const [open, set] = useState(false), ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
@@ -69,7 +69,7 @@ export function Menu({ label, icon: Icon, items, kind = 'plain' }: { label: stri
     const l = [...ref.current!.querySelectorAll<HTMLButtonElement>('[role=menuitem]:not(:disabled)')], i = l.indexOf(document.activeElement as HTMLButtonElement)
     l[(i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length]?.focus()
   }
-  return <div className="menu" ref={ref} onKeyDown={move}>
+  return <div className={cx('menu', up && 'up')} ref={ref} onKeyDown={move}>
     <button type="button" className={cx('btn', kind)} aria-haspopup="menu" aria-expanded={open} onClick={() => set(!open)}>{Icon && <Icon size={17} aria-hidden />}<span>{label}</span><ChevronDown size={15} aria-hidden /></button>
     {open && <div className="menu-list" role="menu">{items.map((i) => <button key={i.label} type="button" role="menuitem" disabled={i.disabled} className={cx(i.danger && 'danger')} onClick={() => { set(false); i.onClick() }}>{i.icon && <i.icon size={16} aria-hidden />}{i.label}</button>)}</div>}
   </div>

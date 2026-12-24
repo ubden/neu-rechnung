@@ -21,6 +21,9 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 - **Schnellverkauf**: Artikel scannen oder antippen, dann mit Karte, GiroCode oder auf Rechnung verkaufen. Beleg auf A4 oder als Bon mit 80 und 58 mm, Rückgabe mit wenigen Klicks. Bargeld ist bewusst nicht dabei, siehe [Grenzen](#grenzen).
 - **Lager**: Verkauf und Lieferschein buchen den Bestand ab, die E-Rechnung des Lieferanten bucht ihn auf Wunsch zu. Bestand zählen mit dem Handscanner, Meldung bei knapper Ware, Inventarliste mit Warenwert.
 - **Etiketten**: Preisschilder mit Strichcode, Grundpreis und Pfand, für gängige A4-Bogen und Etikettendrucker. Angefangene Bogen druckt das Programm dort weiter, wo noch Platz ist. Eigene Entwürfe entstehen mit der Maus.
+- **Zeiten**: „8-12, 13-16:30“ eintippen oder die Uhr mitlaufen lassen. Kunde, Tätigkeit und Stundensatz stehen vom letzten Mal schon da. Aus offenen Zeiten wird mit wenigen Klicks eine Rechnung mit Stundennachweis, auf Wunsch vorher ein Stundenzettel zum Unterschreiben.
+- **Aufmaß**: Räume einmal messen, Wände, Decke, Boden und Umfang rechnet das Programm, freie Rechenwege wie „3,20 x 2,50 - 0,8“ auch. Positionen und Preise kommen aus Angebot oder Auftrag. Abgerechnet wird nach gemessener Menge, auch als Abschlag oder Schlussrechnung, mit dem Aufmaßblatt als Anlage.
+- **Arbeitskosten für Privatkunden** (§ 35a EStG) weist die Rechnung von selbst aus, wenn der Anteil bekannt ist.
 - **Mehrere Firmen** in einem Programm, jede mit eigener Datenbank, eigenen Nummern und eigener Sicherung.
 - **Übernahme aus dem alten Programm**: Kunden und Artikel aus CSV oder Excel. Die Spalten erkennt das Programm selbst.
 - **Module**: Was ein Betrieb nicht braucht, lässt sich ausschalten und verschwindet aus dem Menü.
@@ -33,6 +36,8 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 ![Einnahmen und Ausgaben je Monat und nach Zeilen der Anlage EÜR](docs/images/de-gewinn.png)
 
 ![Schnellverkauf mit Warenkorb und Zahlung per Karte oder GiroCode](docs/images/de-verkauf.png)
+
+![Aufmaß mit Räumen, Positionen und dem Blatt für den Kunden](docs/images/de-aufmass.png)
 
 ## Installieren
 
@@ -98,6 +103,9 @@ Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md)
 - Text auf Fotos liest das Programm nicht. Ausgaben sind noch nicht im DATEV-Export enthalten.
 - Der Schnellverkauf nimmt kein Bargeld an. Dafür verlangt [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) eine zertifizierte technische Sicherheitseinrichtung (TSE), die das Programm noch nicht anbindet. Mit dem Kartengerät ist es nicht verbunden: Den Betrag tippen Sie dort ein.
 - Etiketten und Bons sind als PDF maßhaltig geprüft, aber noch nicht auf jedem Etiketten- und Bondrucker. Drucken Sie zuerst ein einzelnes Etikett. Alter Preis und niedrigster Preis der letzten 30 Tage (§ 11 PAngV) beruhen auf den Preisen, die im Programm gespeichert waren.
+- Die Zeiten sind für die Abrechnung mit Kunden gedacht. Sie ersetzen keine Arbeitszeiterfassung für Beschäftigte.
+- Das Aufmaß rechnet Räume als Rechteck. Schrägen und andere Formen gibt man als Rechenweg ein. Die Regeln, nach denen kleine Öffnungen mitgerechnet werden (VOB/C), gelten nur, wenn die VOB vereinbart ist, und unterscheiden sich je Gewerk. Voreingestellt ist der volle Abzug.
+- Stundennachweis und Aufmaßblatt erscheinen auf Deutsch. Unterschrieben wird auf Papier.
 - Die Cloud-Sicherung ist mit einem nachgebauten S3-Speicher und den veröffentlichten Beispielen von AWS geprüft, noch nicht mit einem Konto bei jedem Anbieter.
 - Ein Benutzer, ein Rechner. Mehrplatzbetrieb gibt es nicht.
 - macOS und Linux werden automatisch gebaut, sind aber noch wenig erprobt.

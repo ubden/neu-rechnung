@@ -50,6 +50,7 @@ export function writeCii(i: SemInvoice): string {
       el('ram:SellerOrderReferencedDocument', tx('ram:IssuerAssignedID', i.salesOrderRef)),
       el('ram:BuyerOrderReferencedDocument', tx('ram:IssuerAssignedID', i.orderRef)),
       el('ram:ContractReferencedDocument', tx('ram:IssuerAssignedID', i.contractRef)),
+      (i.attachments ?? []).map((a) => el('ram:AdditionalReferencedDocument', tx('ram:IssuerAssignedID', a.id), tx('ram:TypeCode', '916'), tx('ram:Name', a.description), tx('ram:AttachmentBinaryObject', Buffer.from(a.bytes).toString('base64'), { mimeCode: a.mime, filename: a.name }))),
       i.projectRef && el('ram:SpecifiedProcuringProject', tx('ram:ID', i.projectRef), tx('ram:Name', 'Projekt'))),
     el('ram:ApplicableHeaderTradeDelivery',
       i.deliverTo && el('ram:ShipToTradeParty', tx('ram:Name', i.deliverTo.name), address(i.deliverTo)),
