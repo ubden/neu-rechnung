@@ -36,6 +36,9 @@ nsis:
   oneClick: true
   perMachine: false
   runAfterFinish: true
+  # Keine automatische Aktualisierung: kein Hilfsprogramm dafür, und installer.nsh entfernt die zweite Kopie des Setups.
+  packElevateHelper: false
+  include: packaging/installer.nsh
   createDesktopShortcut: always
   shortcutName: Neu-Rechnung
   # Rechnungen bleiben beim Deinstallieren erhalten.
