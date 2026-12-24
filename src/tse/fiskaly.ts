@@ -4,7 +4,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import type { Fetch } from '../cloud/store.ts'
 import { AppError } from '../core/errors.ts'
 import { unixIso } from '../core/till.ts'
-import type { Tse, TseInfo, TseReply } from './tse.ts'
+import type { Begun, Tse, TseInfo, TseReply } from './tse.ts'
 
 export const FISKALY = 'https://kassensichv-middleware.fiskaly.com'
 /** Zugangsdaten und Kennungen. Alles liegt verschlüsselt auf dem Rechner. */
@@ -47,7 +47,7 @@ export class Fiskaly implements Tse {
   private json = async <T>(method: string, path: string, o?: Call): Promise<T> => (await this.call(method, path, o)).json() as Promise<T>
   private get tss(): string { return `/tss/${this.access.tss}` }
 
-  async start(id: string): Promise<{ tx: number; start: string }> {
+  async start(id: string): Promise<Begun> {
     const r = await this.json<TxReply>('PUT', `${this.tss}/tx/${id}`, { query: 'tx_revision=1', body: { state: 'ACTIVE', client_id: this.access.client } })
     return { tx: r.number, start: unixIso(r.time_start) }
   }
@@ -62,8 +62,8 @@ export class Fiskaly implements Tse {
     return { serial: t.serial_number, publicKey: t.public_key, algorithm: t.signature_algorithm, timeFormat: t.signature_timestamp_format, encoding: t.transaction_data_encoding, certificate: t.certificate, certId: t.bsi_certification_id ?? '', test: this.token!.test }
   }
   /** Mehr als zwölf Abfragen je Minute sind nicht erlaubt. */
-  async export(pause = this.local ? 50 : 6000): Promise<Uint8Array> {
-    const id = randomUUID(), path = `${this.tss}/export/${id}`
+  async export(): Promise<Uint8Array> {
+    const pause = this.local ? 50 : 6000, id = randomUUID(), path = `${this.tss}/export/${id}`
     await this.json('PUT', path, { body: {}, ms: 30_000 })
     for (let i = 0; i < 200; i++) {
       const { state } = await this.json<{ state: string }>('GET', path, { ms: 30_000 })

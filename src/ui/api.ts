@@ -22,14 +22,16 @@ window.neu?.onFlush(async () => { await Promise.allSettled([...pendingSaves].map
 export async function switchCompany(f: () => Promise<unknown>): Promise<void> { await Promise.allSettled([...pendingSaves].map((s) => s())); location.hash = '#/home'; await f() }
 
 const listeners = new Set<() => void>()
+/** Etwas hat sich ohne Aufruf von hier geändert, etwa eine Zahlung am Kartengerät. */
+export const changed = (): void => { for (const f of listeners) f() }
 export const onChange = (f: () => void): (() => void) => { listeners.add(f); return () => { listeners.delete(f) } }
-const READ = /^(state|meta|contacts|products|templates|docs|doc|docNew|docCheck|docPreview|docPartials|docNumberPreview|artifactBytes|dunnings|dunningPreview|dunningBytes|recurring|incoming|incomingGet|incomingBytes|validate|mail|mailTest\w+|mailDraft|dashboard|verify|numberPeek|docDeliveries|extras|extraSave|csvRead|cloud|cloudOpen|cloudFind|openExternal|showData|artifactSave|templateExport|bank|bankChoices|entries|entry|entryFile|entryFileSave|entryKnown|entryGaps|suppliers|entryFrom|entryWaiting|profit|profitExport|printers|labelDesigns|labelPreview|stock|stockMoves|stockArrivals|stockExport|saleTotals|saleDay|saleLines|saleQr|saleTop|times|timeOpen|timePreview|timeSheetSave|timeSheetPrint|timesExport|docSheets|measures|measure|measurePreview|measureSheetSave|measureSheetPrint|measureBillInfo|tillState|tillRows|tillClosings|tillNotice|tillStart|tillClear|tillClosingSave|tillClosingPrint|tillSlipSave|tillSlipPrint|tillExport)$/
+const READ = /^(state|tillFind|tillPins|tillPinsPrint|tillPinsSave|cardDevice|cardFind|cardTest|cardOp|cardPending|cardStop|cardClose|cardStart|cardSlipPrint|drawerOpen|meta|contacts|products|templates|docs|doc|docNew|docCheck|docPreview|docPartials|docNumberPreview|artifactBytes|dunnings|dunningPreview|dunningBytes|recurring|incoming|incomingGet|incomingBytes|validate|mail|mailTest\w+|mailDraft|dashboard|verify|numberPeek|docDeliveries|extras|extraSave|csvRead|cloud|cloudOpen|cloudFind|openExternal|showData|artifactSave|templateExport|bank|bankChoices|entries|entry|entryFile|entryFileSave|entryKnown|entryGaps|suppliers|entryFrom|entryWaiting|profit|profitExport|printers|labelDesigns|labelPreview|stock|stockMoves|stockArrivals|stockExport|saleTotals|saleDay|saleLines|saleQr|saleTop|times|timeOpen|timePreview|timeSheetSave|timeSheetPrint|timesExport|docSheets|measures|measure|measurePreview|measureSheetSave|measureSheetPrint|measureBillInfo|tillState|tillRows|tillClosings|tillNotice|tillStart|tillClear|tillClosingSave|tillClosingPrint|tillSlipSave|tillSlipPrint|tillExport)$/
 
 export const api = new Proxy({} as Client, {
   get: (_t, name: string) => async (...args: unknown[]) => {
     const r = await (window.neu ? window.neu.call(name, args) : http(name, args))
     if (!r.ok) throw new CallError(r.error)
-    if (!READ.test(name)) for (const f of listeners) f()
+    if (!READ.test(name)) changed()
     return r.value
   },
 })

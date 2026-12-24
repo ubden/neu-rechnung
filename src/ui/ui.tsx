@@ -133,10 +133,10 @@ export function Combo<T>({ value, onText, options, onPick, onCreate, placeholder
 // ---- Flächen ----
 export function Modal({ title, onClose, children, footer, wide }: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null), { t } = useT(), id = useId()
-  useLayoutEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); const f = [...d.querySelectorAll<HTMLInputElement>('.modal-body input:not([type=checkbox]), .modal-body textarea')]; (f.slice(0, 2).find((x) => !x.value) ?? f[0] ?? d.querySelector<HTMLElement>('footer .primary'))?.focus(); return () => d.close() }, [])
+  useLayoutEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); const f = [...d.querySelectorAll<HTMLInputElement>('.modal-body input:not([type=checkbox]), .modal-body textarea')]; (f.slice(0, 2).find((x) => !x.value) ?? f[0] ?? d.querySelector<HTMLElement>('footer .primary') ?? d).focus(); return () => d.close() }, [])
   // Enter in einem Feld löst die Hauptaktion aus.
   const enter = (e: React.KeyboardEvent) => { const x = e.target as HTMLInputElement; if (e.key === 'Enter' && x.tagName === 'INPUT' && x.type !== 'checkbox' && !e.defaultPrevented) ref.current?.querySelector<HTMLButtonElement>('footer .primary:not(:disabled)')?.click() }
-  return <dialog ref={ref} className={cx('modal', wide && 'wide')} aria-labelledby={id} onKeyDown={enter} onCancel={(e) => { e.preventDefault(); onClose() }} onMouseDown={(e) => { if (e.target === ref.current) onClose() }}>
+  return <dialog ref={ref} tabIndex={-1} className={cx('modal', wide && 'wide')} aria-labelledby={id} onKeyDown={enter} onCancel={(e) => { e.preventDefault(); onClose() }} onMouseDown={(e) => { if (e.target === ref.current) onClose() }}>
     <div className="modal-in"><header><h2 id={id}>{title}</h2><IconButton icon={X} label={t('close')} onClick={onClose} /></header><div className="modal-body">{children}</div>{footer && <footer>{footer}</footer>}</div>
   </dialog>
 }

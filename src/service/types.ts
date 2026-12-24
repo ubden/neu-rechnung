@@ -4,6 +4,8 @@ import type { ModuleId } from '../core/modules.ts'
 import type { CategoryId } from '../core/categories.ts'
 import type { Goods } from '../core/goods.ts'
 import type { CloudNotice } from './cloud.ts'
+import type { SaleInput } from './sale.ts'
+import type { CardStep } from '../devices/card.ts'
 import type { LabelPrefs } from '../core/labels.ts'
 import type { TimeEntry, TimeGroup } from '../core/worktime.ts'
 import type { MeasureData, OpeningRule } from '../core/measure.ts'
@@ -32,6 +34,8 @@ export interface Prefs {
   receiptPrint: boolean
   /** Zuletzt gewählte Drucker dieses Rechners */
   printers: { labels?: string; receipts?: string; documents?: string }
+  /** Kassenlade: öffnet bei Bargeld über den genannten oder den Bondrucker */
+  drawer: { on: boolean; printer?: string }
   /** Zuletzt gewähltes Etikett: Format, Entwurf und Feinabgleich in Millimetern */
   label: LabelPrefs
   /** Zuletzt gewählte Abrechnung von Arbeitszeiten und Abzugsregel im Aufmaß */
@@ -76,7 +80,7 @@ export interface IncomingDetail extends IncomingSummary { parsed: ParsedInvoice 
 export interface Recurring { id: number; name: string; interval: 'monthly' | 'quarterly' | 'halfyearly' | 'yearly'; anchor_day: number; next_date: string; end_date: string | null; active: number; data: DocData }
 /** Eine Firma im Programm. Jede hat ihre eigene Datenbank, eigene Einstellungen und eigene Sicherungen. */
 export interface CompanyInfo { id: string; name: string; active: boolean }
-export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; timer: Timer | null; /** Kasse eingeschaltet: `setup` ohne TSE, `ready` betriebsbereit */ till: 'setup' | 'ready' | null; companies: CompanyInfo[] }
+export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; timer: Timer | null; /** Kasse eingeschaltet: `setup` ohne TSE, `ready` betriebsbereit */ till: 'setup' | 'ready' | null; /** Angeschlossenes Kartengerät */ card: CardDevice['provider'] | null; companies: CompanyInfo[] }
 
 /** Laufende Zeitmessung. Sie steht in der Datenbank und übersteht einen Neustart. */
 export interface Timer { contactId: number | null; customer: string; project: string; activity: string; productId: number | null; note: string; person: string; rate: string; billable: boolean; at: string }
@@ -94,19 +98,33 @@ export interface MeasureBill { positions: { id: string; name: string; qty: strin
 
 /** Zeile im Warenkorb. Ohne Artikel braucht sie einen Namen, einen Endpreis und einen Steuersatz. */
 export interface SaleLine { productId?: number; name?: string; qty: string; gross?: string; discountPct?: string; taxCase?: TaxCase }
-export interface SaleResult { id: number; number: string; gross: string; paid: boolean; artifactId: number; /** GiroCode als Pfad in Modulen */ qr: { size: number; path: string } | null; kind: DocKind; paper: 'a4' | 80 | 58; email: string; /** Rückgeld, wenn bar bezahlt */ change?: string; /** Ohne Signatur der TSE entstanden */ outage?: boolean }
+export interface SaleResult { id: number; number: string; gross: string; paid: boolean; artifactId: number; /** GiroCode als Pfad in Modulen */ qr: { size: number; path: string } | null; kind: DocKind; paper: 'a4' | 80 | 58; email: string; /** Rückgeld, wenn bar bezahlt */ change?: string; /** Ohne Signatur der TSE entstanden */ outage?: boolean; /** `false`: Die Kassenlade ließ sich nicht öffnen */ drawer?: boolean }
 /** Verkauf aus Sicht der Rückgabe: `qty` ist die Menge, die noch zurückkommen kann. */
-export interface SaleLines { id: number; number: string; date: string; paid: boolean; pay: 'card' | 'transfer' | 'cash'; /** Rücknahme läuft über die Kasse */ till: boolean; lines: { id: string; name: string; unit: string; qty: string; sold: string; gross: string }[] }
+export interface SaleLines { id: number; number: string; date: string; paid: boolean; pay: 'card' | 'transfer' | 'cash'; /** Rücknahme läuft über die Kasse */ till: boolean; /** Das Kartengerät kann den Betrag zurückgeben */ card?: boolean; lines: { id: string; name: string; unit: string; qty: string; sold: string; gross: string }[] }
 export interface SaleDay { date: string; sales: { id: number; number: string; kind: DocKind; partner: string; gross: string; payment: 'card' | 'transfer' | 'cash'; payStatus: PayStatus }[]; total: string; /** Barzahlungen abzüglich Erstattungen */ cash: string; /** Kartenzahlungen abzüglich Erstattungen */ card: string; open: string }
+
+/** Angeschlossenes Kartengerät */
+export interface CardDevice { provider: 'zvt' | 'sumup'; name: string; host?: string; port?: number; /** Terminal-ID */ tid?: string; /** Das Gerät druckt nicht, der Kundenbeleg steht auf dem Beleg */ slips: boolean; /** Kassenschnitt mit dem Tagesabschluss */ close: boolean }
+export interface CardFound { host: string; port: number; tid?: string }
+export type CardInput = { kind: 'sale'; sale: SaleInput } | { kind: 'settle'; docId: number; amount: string } | { kind: 'cancel'; docId: number } | { kind: 'return'; docId: number; items: { line: string; qty: string }[]; restock: boolean }
+/** Vorgang am Kartengerät. `ask`: Ausgang unklar, der Verkäufer entscheidet. `stuck`: bezahlt, aber der Beleg ließ sich nicht schreiben. */
+export interface CardOp {
+  id: number; kind: 'sale' | 'settle' | 'cancel' | 'return'; /** Erstattungen negativ */ amount: string; state: 'run' | 'check' | 'ask' | 'book' | 'stuck' | 'done' | 'failed'; step: CardStep; /** Lässt sich gerade abbrechen */ stop: boolean; reason: string | null
+  /** Karte in Kurzform */ card: string; /** Der Kunde muss auf dem Händlerbeleg unterschreiben */ sign: boolean; slip: boolean; docId: number | null; /** Kassenbeleg einer bezahlten Rechnung */ nr: number | null; sale: SaleResult | null
+}
 
 /** Zustand der Kasse */
 export interface TillState {
   /** Eingeschaltet und mit einer TSE verbunden */ ready: boolean; register: string | null; /** Einrichten hat begonnen, ist aber nicht fertig */ started: boolean
-  tse: { serial: string; certId: string; test: boolean; since: string } | null
+  tse: { serial: string; certId: string; test: boolean; since: string; /** Gerät statt Cloud */ device: boolean; until: string | null; /** Das Zertifikat läuft in den nächsten 90 Tagen ab */ expires: boolean } | null
+  /** PUK und PINs warten darauf, dass der Nutzer sie aufbewahrt */ pins: boolean
   cash: string; /** Belege seit dem letzten Abschluss */ count: number; /** Der letzte Tag ist noch nicht abgeschlossen */ stale: boolean
   outage: { since: string; reason: string } | null; closings: number; hasData: boolean
   /** Privatentnahmen gibt es nur bei Einzelunternehmen und Personengesellschaften */ personal: boolean; expenses: boolean; vatFree: boolean
 }
+/** Gefundene TSE. `new`: noch nicht eingerichtet, `ready`: schon in Gebrauch, `missing`: Anschluss da, aber keine TSE darin */
+export interface EpsonFound { host: string; port: number; state: 'new' | 'ready' | 'dead' | 'missing'; serial: string; certId: string; until: string }
+export interface TillPins { puk?: string; admin: string; pin: string; serial: string; certId: string; register: string }
 export interface TillRow { nr: number; kind: BonKind; at: string; text: string; gross: string; cash: string; docId: number | null; number: string | null; storno: boolean; signed: boolean; /** Lässt sich hier zurücknehmen */ undo: boolean; /** Bereits zurückgenommen */ undone: boolean }
 export interface TillClosing { nr: number; day: string; at: string; first: number; last: number; cash: string; turnover: string; auto: boolean; difference: string }
 /** Angaben für die Mitteilung ans Finanzamt, je Kasse */

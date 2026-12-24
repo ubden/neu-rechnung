@@ -4,8 +4,10 @@ import { extname, join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, screen, session, shell, type FileFilter, type MenuItemConstructorOptions } from 'electron'
 import { AppError } from '../core/errors.ts'
+import { printRaw } from '../devices/raw.ts'
 import { toApiError, type Host } from '../service/api.ts'
 import { cloudAuto } from '../service/cloud.ts'
+import type { AppOptions } from '../service/app.ts'
 import { Companies } from '../service/companies.ts'
 import { ValidatorClient } from '../validation/client.ts'
 
@@ -16,6 +18,8 @@ const custom = arg('daten')
 if (custom) { mkdirSync(custom, { recursive: true }); app.setPath('userData', join(custom, 'Programm')) }
 // Nachgebaute TSE auf diesem Rechner, nur zum Testen. Ihre Belege tragen immer den Aufdruck „Testbeleg“.
 const tseUrl = /^http:\/\/127\.0\.0\.1:\d+$/.exec(arg('tse') ?? '')?.[0]
+// Nachgebaute Geräte auf diesem Rechner, nur zum Testen: --geraete=zvt:20007,epson:8009,sumup:5195
+const devices = arg('geraete') ? Object.fromEntries(arg('geraete')!.split(',').flatMap((x): [string, unknown][] => { const m = /^(zvt|epson|sumup):(\d{1,5})$/.exec(x); return m ? [[m[1], m[1] === 'sumup' ? `http://127.0.0.1:${m[2]}` : [Number(m[2])]]] : [] }).concat([['lan', false]])) as AppOptions['devices'] : undefined
 // Datumsfelder zeigen so überall TT.MM.JJJJ. Das passt für Deutsch und Türkisch.
 app.commandLine.appendSwitch('lang', 'de')
 protocol.registerSchemesAsPrivileged([{ scheme: 'neu', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
@@ -78,6 +82,7 @@ let printing: Promise<unknown> = Promise.resolve()
 const host: Host = {
   printers: async () => (await win!.webContents.getPrintersAsync()).map((p) => ({ name: p.name, label: p.displayName || p.name, isDefault: !!(p as { isDefault?: boolean }).isDefault })),
   print: (bytes, o) => { const job = printing.then(() => printPdf(bytes, o)); printing = job.catch(() => undefined); return job },
+  raw: (printer, bytes) => printRaw(printer, bytes),
   pickSave,
   saveFile: async (name, bytes) => { const p = await pickSave(name); if (p) writeFileSync(p, bytes); return p },
   pickOpen: async (kind) => { const r = await dialog.showOpenDialog(win!, { filters: filters(kind), properties: kind === 'invoice' ? ['openFile', 'multiSelections'] : ['openFile'] }); return r.canceled ? [] : r.filePaths },
@@ -183,7 +188,7 @@ else {
     const validator = new ValidatorClient(pathToFileURL(join(here, 'validator.mjs')), { rulesDir: join(resources, 'rules'), sefDir })
     try {
       mkdirSync(dataDir, { recursive: true })
-      service = new Companies({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets, tseUrl, fetch: (u, i) => session.fromPartition('cloud', { cache: false }).fetch(u, i) }, host)
+      service = new Companies({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets, tseUrl, devices, fetch: (u, i) => session.fromPartition('cloud', { cache: false }).fetch(u, i) }, host)
     } catch (e) {
       log(e)
       const newer = e instanceof AppError && e.code === 'db_newer'

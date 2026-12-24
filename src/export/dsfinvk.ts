@@ -52,7 +52,7 @@ function rows(c: ExportClosing, locate: Locate): Record<string, Row[]> {
     })
     for (const v of b.vat) add('Bonkopf_USt', { ...id, UST_SCHLUESSEL: v.key, BON_BRUTTO: v.gross, BON_NETTO: v.net, BON_UST: v.tax })
     if (b.type !== 'Beleg' || !b.pays.length) add('Bonkopf_Zahlarten', { ...id, ZAHLART_TYP: 'Keine', BASISWAEH_BETRAG: '0' })
-    else for (const x of b.pays) add('Bonkopf_Zahlarten', { ...id, ZAHLART_TYP: x.type, ZAHLART_NAME: x.name, BASISWAEH_BETRAG: x.amount })
+    else for (const x of b.pays) add('Bonkopf_Zahlarten', { ...id, ZAHLART_TYP: x.card ?? x.type, ZAHLART_NAME: x.name, BASISWAEH_BETRAG: x.amount })
     b.lines.forEach((l, i) => {
       const pos = { ...id, POS_ZEILE: i + 1 }
       add('Bonpos', { ...pos, ARTIKELTEXT: l.text, GV_TYP: l.gv, GV_NAME: l.name, INHAUS: '0', P_STORNO: '0', AGENTUR_ID: 0, ART_NR: l.articleNo, GTIN: l.gtin, WARENGR: l.group, WARENGR_ID: l.group, MENGE: l.qty, FAKTOR: 1, EINHEIT: l.unit, STK_BR: l.price })

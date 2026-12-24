@@ -144,7 +144,13 @@ export interface DocData {
   /** Rechnungskorrektur: Die Ware kommt zurück ins Lager. Ohne Angabe ja. */
   restock?: boolean
   till?: TillMark
+  /** Bestätigung des angeschlossenen Kartengeräts */
+  card?: CardNote
 }
+
+export interface SlipLine { text: string; center?: true }
+/** Kartenzahlung, wie das Gerät sie gemeldet hat. Die Kartennummer kommt schon verkürzt von dort. */
+export interface CardNote { brand?: string; kind?: 'giro' | 'credit' | 'other'; pan?: string; tid?: string; trace?: string; receipt?: string; at?: string; auth?: string; /** Auftrag ans Gerät, zu dem die Zahlung gehört */ op?: number; /** Kundenbeleg, wenn das Gerät keinen Drucker hat */ slip?: SlipLine[] }
 
 /** Angaben der Kasse auf einem Beleg. Sie entstehen beim Festschreiben und nur an der eingerichteten Kasse. */
 export interface TillMark {

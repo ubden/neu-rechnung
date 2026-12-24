@@ -20,6 +20,8 @@ import { checkImap, checkSmtp, fetchMail, mailDraft, mailSettings, saveMailSetti
 import { deleteRecurring, listRecurring, runRecurring, saveRecurring } from './recurring.ts'
 import type { ImportKind, Mapping } from '../core/csv.ts'
 import { importCsv, previewCsv } from './csvimport.ts'
+import { cardAnswer, cardCan, cardCheck, cardClose, cardConnect, cardConnectSumUp, cardDevice, cardFind, cardOff, cardOp, cardPending, cardSet, cardSlip, cardStart, cardStop, cardTest } from './cards.ts'
+import { drawerAfter, drawerOpen } from './drawer.ts'
 import { cloudConnect, cloudFind, cloudOff, cloudRelink, cloudRestore, cloudRun, cloudState, rescueFile, rescueSaved, type CloudInput } from './cloud.ts'
 import { addFiles, deleteFile, extraFile, getExtras, saveNote, setFileSend } from './extras.ts'
 import { deleteDesign, keepLabelPrefs, labels, listDesigns, saveDesign, type LabelRequest } from './labels.ts'
@@ -27,12 +29,12 @@ import { bestSellers, saleCancel, saleDay, saleDoc, saleLines, salePaid, saleQr,
 import { arrivals, arrivedOn, bookArrival, bookStock, countStock, onHand, stockExport, stockMoves, stockState, trackStock, undoMove, type Booking } from './stock.ts'
 import { billMeasure, deleteMeasure, getMeasure, listMeasures, measureBill, measureSheet, newMeasure, saveMeasure, type MeasureInvoice } from './measures.ts'
 import { billTimes, deleteTime, editTimer, openTimesFor, previewTimes, saveTime, startTimer, stopTimer, timesCsv, timeSheet, timesState, type TimeBill } from './times.ts'
-import { inTurn, tillClear, tillClose, tillClosings, tillMove, tillRetire, tillRetry, tillRows, tillSettle, tillSetup, tillStart, tillState, tillUndo } from './till.ts'
-import { closingPdf, slipPdf, tillExport, tillNotice } from './tillexport.ts'
+import { inTurn, tillClear, tillClose, tillClosings, tillEpson, tillFind, tillMove, tillPins, tillPinsDone, tillRetire, tillRetry, tillRows, tillSettle, tillSetup, tillStart, tillState, tillUnblock, tillUndo } from './till.ts'
+import { closingPdf, pinPdf, slipPdf, tillExport, tillNotice } from './tillexport.ts'
 import type { MeasureData } from '../core/measure.ts'
 import type { LabelDesign } from '../core/labels.ts'
 import { computeTotals } from '../core/calc.ts'
-import type { BankCreate, BankItem, EntryInput, MailSettings, Prefs, ProductRow, TillMove, TimeInput, Timer } from './types.ts'
+import type { BankCreate, BankItem, CardInput, EntryInput, MailSettings, Prefs, ProductRow, TillMove, TimeInput, Timer } from './types.ts'
 
 /** Was die Umgebung bereitstellt: Dateidialoge und das Öffnen von Links. */
 export interface Host {
@@ -46,12 +48,14 @@ export interface Host {
   printers(): Promise<PrinterInfo[]>
   /** Druckt ein PDF in Originalgröße. Ohne Drucker fragt das Betriebssystem. `false` heißt: abgebrochen. Maße in Millimetern. */
   print(bytes: Uint8Array, o: { printer?: string; width: number; height: number }): Promise<boolean>
+  /** Schickt Bytes ungefiltert an einen Drucker, für die Kassenlade */
+  raw(printer: string, bytes: Uint8Array): Promise<void>
 }
 export interface PrinterInfo { name: string; label: string; isDefault: boolean }
 type PrintUse = keyof Prefs['printers']
 /** Seitengröße der ersten Seite in Millimetern */
 const paperOf = (pdf: Uint8Array): { width: number; height: number } => { const x = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(Buffer.from(pdf).toString('latin1')); return x ? { width: Number(x[1]) / 2.834645669, height: Number(x[2]) / 2.834645669 } : { width: 210, height: 297 } }
-const LINKS = /^https:\/\/(hub\.fiskaly\.com|www\.elster\.de|github\.com|www\.gesetze-im-internet\.de|www\.bundesbank\.de|e-rechnung-bund\.de|xeinkauf\.de|www\.datev\.de|docs\.(hetzner|ionos|ovhcloud|wasabi)\.com|docs\.aws\.amazon\.com)\//
+const LINKS = /^https:\/\/(hub\.fiskaly\.com|www\.elster\.de|github\.com|www\.gesetze-im-internet\.de|www\.bundesbank\.de|e-rechnung-bund\.de|xeinkauf\.de|www\.datev\.de|docs\.(hetzner|ionos|ovhcloud|wasabi)\.com|docs\.aws\.amazon\.com|me\.sumup\.com|www\.epson\.de)\//
 
 /** Vollständige Schnittstelle zwischen Oberfläche und Dienst. Nur diese Namen sind von außen aufrufbar. */
 export function createApi(app: App, host: Host, hub?: Companies) {
@@ -61,6 +65,9 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     if (ok && (printer || undefined) !== known[use]) app.savePrefs({ printers: { ...known, [use]: printer || undefined } })
     return ok
   }
+  /** Führt einen Vorgang an der Kasse aus und öffnet danach die Lade, falls Bargeld dabei war. Fehler der Lade halten ihn nicht auf. */
+  const cashNr = async (run: Promise<number>) => { const nr = await run; void drawerAfter(app, host, { nr }).catch(() => undefined); return nr }
+  const cashDoc = async (run: Promise<number>) => { const doc = await run; void drawerAfter(app, host, { doc }).catch(() => undefined); return doc }
   const rescue = async () => { const [p] = await host.pickOpen('rescue'); return p ? readFileSync(p, 'utf8') : null }
   return {
     state: () => ({ ...app.state(), companies: hub?.list() ?? [] }),
@@ -131,7 +138,7 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     stockExport: async (until: string | null, as: 'pdf' | 'csv' | 'count') => file(await stockExport(app, until, as)),
 
     saleTotals: (x: SaleInput) => { const d = saleDoc(app, x), t = computeTotals(d); return { gross: t.gross, lines: d.lines.map((l, i) => ({ name: l.name, gross: t.lines[i].gross ?? '0.00' })), groups: t.groups, needsCustomer: d.kind !== 'small' && !d.partner.name } },
-    sell: (x: SaleInput) => sell(app, x), salePaid: (id: number) => salePaid(app, id), saleCancel: (id: number) => saleCancel(app, id), saleReturn: (id: number, items: { line: string; qty: string }[], o: Parameters<typeof saleReturn>[3]) => saleReturn(app, id, items, o), saleLines: (id: number) => saleLines(app, id), saleDay: (date: string) => saleDay(app, date), saleQr: (id: number) => saleQr(app, id), saleTop: () => bestSellers(app),
+    sell: async (x: SaleInput) => { const s = await sell(app, x); return { ...s, drawer: await drawerAfter(app, host, { doc: s.id }) } }, salePaid: (id: number) => salePaid(app, id), saleCancel: (id: number) => cashDoc(saleCancel(app, id)), saleReturn: async (id: number, items: { line: string; qty: string }[], o: Parameters<typeof saleReturn>[3]) => { const s = await saleReturn(app, id, items, o); return { ...s, drawer: await drawerAfter(app, host, { doc: s.id }) } }, saleLines: (id: number) => ({ ...saleLines(app, id), card: cardCan(app, id) }), saleDay: (date: string) => saleDay(app, date), saleQr: (id: number) => saleQr(app, id), saleTop: () => bestSellers(app),
 
     times: (f?: Parameters<typeof timesState>[1]) => timesState(app, f), timeSave: (x: TimeInput) => saveTime(app, x), timeDelete: (id: number) => deleteTime(app, id), timeOpen: (contactId: number | null, name: string) => openTimesFor(app, contactId, name),
     timerStart: (x: Partial<Timer>) => startTimer(app, x), timerStop: () => stopTimer(app), timerEdit: (x: Partial<Timer>) => editTimer(app, x),
@@ -145,12 +152,16 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     measureBillInfo: (id: number) => measureBill(app, id), measureBill: (id: number, x: MeasureInvoice) => billMeasure(app, id, x),
 
     tillState: () => tillState(app), tillRows: (closing?: number | null) => tillRows(app, closing), tillClosings: () => tillClosings(app), tillNotice: () => tillNotice(app),
-    tillSetup: (key: string, secret: string) => tillSetup(app, key, secret), tillRetry: () => tillRetry(app), tillRetire: () => tillRetire(app),
+    tillSetup: (key: string, secret: string) => tillSetup(app, key, secret), tillFind: () => tillFind(app), tillEpson: (x: Parameters<typeof tillEpson>[1]) => tillEpson(app, x), tillPins: () => tillPins(app), tillPinsDone: () => tillPinsDone(app), tillUnblock: (puk: string) => tillUnblock(app, puk),
+    tillPinsPrint: async (printer?: string | null) => print((await pinPdf(app)).bytes, 'documents', printer), tillPinsSave: async () => { const p = await pinPdf(app); return host.saveFile(p.name, p.bytes) }, tillRetry: () => tillRetry(app), tillRetire: () => tillRetire(app),
     tillStart: () => tillStart(app), tillClear: (x: SaleInput | null) => tillClear(app, x?.lines.length ? saleDoc(app, x) : null),
-    tillMove: (x: TillMove) => tillMove(app, x), tillUndo: (nr: number) => tillUndo(app, nr), tillSettle: (docId: number, amount: string) => tillSettle(app, docId, amount), tillClose: (x: Parameters<typeof tillClose>[1]) => tillClose(app, x),
+    tillMove: (x: TillMove) => cashNr(tillMove(app, x)), tillUndo: (nr: number) => cashNr(tillUndo(app, nr)), tillSettle: (docId: number, amount: string) => cashNr(tillSettle(app, docId, amount)), drawerOpen: () => drawerOpen(app, host), tillClose: (x: Parameters<typeof tillClose>[1]) => tillClose(app, x),
     tillClosingSave: async (nr: number) => file(await closingPdf(app, nr)), tillClosingPrint: async (nr: number, printer?: string | null) => print((await closingPdf(app, nr)).bytes, 'documents', printer),
     tillSlipSave: async (nr: number) => file(await slipPdf(app, nr)), tillSlipPrint: async (nr: number, printer?: string | null) => print((await slipPdf(app, nr)).bytes, 'receipts', printer),
-    tillExport: async (from: string, to: string, tse: boolean) => { const r = await tillExport(app, from, to, tse); return { path: await host.saveFile(r.name, r.zip), count: r.count, tse: r.tse } },
+    tillExport: async (from: string, to: string, tse: boolean, pin?: string) => { const r = await tillExport(app, from, to, tse, pin); return { path: await host.saveFile(r.name, r.zip), count: r.count, tse: r.tse } },
+
+    cardDevice: () => cardDevice(app), cardFind: () => cardFind(app), cardConnect: (x: { host: string; port: number; password?: string }) => cardConnect(app, x), cardConnectSumUp: (key: string, code: string) => cardConnectSumUp(app, key, code), cardSet: (x: { slips?: boolean; close?: boolean }) => cardSet(app, x), cardOff: () => cardOff(app), cardTest: () => cardTest(app), cardClose: (auto?: boolean) => cardClose(app, auto),
+    cardStart: (x: CardInput) => cardStart(app, x), cardOp: (id: number) => cardOp(app, id), cardPending: () => cardPending(app), cardStop: (id: number) => cardStop(app, id), cardCheck: (id: number) => cardCheck(app, id), cardAnswer: (id: number, ok: boolean) => cardAnswer(app, id, ok), cardSlipPrint: async (id: number, merchant: boolean, printer?: string | null) => print((await cardSlip(app, id, merchant)).bytes, 'receipts', printer),
 
     dashboard: () => app.dashboard(), verify: () => app.db.verify(),
     backup: async () => { const p = await host.pickSave(`neu-rechnung-${localToday()}.nrbackup`); if (p) app.backup(p); return p },

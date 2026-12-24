@@ -7,7 +7,7 @@ import { TAX } from '../core/tax.ts'
 import { unitLabel } from '../core/units.ts'
 import { giroForDocument } from '../einvoice/girocode.ts'
 import { termsText } from '../einvoice/model.ts'
-import { eur, roll, rollPays, rollTill } from './roll.ts'
+import { eur, roll, rollCard, rollPays, rollTill } from './roll.ts'
 
 const num = (v: string, min?: number, max?: number) => fmtNum(v, min, max).replace('-', '\u2212')
 
@@ -43,6 +43,7 @@ export async function renderReceipt(inp: { data: DocData; company: Company; numb
     for (const n of new Set(d.lines.map((l) => (l.taxCase === 'E4' && d.exemptionText ? d.exemptionText : TAX[l.taxCase].noteDe)).filter(Boolean))) { r.y += 2; line(n!, { size: fs - 0.5 }) }
     rule()
     if (d.till?.pays.length) rollPays(r, d.till); else line(termsText(d, payable), { f: 'S' })
+    if (d.card) rollCard(r, d.card)
     if (giro) {
       r.y += 6
       r.qr(giro)

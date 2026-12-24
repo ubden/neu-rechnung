@@ -2,7 +2,7 @@
  * Kassenbelege nach DSFinV-K 2.4: Steuerschlüssel, Vorgangsdaten für die TSE, Prüfwert als QR-Code und Summen für den Tagesabschluss.
  * Reine Rechenregeln ohne Datenbank und Netz.
  */
-import type { DocData, TaxCase, TillMark } from './types.ts'
+import type { CardNote, DocData, TaxCase, TillMark } from './types.ts'
 import { computeTotals, dec, lineGross, m2, plain, r2, taxIn } from './calc.ts'
 import { unitLabel } from './units.ts'
 
@@ -20,13 +20,14 @@ export interface BonLine {
   vat: VatPart[]; articleNo?: string; gtin?: string; group?: string
   /** Grundpreis und Rabatt, wenn der Betrag der Zeile schon ermäßigt ist */ parts?: ({ type: 'base_amount' | 'discount' } & VatPart)[]
 }
-export interface BonPay { type: 'Bar' | 'Unbar'; name: string; amount: string }
+export interface BonPay { type: 'Bar' | 'Unbar'; name: string; amount: string; /** Genauere Zahlungsart der DSFinV-K, bekannt nur bei angeschlossenem Kartengerät */ card?: 'ECKarte' | 'Kreditkarte' }
 /** Bezug auf einen früheren Bon dieser Kasse oder auf eine Rechnung, die nicht an der Kasse entstand */
 export interface BonRef { bon?: number; invoice?: string }
 export interface BonPartner { name: string; id?: string; street?: string; zip?: string; city?: string; country?: string; vatId?: string; isPrivate?: boolean }
 export interface Bon {
   type: 'Beleg' | 'AVBelegabbruch'; kind: BonKind; storno?: boolean; start: string; end: string; operator: string; gross: string
   lines: BonLine[]; vat: VatPart[]; pays: BonPay[]; refs: BonRef[]; partner?: BonPartner; note?: string; /** Nummer des Belegs, den der Kunde bekommt */ number?: string
+  /** Kartenzahlung zu einem Vorgang ohne eigenen Beleg */ card?: CardNote
   /** Programmversion. Wechselt sie, gehört ein Abschluss dazwischen, weil sie zu den Stammdaten zählt. */ sw: string
 }
 /** Was die TSE zu einem Vorgang geliefert hat. Ohne Signatur steht in `error`, warum sie fehlt. */
@@ -120,7 +121,7 @@ export function closingSums(list: { bon: Bon; signed: boolean }[]): TillSums {
   const real = list.filter((x) => x.bon.type === 'Beleg').map((x) => x.bon), cases = new Map<string, GvSum>(), pays = new Map<string, PaySum>()
   for (const b of real) {
     for (const l of b.lines) for (const v of l.vat) { const k = `${l.gv}|${l.name ?? ''}|${v.key}`, x = cases.get(k); cases.set(k, x ? { ...x, gross: sum([x.gross, v.gross]), net: sum([x.net, v.net]), tax: sum([x.tax, v.tax]) } : { gv: l.gv, name: l.name ?? '', ...v }) }
-    for (const p of b.pays) { const k = `${p.type}|${p.name}`, x = pays.get(k); pays.set(k, { type: p.type, name: p.name, amount: sum([x?.amount ?? '0', p.amount]) }) }
+    for (const p of b.pays) { const type = p.card ?? p.type, k = `${type}|${p.name}`, x = pays.get(k); pays.set(k, { type, name: p.name, amount: sum([x?.amount ?? '0', p.amount]) }) }
   }
   const all = [...cases.values()], paid = [...pays.values()].sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name)), sold = all.filter((c) => SALES.has(c.gv)), n = (f: (b: Bon) => boolean) => real.filter(f).length
   return {

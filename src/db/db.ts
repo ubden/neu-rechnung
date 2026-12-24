@@ -170,6 +170,17 @@ export const MIGRATIONS: string[] = [
   CREATE TRIGGER till_outages_locked_u BEFORE UPDATE ON till_outages WHEN OLD.to_at IS NOT NULL OR NEW.from_at <> OLD.from_at OR NEW.reason <> OLD.reason BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   CREATE TRIGGER till_outages_locked_d BEFORE DELETE ON till_outages BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   `,
+  `
+  -- Aufträge an das Kartengerät. Die Zeile entsteht, bevor etwas hinausgeht, damit nach einem Absturz klar ist, was noch zu klären ist.
+  CREATE TABLE card_ops (
+    id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('sale','settle','cancel','return')), provider TEXT NOT NULL, amount TEXT NOT NULL, state TEXT NOT NULL CHECK (state IN ('open','approved','unknown','paid','booked','failed')),
+    task TEXT NOT NULL, sent INTEGER NOT NULL DEFAULT 0, ref TEXT, result TEXT, reason TEXT, doc_id INTEGER REFERENCES documents(id), till_receipt INTEGER REFERENCES till_receipts(id), created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX card_ops_doc ON card_ops(doc_id) WHERE doc_id IS NOT NULL;
+  CREATE TRIGGER card_ops_one BEFORE INSERT ON card_ops WHEN EXISTS (SELECT 1 FROM card_ops WHERE state NOT IN ('booked','failed')) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER card_ops_locked_u BEFORE UPDATE ON card_ops WHEN OLD.state IN ('booked','failed') OR NEW.id <> OLD.id OR NEW.kind <> OLD.kind OR NEW.provider <> OLD.provider OR NEW.amount <> OLD.amount OR NEW.created_at <> OLD.created_at BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER card_ops_locked_d BEFORE DELETE ON card_ops BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  `,
 ]
 const APP_ID = 0x4e527231 // "NRr1"
 

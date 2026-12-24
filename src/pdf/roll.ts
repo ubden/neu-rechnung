@@ -1,7 +1,8 @@
 import { join } from 'node:path'
 import PDFDocument from 'pdfkit'
 import QRCode from 'qrcode'
-import type { Company, TillMark } from '../core/types.ts'
+import { cardRows, slipPair } from '../core/card.ts'
+import type { CardNote, Company, SlipLine, TillMark } from '../core/types.ts'
 import { fmtEur } from '../core/format.ts'
 import { TEST_NOTE, tillText } from '../core/till.ts'
 import { fontFile } from './render.ts'
@@ -65,6 +66,15 @@ export async function roll(o: { paper: 80 | 58 | 'a4'; title: string; author: st
 export function rollPays(r: Roll, t: TillMark): void {
   for (const p of t.pays) r.pair(p.name, eur(p.amount), { f: 'S' })
   if (t.given) { r.pair('Gegeben', eur(t.given)); r.pair('Rückgeld', eur(t.change!)) }
+}
+/** Kartenzahlung: der Kundenbeleg des Geräts oder, wenn es selbst druckt, eine kurze Angabe */
+export function rollCard(r: Roll, c: CardNote): void {
+  if (!c.slip?.length) { r.y += 1; for (const l of cardRows(c)) r.line(l, { size: r.fs - 1 }); return }
+  r.rule()
+  rollSlip(r, c.slip)
+}
+export function rollSlip(r: Roll, lines: SlipLine[]): void {
+  for (const l of lines) { const p = l.center ? undefined : slipPair(l.text); if (!l.text) r.y += 4; else if (p) r.pair(...p, { size: r.fs - 0.5 }); else r.line(l.text.replace(/\s{2,}/g, ' '), { size: r.fs - 0.5, ...(l.center ? { align: 'center' } : {}) }) }
 }
 /** Angaben nach § 6 KassenSichV. Der QR-Code enthält Prüfwert, Signaturzähler und Seriennummer der TSE. */
 export function rollTill(r: Roll, t: TillMark): void {

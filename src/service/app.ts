@@ -26,8 +26,9 @@ import { lowCount, moveForDoc, shortages } from './stock.ts'
 import { dropPayment, putPayment } from './entries.ts'
 import type { Fetch, SyncFolder } from '../cloud/store.ts'
 import { cloudNotice } from './cloud.ts'
+import { cardDevice } from './cards.ts'
 import { followUp, type SourceDoc } from './followup.ts'
-import { beforeCompany, beforePrefs, tillFlag, tillReady } from './till.ts'
+import { beforeCompany, beforePrefs, tillFlag, tillForget, tillReady } from './till.ts'
 import { timer } from './times.ts'
 import { copyWork, releaseLines, worksheets, workState } from './work.ts'
 import { formatNumber, sequenceKey, validFormat } from './numbering.ts'
@@ -46,6 +47,8 @@ export interface AppOptions {
   validate(bytes: Uint8Array, name?: string): Promise<ValidationResult>
   /** Nachgebaute TSE auf diesem Rechner, nur zum Entwickeln und Testen. Ihre Belege tragen immer den Aufdruck „Test“. */
   tseUrl?: string
+  /** Nachgebaute Geräte auf diesem Rechner, nur zum Entwickeln und Testen: Anschlüsse von Kartengerät und Epson-Dienst, Adresse der SumUp-Schnittstelle. Das eigene Netz bleibt dabei unberührt. */
+  devices?: { zvt?: number[]; epson?: number[]; sumup?: string; lan?: false }
 }
 /** Ergänzt einen Beleg beim Festschreiben. `patch` läuft vor dem Erzeugen der Dateien, `commit` in derselben Transaktion wie der Beleg. */
 export interface FinalHook { patch(number: string): Promise<Partial<DocData>>; commit(id: number, number: string): void }
@@ -62,7 +65,7 @@ export class App {
     mkdirSync(opt.dataDir, { recursive: true })
     this.db = new Db(join(opt.dataDir, 'neu-rechnung.db'))
   }
-  close(): void { this.db.raw.close() }
+  close(): void { tillForget(this); this.db.raw.close() }
 
   /** Reiht Vorgänge auf, die Nummern vergeben. So entsteht nie eine Lücke oder doppelte Nummer. */
   lock<T>(fn: () => Promise<T>): Promise<T> {
@@ -82,7 +85,7 @@ export class App {
   state(): AppState {
     const company = this.setting<Company>('company') ?? null
     const n = (s: string) => Number(this.db.get<{ n: number }>(s)!.n), prefs = this.prefs()
-    return { setup: !!company, company, cloud: cloudNotice(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, timer: timer(this), till: tillFlag(this), companies: [] }
+    return { setup: !!company, company, cloud: cloudNotice(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, timer: timer(this), till: tillFlag(this), card: cardDevice(this)?.provider ?? null, companies: [] }
   }
   saveCompany(c: Company): Company {
     if (!c.name?.trim()) throw new AppError('required', 'name')

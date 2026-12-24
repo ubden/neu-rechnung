@@ -104,16 +104,18 @@ Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die
 
 [Nur ausfüllen, wenn das Modul „Kasse mit Bargeld“ eingeschaltet ist.]
 
-1. Die Kasse mit der Seriennummer [Kasse → Finanzamt] steht in [Betriebsstätte]. Sie ist seit [Datum] in Betrieb und mit der Cloud-TSE von fiskaly verbunden [Seriennummer und Zertifizierungs-ID, Kasse → Finanzamt]. Der Vertrag liegt in [Ablage].
+1. Die Kasse mit der Seriennummer [Kasse → Finanzamt] steht in [Betriebsstätte]. Sie ist seit [Datum] in Betrieb und mit einer TSE verbunden [Cloud-TSE von fiskaly / TSE von Epson als USB-Stick / TSE von Epson im Bondrucker, Seriennummer und Zertifizierungs-ID, Kasse → Finanzamt]. [Der Vertrag liegt in Ablage.] [Bei der TSE von Epson: Das PIN-Blatt mit PUK und Admin-PIN liegt in Ablage, Zugriff haben Personen. Das Zertifikat gilt bis Datum.]
 2. [Person] hat die Kasse am [Datum] über Mein ELSTER beim Finanzamt gemeldet (§ 146a Abs. 4 AO, innerhalb eines Monats). Die Außerbetriebnahme wird ebenso gemeldet.
 3. Kassieren dürfen [Personen]. Mit dem ersten Artikel im Warenkorb beginnt der Vorgang bei der TSE, mit der Zahlung endet er. Auch abgebrochene Vorgänge werden aufgezeichnet. Bar- und Kartenzahlungen, Rückgaben, Stornos, Barausgaben, Einlagen und Entnahmen bekommen jeweils einen fortlaufenden Kassenbeleg.
 4. Jeder Kunde bekommt einen Beleg, auf Papier oder [mit seiner Zustimmung] elektronisch (§ 146a Abs. 2 AO).
 5. Kassenbelege lassen sich nicht ändern oder löschen. Zurückgenommen wird mit einem Gegenbeleg, der auf den ersten verweist.
 6. [Person] zählt das Bargeld [täglich] und schließt den Tag ab. Eine Differenz bucht das Programm als eigenen Beleg. [Zählprotokolle liegen in Ablage.] Einen vergessenen Tag schließt das Programm vor dem nächsten Vorgang ab, dann ohne Zählung.
 7. Fällt die TSE aus, wird weiter kassiert. Das Programm hält Beginn, Ende und Grund fest, die Belege tragen einen Hinweis. [Person] behebt die Ursache unverzüglich.
-8. Zum Prüfen stellt das Unternehmen den Export nach DSFinV-K (Version 2.4) mit den Daten der TSE bereit (Kasse → Finanzamt). [Person] erzeugt ihn zusätzlich [monatlich] und legt ihn in [Ablage] ab, weil die TSE ihre Daten beim Anbieter hält.
+8. Zum Prüfen stellt das Unternehmen den Export nach DSFinV-K (Version 2.4) mit den Daten der TSE bereit (Kasse → Finanzamt). [Person] erzeugt ihn zusätzlich [monatlich] und legt ihn in [Ablage] ab, weil die TSE ihre Daten beim Anbieter oder im Gerät hält. [Bei der TSE von Epson: Vor einem Austausch wird der Export mit den TSE-Daten erzeugt, die alte TSE wird aufbewahrt.]
 9. Eine Kasse mit Testzugang dient nur zum Üben. Ihre Belege tragen den Aufdruck „Testbeleg“ und gehören nicht in die Buchführung.
 10. Bücher und Aufzeichnungen werden zehn Jahre aufbewahrt, Buchungsbelege acht Jahre (§ 147 Abs. 3 AO).
+11. [Mit Kartengerät: Das Kartengerät (Anbieter, Terminal-ID) ist mit dem Programm verbunden. Der Beleg entsteht erst, wenn das Gerät die Zahlung bestätigt. Bleibt der Ausgang nach einem Verbindungsabbruch offen, prüft Person Anzeige oder Kartenbeleg und entscheidet im Programm, das Protokoll hält das fest. Die Kartenumsätze werden täglich mit dem Kassenschnitt des Geräts abgeglichen.]
+12. [Mit Kassenlade: Sie öffnet sich bei Bargeldvorgängen. Jedes Öffnen von Hand steht im Protokoll.]
 
 ## 14. Änderungen
 

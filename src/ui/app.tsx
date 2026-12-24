@@ -4,6 +4,7 @@ import type { DocKind } from '../core/types.ts'
 import type { ModuleId } from '../core/modules.ts'
 import type { AppState } from '../service/types.ts'
 import { api, onChange, switchCompany } from './api.ts'
+import { PendingCard } from './card.tsx'
 import { Button, cx, Logo, Menu, ToastHost, useToast } from './ui.tsx'
 import { LangCtx, useT, type Key, type Lang } from './i18n/index.ts'
 import { KindPicker } from './pages/kinds.tsx'
@@ -69,11 +70,12 @@ function Shell({ state, reload }: { state: AppState; reload: () => void }) {
       {state.timer && <TimerBar timer={state.timer} go={go} />}
       <nav>{nav.map((g) => <section key={g.h}><h2>{t(g.h)}</h2>{g.items.map((i) => <button key={i.page} type="button" className={cx(route.page === i.page && 'on')} aria-current={route.page === i.page ? 'page' : undefined} onClick={() => go({ page: i.page })}><i.icon size={17} aria-hidden />{t(i.label)}{!!i.count && <span className={cx('count', i.bad && 'bad')}>{i.count}</span>}</button>)}</section>)}</nav>
     </aside>
+    <div className="stage">{state.card && <PendingCard state={state} />}
     <main key={`${route.page}/${route.id ?? ''}`}>
       {route.page === 'docs' ? <DocList {...p} mode="invoices" onNew={(k) => void create(k)} /> : route.page === 'quotes' ? <DocList {...p} mode="quotes" onNew={(k) => void create(k)} />
         : route.page === 'doc' && route.id !== undefined ? <DocPage {...p} id={route.id} /> : route.page === 'inbox' ? <InboxPage {...p} id={route.id} /> : route.page === 'check' ? <CheckPage {...p} /> : route.page === 'bank' ? <BankPage {...p} /> : route.page === 'expenses' ? <ExpensesPage tab={route.tab} /> : route.page === 'profit' ? <ProfitPage go={go} /> : route.page === 'contacts' ? <Contacts /> : route.page === 'products' ? <Products state={state} /> : route.page === 'stock' ? <StockPage {...p} /> : route.page === 'labels' ? <LabelsPage state={state} /> : route.page === 'sale' ? <SalePage {...p} tab={route.tab} /> : route.page === 'time' ? <TimesPage {...p} id={route.id} /> : route.page === 'measure' ? <MeasurePage {...p} id={route.id} />
         : route.page === 'till' ? <TillPage {...p} tab={route.tab} /> : route.page === 'open' ? <OpenItems {...p} /> : route.page === 'recurring' ? <RecurringPage {...p} /> : route.page === 'templates' ? <Templates {...p} /> : route.page === 'export' ? <ExportPage {...p} /> : route.page === 'settings' ? <SettingsPage {...p} tab={route.tab} /> : <Home {...p} onNew={() => void create('invoice')} onOther={() => setPicker(true)} />}
-    </main>
+    </main></div>
     {picker && <KindPicker modules={state.prefs.modules} onClose={() => setPicker(false)} onCreate={(k) => { setPicker(false); void create(k) }} onOpen={(id) => { setPicker(false); go({ page: 'doc', id }) }} />}
   </div>
 }

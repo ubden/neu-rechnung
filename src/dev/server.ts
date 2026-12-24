@@ -17,6 +17,8 @@ const options = {
   dataDir: data, fontsDir: join(root, 'resources/fonts'), validate: (b: Uint8Array, n?: string) => validator.validate(b, n),
   // Im Entwicklungsmodus spricht die Kasse nur mit der nachgebauten TSE aus scripts/dev-tse.ts.
   tseUrl: process.env.NR_TSE ?? 'http://127.0.0.1:5198',
+  // Dasselbe gilt für Kartengeräte und USB-TSE: nur die Nachbauten aus scripts/dev-devices.ts.
+  devices: { zvt: [5196], epson: [5194], sumup: 'http://127.0.0.1:5195', lan: false as const },
   // Kein Schutz, nur für Testwerte. Das fertige Programm nutzt den Schlüsselspeicher des Betriebssystems.
   secrets: { encrypt: async (s: string) => `dev:${Buffer.from(s).toString('base64')}`, decrypt: async (s: string) => Buffer.from(s.slice(4), 'base64').toString() },
 }
@@ -28,7 +30,8 @@ const host: Host = {
   pickDir: async () => out,
   openExternal: async (url) => console.log('openExternal', url),
   showFolder: async (p) => console.log('showFolder', p),
-  printers: async () => [{ name: 'dev-a4', label: 'Testdrucker A4', isDefault: true }, { name: 'dev-label', label: 'Testdrucker Etiketten', isDefault: false }],
+  printers: async () => [{ name: 'dev-a4', label: 'Testdrucker A4', isDefault: true }, { name: 'dev-label', label: 'Testdrucker Etiketten', isDefault: false }, { name: 'dev-bon', label: 'Testdrucker Bon', isDefault: false }],
+  raw: async (printer, bytes) => { console.log('Rohdaten an', printer, Buffer.from(bytes).toString('hex')) },
   print: async (bytes, o) => { writeFileSync(join(out, `druck-${o.printer ?? 'dialog'}-${Math.round(o.width)}x${Math.round(o.height)}.pdf`), bytes); return true },
 }
 const hub = new Companies(options, host)

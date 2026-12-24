@@ -11,6 +11,10 @@ files:
   - '!node_modules/**/*.{map,ts,mts,cts,flow}'
   - '!node_modules/**/{README,CHANGELOG,HISTORY,readme,changelog,history}*'
   - '!node_modules/pdfkit/js/pdfkit.standalone.js'
+  # koffi (Kassenlade): nur das fertige Modul, nicht der C-Quelltext. Die .js-Dateien in src/koffi/src werden gebraucht.
+  - '!node_modules/koffi/{vendor,lib,doc}/**'
+  - '!node_modules/koffi/{cnoke.cjs,src/koffi/CMakeLists.txt}'
+  - '!node_modules/{koffi,@koromix}/**/*.{cc,hh,S,asm,inc,def,lib}'
 extraResources:
   - { from: resources, to: '.', filter: ['fonts/**', 'rules/**', 'icon.png'] }
   - { from: build/sef, to: sef }

@@ -12,6 +12,7 @@ import { TAX } from '../core/tax.ts'
 import { unitLabel } from '../core/units.ts'
 import { giroForDocument, giroPayload } from '../einvoice/girocode.ts'
 import { laborNote } from '../core/labor.ts'
+import { cardRows } from '../core/card.ts'
 import { TEST_NOTE, tillText } from '../core/till.ts'
 import { RETENTION_NOTE, termsText } from '../einvoice/model.ts'
 import type { Block, Template } from './template.ts'
@@ -356,6 +357,13 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
   }
   for (const b of t.blocks) blocks[b]()
   // Kassenangaben sind Pflicht (§ 6 KassenSichV) und stehen deshalb unabhängig von der Vorlage auf dem Beleg.
+  if (d.card && !dunning) {
+    const rows = d.card.slip?.length ? d.card.slip.map((l) => l.text.replace(/\s{2,}/g, '  ')).filter(Boolean) : cardRows(d.card)
+    space(rows.length * 11 + 8)
+    let ty = y + 4
+    for (const l of rows) ty += text(l, left, ty, { size: fs - 1, width, num: true }) + 1.5
+    y = ty + mm(2)
+  }
   if (d.till && !dunning) {
     const k = d.till, size = k.qr ? mm(34) : 0, tx = left + (size ? size + mm(5) : 0), tw = width - (tx - left), rows = [...k.pays.map((p) => `${p.name} ${eur(p.amount)}`), ...(k.given ? [`Gegeben ${eur(k.given)}, Rückgeld ${eur(k.change!)}`] : []), ...tillText(k)]
     space(Math.max(size, rows.length * 12) + (k.test ? 18 : 4) + 8)
