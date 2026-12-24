@@ -30,3 +30,20 @@ export function PdfView({ bytes, maxPages = 20, className }: { bytes?: Uint8Arra
   }, [bytes, width, maxPages])
   return <div ref={host} className={cx('pdf', className)} />
 }
+/** Textzeilen eines PDF in Lesereihenfolge. Ein eingescanntes Bild enthält keine. */
+export async function pdfLines(bytes: Uint8Array, maxPages = 5): Promise<string[]> {
+  const task = pdfjs.getDocument({ data: bytes.slice(), worker, enableXfa: false }), out: string[] = []
+  try {
+    const doc = await task.promise
+    for (let i = 1; i <= Math.min(doc.numPages, maxPages); i++) {
+      const rows: { y: number; h: number; parts: { x: number; end: number; s: string }[] }[] = []
+      for (const it of (await (await doc.getPage(i)).getTextContent()).items) {
+        if (!('str' in it) || !it.str.trim()) continue
+        const [, , , h, x, y] = it.transform as number[], near = rows.find((r) => Math.abs(r.y - y) < Math.max(2, Math.min(r.h, Math.abs(h)) * 0.45)), part = { x, end: x + it.width, s: it.str }
+        if (near) near.parts.push(part); else rows.push({ y, h: Math.abs(h) || 10, parts: [part] })
+      }
+      for (const r of rows.sort((a, b) => b.y - a.y)) { let s = '', end = 0; for (const p of r.parts.sort((a, b) => a.x - b.x)) { s += (s && p.x - end > r.h * 0.15 ? ' ' : '') + p.s; end = p.end } out.push(s.replace(/\s+/g, ' ').trim()) }
+    }
+  } catch (e) { console.warn(e) } finally { void task.destroy() }
+  return out
+}

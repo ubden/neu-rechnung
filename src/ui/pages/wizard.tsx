@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CloudDownload, FolderOpen, RotateCcw } from 'lucide-react'
+import { ArrowLeft, CloudDownload, FolderOpen, RotateCcw } from 'lucide-react'
 import type { Company } from '../../core/types.ts'
 import type { AppState } from '../../service/types.ts'
 import { TRADES, tradeOf, type Trade } from '../../core/modules.ts'
@@ -19,6 +19,8 @@ export function Wizard({ state, lang, setLang }: { state: AppState; lang: Lang; 
   const { t } = useT(), [step, setStep] = useState(0), [strict, setStrict] = useState(false), [tpl, setTpl] = useState('modern'), [trade, setTrade] = useState<Trade>(tradeOf(state.prefs.modules) ?? 'all'), { busy, run } = useBusy(), [cloud, setCloud] = useState(false)
   const [c, set] = useState<Company>(state.company ?? { name: '', country: 'DE', smallBusiness: false, turnoverAbove800k: false })
   const ok = [true, !!(c.name.trim() && c.street && c.zip && c.city), !!((c.vatId && isVatId(c.vatId)) || (!c.vatId && c.taxNumber)), !!(c.contactName && c.phone && isEmail(c.email) && isIban(c.iban) && (!c.bic || isBic(c.bic))), true][step]
+  // Wer eine weitere Firma anlegt, kann jederzeit zur vorigen zurück.
+  const back = state.companies.find((x) => !x.active && x.name)
   // Jeder Schritt beginnt im ersten Feld; Enter führt weiter.
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => { form.current?.querySelector<HTMLInputElement>('input:not([type=checkbox])')?.focus() }, [step])
@@ -29,6 +31,7 @@ export function Wizard({ state, lang, setLang }: { state: AppState; lang: Lang; 
   const p = { c, set, strict }
   return <div className="wizard">
     <form ref={form} className="wz-form" onSubmit={(e) => { e.preventDefault(); if (step === 4) void finish(); else next() }}>
+      {back && <div><Button kind="ghost" small icon={ArrowLeft} busy={busy} onClick={() => void run(() => api.companyDiscard())}>{t('fi_back', { n: back.name })}</Button></div>}
       <header>{step === 0 ? <Logo size={46} /> : <span className="muted">{t('wz_step', { a: step, b: 4 })}</span>}<h1>{t(STEPS[step].t)}</h1><p>{t(STEPS[step].b)}</p></header>
       {step === 0 && <div className="langs" role="radiogroup" aria-label={t('language')}>{LANGS.map(({ value: v, label: l }) => <button key={v} type="button" role="radio" aria-checked={lang === v} className={cx('choice', lang === v && 'on')} onClick={() => setLang(v)}>{l}</button>)}</div>}
       {step === 1 && <><CompanyAddress {...p} /><Field label={t('wz_trade')} hint={t('wz_trade_h')}>{() => <div className="trades" role="radiogroup" aria-label={t('wz_trade')}>{(Object.keys(TRADES) as Trade[]).map((v) => <button key={v} type="button" role="radio" aria-checked={trade === v} className={cx('choice', trade === v && 'on')} onClick={() => setTrade(v)}>{t(`tr_${v}`)}</button>)}</div>}</Field></>}{step === 2 && <CompanyTax {...p} />}{step === 3 && <CompanyContact {...p} />}

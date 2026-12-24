@@ -34,6 +34,9 @@ export interface Party {
   isPrivate?: boolean
 }
 
+/** Ein kurzer Text in den drei Sprachen der Oberfläche */
+export interface Lang3 { de: string; en: string; tr: string }
+
 export interface Company extends Party {
   legalForm?: string
   registerCourt?: string

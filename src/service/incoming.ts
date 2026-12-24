@@ -4,6 +4,7 @@ import { sha256 } from '../db/db.ts'
 import { isPdf } from '../einvoice/pdf-extract.ts'
 import { parseEml } from '../mail/eml.ts'
 import type { App } from './app.ts'
+import { bookIncoming, entryOf, livePays, removeEntry } from './entries.ts'
 import type { IncomingDetail, IncomingSummary } from './types.ts'
 import { safeName } from './zip.ts'
 
@@ -51,7 +52,7 @@ export function getIncoming(app: App, id: number): IncomingDetail {
   const r = app.db.get<IncomingSummary & { parsed: string | null; report: string; note: string | null; head: Uint8Array }>(`SELECT ${COLS}, parsed, report, note, substr(bytes, 1, 1024) head FROM incoming WHERE id = ?`, id)
   if (!r) throw new AppError('not_found')
   const { head, ...x } = r
-  return { ...x, parsed: r.parsed ? (JSON.parse(r.parsed) as ParsedInvoice) : null, report: JSON.parse(r.report) as ValidationReport, isPdf: isPdf(head) }
+  return { ...x, parsed: r.parsed ? (JSON.parse(r.parsed) as ParsedInvoice) : null, report: JSON.parse(r.report) as ValidationReport, isPdf: isPdf(head), entryId: entryOf(app, id) }
 }
 export function incomingFile(app: App, id: number): { name: string; mime: string; bytes: Uint8Array } {
   const r = app.db.get<{ name: string; bytes: Uint8Array }>('SELECT name, bytes FROM incoming WHERE id = ?', id)
@@ -60,5 +61,10 @@ export function incomingFile(app: App, id: number): { name: string; mime: string
 }
 export function setIncomingStatus(app: App, id: number, status: 'new' | 'checked' | 'rejected' | 'ignored', note?: string): void {
   if (!['new', 'checked', 'rejected', 'ignored'].includes(status)) throw new AppError('not_found')
-  app.db.tx(() => { app.db.run('UPDATE incoming SET status = ?, note = ? WHERE id = ?', status, note ?? null, id); app.db.audit('status', 'incoming', id, { status, note }) })
+  app.db.tx(() => {
+    app.db.run('UPDATE incoming SET status = ?, note = ? WHERE id = ?', status, note ?? null, id); app.db.audit('status', 'incoming', id, { status, note })
+    // Geprüft heißt: Die Rechnung wird zur Ausgabe. Wird sie doch abgelehnt, entfällt eine noch unbezahlte Ausgabe wieder.
+    if (status === 'checked') { if (app.prefs().modules.includes('expenses')) bookIncoming(app, id) }
+    else { const e = entryOf(app, id); if (e !== null && !livePays(app, 'entry_id = ?', e).length) removeEntry(app, e) }
+  })
 }

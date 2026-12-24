@@ -1,6 +1,7 @@
-import type { Company, DocData, DocKind, FieldIssue, ParsedInvoice, Party, Totals, ValidationReport } from '../core/types.ts'
+import type { Company, DocData, DocKind, FieldIssue, Lang3, ParsedInvoice, Party, Totals, ValidationReport } from '../core/types.ts'
 import type { Obligation } from '../core/legal-rules.ts'
 import type { ModuleId } from '../core/modules.ts'
+import type { CategoryId } from '../core/categories.ts'
 import type { CloudNotice } from './cloud.ts'
 
 export interface Prefs {
@@ -28,11 +29,11 @@ export interface MailSettings {
   subject: string; body: string; bcc?: string
 }
 export type PayStatus = 'draft' | 'open' | 'overdue' | 'partial' | 'paid' | 'cancelled' | 'corrected' | 'settled' | 'none' | 'pending' | 'in_progress' | 'delivered' | 'unbilled' | 'declined'
-export interface DocSummary { id: number; status: 'draft' | 'final'; kind: DocKind; number: string | null; date: string; dueDate: string | null; partner: string; net: string; gross: string; open: string; payStatus: PayStatus; sentAt: string | null; dunningLevel: number }
+export interface DocSummary { id: number; status: 'draft' | 'final'; kind: DocKind; number: string | null; date: string; dueDate: string | null; partner: string; net: string; gross: string; open: string; /** Was dem Kunden zurückgezahlt werden muss, etwa nach einem Storno */ refund: string; payStatus: PayStatus; sentAt: string | null; dunningLevel: number }
 export interface DocDetail extends DocSummary {
   data: DocData; totals: Totals; report: ValidationReport | null
   artifacts: { id: number; role: string; name: string; mime: string; sha256: string; size: number }[]
-  payments: { id: number; date: string; amount: string; type: string; note: string | null; voided: number }[]
+  payments: { id: number; date: string; amount: string; type: string; note: string | null; voided: number; bank: number }[]
   links: { id: number; number: string; kind: DocKind; direction: 'from' | 'to' }[]
   mails: { to_addr: string; cc: string | null; subject: string; files: string | null; sent_at: string }[]
 }
@@ -43,6 +44,42 @@ export interface Contact extends Party { id: number; eformat?: DocData['eformat'
 export interface Product { id: number; name: string; description?: string; articleNo?: string; unit: string; price: string; taxCase: DocData['lines'][number]['taxCase'] }
 export interface CheckResult { issues: FieldIssue[]; totals: Totals; obligation: Obligation }
 export interface IncomingSummary { id: number; name: string; source: string; sender: string | null; supplier: string | null; number: string | null; date: string | null; due_date: string | null; gross: string | null; currency: string | null; status: string; verdict: ValidationReport['verdict']; duplicate_of: number | null; received_at: string }
-export interface IncomingDetail extends IncomingSummary { parsed: ParsedInvoice | null; report: ValidationReport; note: string | null; isPdf: boolean }
+export interface IncomingDetail extends IncomingSummary { parsed: ParsedInvoice | null; report: ValidationReport; note: string | null; isPdf: boolean; entryId: number | null }
 export interface Recurring { id: number; name: string; interval: 'monthly' | 'quarterly' | 'halfyearly' | 'yearly'; anchor_day: number; next_date: string; end_date: string | null; active: number; data: DocData }
-export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number }
+/** Eine Firma im Programm. Jede hat ihre eigene Datenbank, eigene Einstellungen und eigene Sicherungen. */
+export interface CompanyInfo { id: string; name: string; active: boolean }
+export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; companies: CompanyInfo[] }
+
+/** Eine Zahlung in der Einnahmen-Überschuss-Übersicht */
+export interface ProfitItem { date: string; party: string; number: string; amount: string; docId?: number; entryId?: number }
+export interface ProfitRow { /** Zeile im Vordruck des Jahres */ row: number | null; label: Lang3; amount: string; items: ProfitItem[] }
+export interface Profit {
+  year: number; /** Jahr des Vordrucks, dessen Zeilen gezeigt werden */ form: number; exactForm: boolean; income: ProfitRow[]; expense: ProfitRow[]; incomeTotal: string; expenseTotal: string; profit: string; notDeductible: ProfitRow[]
+  months: { in: string; out: string }[]; years: number[]
+  hints: { noFile: ProfitItem[]; unpaid: number; margin: boolean; waiting: number; bankOpen: number; corporate: boolean; homeoffice: boolean }
+}
+
+export interface EntryTax { rate: string; tax: string }
+export interface EntryInput {
+  id?: number | null; incomingId?: number | null; supplier: string; number?: string; date: string; dueDate?: string | null; category: CategoryId
+  /** Brutto. Erstattungen und Gutschriften sind negativ. */
+  gross: string; taxes?: EntryTax[]; /** Nutzungsdauer in Jahren für die Abschreibung */ years?: number | null; /** abweichendes Jahr nach der Zehn-Tage-Regel */ taxYear?: number | null
+  note?: string; iban?: string; files?: { name: string; bytes: Uint8Array }[]
+  /** Datum der Zahlung, leer für noch offen, ohne Angabe bleibt alles wie es ist */ paidDate?: string | null
+}
+export interface EntryRow { id: number; supplier: string; number: string; date: string; dueDate: string | null; category: CategoryId; gross: string; tax: string; taxes: EntryTax[]; open: string; status: 'open' | 'overdue' | 'partial' | 'paid'; hasFile: boolean; incomingId: number | null; bank: boolean; paidDate: string | null; years: number | null; taxYear: number | null; note: string; iban: string }
+/** Eintrag, dem der Beleg fehlt. `sure`: Betrag und Name passen zum neuen Beleg. */
+export interface EntryGap extends EntryRow { sure: boolean }
+export interface EntryDetail extends EntryRow { files: { id: number; name: string; mime: string; size: number }[]; payments: { id: number; date: string; amount: string; type: string; bank: boolean }[] }
+/** Was der letzte Beleg eines Lieferanten über den nächsten verrät */
+export interface Supplier { name: string; category: CategoryId; taxRate: '19' | '7' | '0' | 'mix'; years: number | null; iban: string; count: number }
+
+/** Offener Posten, zu dem ein Kontoumsatz passen kann. `amount` hat das Vorzeichen des Kontos. */
+export interface BankTarget { docId?: number; entryId?: number; paymentId?: number; kind: 'invoice' | 'refund' | 'entry' | 'payment'; number: string; party: string; date: string; dueDate: string | null; amount: string; /** Betrag nach Skonto */ skonto?: string; iban?: string }
+export interface BankItem { docId?: number; entryId?: number; paymentId?: number; amount: string; /** Was mit dem Fehlbetrag geschieht. Ohne Angabe bleibt er offen. */ rest?: 'skonto' | 'writeoff'; number?: string; party?: string; kind?: BankTarget['kind']; /** Was danach noch offen ist, nur zur Anzeige */ stays?: string }
+export interface BankCreate { category: CategoryId; taxRate: '19' | '7' | '0'; supplier?: string; years?: number; note?: string; files?: { name: string; bytes: Uint8Array }[] }
+export interface BankSuggestion { level: 'sure' | 'likely'; why: 'number' | 'name' | 'amount' | 'skonto' | 'sum' | 'linked' | 'learned' | 'word' | 'own'; items: BankItem[]; create?: BankCreate }
+export interface BankRow { id: number; account: string; date: string; amount: string; name: string; iban: string; purpose: string; rest: string; suggestion: BankSuggestion | null; items: { docId?: number; entryId?: number; number: string; party: string; category?: CategoryId; amount: string; type: string; paid: string; noFile: boolean }[] }
+export interface BankState { rows: BankRow[]; open: number; sure: number; accounts: string[]; imports: { id: number; name: string; at: string; count: number; from: string; to: string }[] }
+export interface BankChoices { targets: BankTarget[]; /** weitere offene Umsätze desselben Partners */ alike: number[]; create: BankCreate }
+export interface BankImportResult { name: string; added: number; known: number; pending: number; foreign: number; error?: string }

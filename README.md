@@ -15,6 +15,10 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 - **Vorlagen**: fünf fertige Layouts mit Logo, Bankverbindung und GiroCode. Eigene Vorlagen entstehen im Editor mit Live-Vorschau.
 - **Vom Angebot zur Rechnung**: Angebot mit Wahlpositionen, Auftragsbestätigung, Lieferscheine auch für Teilmengen, Sammelrechnung. Das Programm rechnet mit, was noch zu liefern und zu berechnen ist.
 - **Offene Posten, Mahnungen, wiederkehrende Rechnungen.**
+- **Bank**: Kontoauszug aus dem Online-Banking (CAMT, MT940, CSV oder Excel) ins Fenster ziehen. Das Programm schlägt zu Zahlungen die passende Rechnung vor, auch bei Skonto, Teilzahlung und Sammelüberweisung, und merkt sich, was wiederkehrt.
+- **Ausgaben**: Beleg als Foto, PDF oder E-Rechnung ablegen. Aus PDF und E-Rechnung liest das Programm Lieferant, Betrag, Datum und Steuer, bei Fotos bleiben meist drei Felder.
+- **Einnahmen und Ausgaben (EÜR)**: Übersicht nach den Zeilen der Anlage EÜR, mit Abschreibung, Bewirtung zu 70 % und Kilometerpauschale, als PDF und CSV für die Steuerberatung.
+- **Mehrere Firmen** in einem Programm, jede mit eigener Datenbank, eigenen Nummern und eigener Sicherung.
 - **Übernahme aus dem alten Programm**: Kunden und Artikel aus CSV oder Excel. Die Spalten erkennt das Programm selbst.
 - **Module**: Was ein Betrieb nicht braucht, lässt sich ausschalten und verschwindet aus dem Menü.
 - **Interne Notizen und Anhänge** zu jedem Beleg, Kopie und Blindkopie beim Senden, eigene Dateinamen.
@@ -22,6 +26,8 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 - **DATEV-Export** (Buchungsstapel für SKR03 und SKR04) und ein Archiv aller Belege als ZIP.
 
 ![Übersicht mit offenen Posten und Umsatz](docs/images/de-home.png)
+
+![Einnahmen und Ausgaben je Monat und nach Zeilen der Anlage EÜR](docs/images/de-gewinn.png)
 
 ## Installieren
 
@@ -82,6 +88,9 @@ Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md)
 - Das Programm ist keine Steuerberatung und nicht nach GoBD zertifiziert. Die Rechtslage ist mit Stand 24.12.2026 eingearbeitet. Lassen Sie Ihren Ablauf von einer Steuerberatung prüfen.
 - Microsoft 365 und Outlook.com erlauben keinen Abruf mit Passwort. Solche Rechnungen als Datei speichern und in den Eingang ziehen.
 - Der DATEV-Export folgt der veröffentlichten Formatbeschreibung (EXTF 700). Er enthält Ausgangsrechnungen, aber keine Gutschriften nach § 14 Abs. 2 UStG und keine Eingangsrechnungen. Machen Sie vor dem ersten echten Einsatz einen Probeimport mit Ihrer Kanzlei.
+- Die Übersicht der Einnahmen und Ausgaben ist keine Steuererklärung und ersetzt keine Bilanz. Die Zeilennummern folgen den Vordrucken 2025 und 2026. Die private Nutzung eines Firmenwagens, Rücklagen und Sonderabschreibungen fehlen.
+- Kontoauszüge kommen als Datei, einen direkten Abruf bei der Bank gibt es nicht. CSV-Dateien erkennt das Programm an ihren Spalten. Geprüft ist das mit nachgebauten Beispielen, nicht mit einer echten Datei von jeder Bank.
+- Text auf Fotos liest das Programm nicht. Ausgaben sind noch nicht im DATEV-Export enthalten.
 - Die Cloud-Sicherung ist mit einem nachgebauten S3-Speicher und den veröffentlichten Beispielen von AWS geprüft, noch nicht mit einem Konto bei jedem Anbieter.
 - Ein Benutzer, ein Rechner. Mehrplatzbetrieb gibt es nicht.
 - macOS und Linux werden automatisch gebaut, sind aber noch wenig erprobt.

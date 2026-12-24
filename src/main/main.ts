@@ -4,9 +4,9 @@ import { extname, join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, screen, session, shell, type FileFilter, type MenuItemConstructorOptions } from 'electron'
 import { AppError } from '../core/errors.ts'
-import { createApi, toApiError, type Host } from '../service/api.ts'
-import { App } from '../service/app.ts'
+import { toApiError, type Host } from '../service/api.ts'
 import { cloudAuto } from '../service/cloud.ts'
+import { Companies } from '../service/companies.ts'
 import { ValidatorClient } from '../validation/client.ts'
 
 const ORIGIN = 'neu://app/'
@@ -30,8 +30,8 @@ const log = (e: unknown) => {
 process.on('uncaughtException', log)
 process.on('unhandledRejection', log)
 
-let win: BrowserWindow | undefined, service: App | undefined
-const L = (de: string, tr: string, en: string) => { try { const l = service?.prefs().uiLanguage; return l === 'tr' ? tr : l === 'en' ? en : de } catch { return de } }
+let win: BrowserWindow | undefined, service: Companies | undefined
+const L = (de: string, tr: string, en: string) => { try { const l = service?.app.prefs().uiLanguage; return l === 'tr' ? tr : l === 'en' ? en : de } catch { return de } }
 
 const secrets = {
   async encrypt(s: string) {
@@ -42,7 +42,7 @@ const secrets = {
   async decrypt(s: string) { return (await safeStorage.decryptStringAsync(Buffer.from(s, 'base64'))).result },
 }
 
-const filters = (kind: 'invoice' | 'backup' | 'template' | 'image' | string): FileFilter[] => ({
+const filters = (kind: string): FileFilter[] => ({
   invoice: [{ name: L('Rechnungen', 'Faturalar', 'Invoices'), extensions: ['xml', 'pdf', 'eml'] }], backup: [{ name: L('Sicherung', 'Yedek', 'Backup'), extensions: ['nrbackup'] }],
   template: [{ name: L('Vorlage', 'Şablon', 'Template'), extensions: ['json'] }], image: [{ name: L('Bild', 'Resim', 'Image'), extensions: ['png', 'jpg', 'jpeg'] }],
   rescue: [{ name: L('Rettungsdatei', 'Kurtarma dosyası', 'Recovery file'), extensions: ['txt'] }],
@@ -85,8 +85,9 @@ function lockDown(): void {
   })
 }
 function bridge(): void {
-  const api = createApi(service!, host) as unknown as Record<string, (...a: unknown[]) => unknown>
   ipcMain.handle('neu', async (e, name: unknown, args: unknown) => {
+    // Jeder Aufruf gilt für die Firma, die in diesem Moment offen ist.
+    const api = service!.api as unknown as Record<string, (...a: unknown[]) => unknown>
     if (!e.senderFrame?.url.startsWith(ORIGIN) || typeof name !== 'string' || !Object.hasOwn(api, name) || !Array.isArray(args)) return { ok: false, error: { code: 'unexpected', detail: 'blocked' } }
     try { return { ok: true, value: await api[name](...args) } }
     catch (x) { if (!(x instanceof AppError)) log(x); return { ok: false, error: toApiError(x) } }
@@ -108,7 +109,7 @@ function menu(): void {
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null)
 }
 function open(): void {
-  const st = loadState(), area = screen.getPrimaryDisplay().workAreaSize, theme = service!.prefs().theme, dark = theme === 'dark' || (theme !== 'light' && nativeTheme.shouldUseDarkColors)
+  const st = loadState(), area = screen.getPrimaryDisplay().workAreaSize, theme = service!.app.prefs().theme, dark = theme === 'dark' || (theme !== 'light' && nativeTheme.shouldUseDarkColors)
   win = new BrowserWindow({
     ...st, width: Math.min(st.width, area.width), height: Math.min(st.height, area.height), minWidth: 900, minHeight: 600, show: false, title: 'Neu-Rechnung', backgroundColor: dark ? '#121715' : '#eef1ef',
     ...(process.platform === 'linux' ? { icon: join(resources, 'icon.png') } : {}),
@@ -145,8 +146,8 @@ function open(): void {
   })
   void w.loadURL(`${ORIGIN}index.html`)
 }
-const backup = () => { try { service?.autoBackup() } catch (e) { log(e) } }
-const cloud = () => { if (service) void cloudAuto(service).catch(log) }
+const backup = () => { try { for (const a of service?.all() ?? []) try { a.autoBackup() } catch (e) { log(e) } } catch (e) { log(e) } }
+const cloud = () => { try { for (const a of service?.all() ?? []) void cloudAuto(a).catch(log) } catch (e) { log(e) } }
 
 if (!app.requestSingleInstanceLock()) app.quit()
 else {
@@ -159,7 +160,7 @@ else {
     const validator = new ValidatorClient(pathToFileURL(join(here, 'validator.mjs')), { rulesDir: join(resources, 'rules'), sefDir })
     try {
       mkdirSync(dataDir, { recursive: true })
-      service = new App({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets, fetch: (u, i) => session.fromPartition('cloud', { cache: false }).fetch(u, i) })
+      service = new Companies({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets, fetch: (u, i) => session.fromPartition('cloud', { cache: false }).fetch(u, i) }, host)
     } catch (e) {
       log(e)
       const newer = e instanceof AppError && e.code === 'db_newer'

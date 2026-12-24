@@ -1,7 +1,7 @@
 import type { DocKind } from './types.ts'
 
 /** Zuschaltbare Teile des Programms. Abschalten blendet nur aus, vorhandene Belege bleiben erhalten und erreichbar. */
-export const MODULES = ['quotes', 'orders', 'recurring', 'progress', 'self_billing'] as const
+export const MODULES = ['quotes', 'orders', 'recurring', 'progress', 'self_billing', 'bank', 'expenses'] as const
 export type ModuleId = (typeof MODULES)[number]
 
 /** Welche Belegart zu welchem Modul gehört. Ohne Eintrag gehört sie zum festen Kern. */
@@ -13,9 +13,9 @@ export const kindOn = (k: DocKind, on: readonly ModuleId[]): boolean => { const 
 
 /** Vorschläge für die Einrichtung. Jeder Schalter lässt sich danach einzeln ändern. */
 export const TRADES = {
-  service: ['quotes', 'recurring'],
-  craft: ['quotes', 'orders', 'progress'],
-  trade: ['quotes', 'orders'],
+  service: ['quotes', 'recurring', 'bank', 'expenses'],
+  craft: ['quotes', 'orders', 'progress', 'bank', 'expenses'],
+  trade: ['quotes', 'orders', 'bank', 'expenses'],
   all: [...MODULES],
 } as const satisfies Record<string, readonly ModuleId[]>
 export type Trade = keyof typeof TRADES

@@ -15,6 +15,10 @@ Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz
 - **Şablonlar:** logo, banka bilgisi ve GiroCode içeren beş hazır tasarım. Canlı önizlemeli düzenleyiciyle kendi şablonunuzu da yapabilirsiniz.
 - **Tekliften faturaya:** isteğe bağlı kalemli teklif, sipariş onayı (Auftragsbestätigung), kısmi teslimi de bilen irsaliye (Lieferschein) ve toplu fatura. Ne kadar teslim edilecek ve faturalanacak kaldığını program hesaplar.
 - **Açık alacak takibi, ödeme ihtarı (Mahnung) ve tekrarlayan faturalar.**
+- **Banka:** internet bankacılığından indirdiğiniz hesap özetini (CAMT, MT940, CSV veya Excel) pencereye sürükleyin. Program ödemelere uygun faturayı önerir; Skonto, kısmi ödeme ve toplu havaleyi de tanır, tekrar edenleri öğrenir.
+- **Giderler:** fişi fotoğraf, PDF veya e-fatura olarak bırakın. PDF ve e-faturadan satıcıyı, tutarı, tarihi ve KDV'yi program okur; fotoğrafta genellikle üç alan doldurursunuz.
+- **Gelir ve gider özeti (EÜR):** Anlage EÜR formunun satırlarına göre; amortisman, %70 temsil yemeği ve kilometre gideri dahil. Mali müşavir için PDF ve CSV olarak alınır.
+- **Birden çok firma:** her birinin veritabanı, numaraları ve yedeği ayrıdır.
 - **Eski programdan geçiş:** müşteri ve ürünleri CSV veya Excel dosyasından alır, sütunları kendisi tanır.
 - **Modüller:** ihtiyaç duymadığınız özelliği kapatırsınız, menüden kaybolur.
 - **Her belgede iç not ve ek dosya,** gönderirken CC ve BCC, kendi dosya adı düzeniniz.
@@ -22,6 +26,8 @@ Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz
 - **DATEV dışa aktarma** (SKR03 ve SKR04 için Buchungsstapel) ve bütün belgelerin ZIP arşivi.
 
 ![Açık alacaklar ve ciro özeti](docs/images/tr-home.png)
+
+![Hesap hareketleri ve program önerileri](docs/images/tr-banka.png)
 
 ## Kurulum
 
@@ -82,6 +88,9 @@ Her şey kendi bilgisayarınızda tek klasörde durur:
 - Program vergi danışmanlığı yerine geçmez ve GoBD sertifikası yoktur. Yasal durum 24.12.2026 tarihine göre işlendi. İş akışınızı bir Steuerberater'e kontrol ettirin.
 - Microsoft 365 ve Outlook.com, parolayla posta almaya izin vermez. Bu faturaları dosya olarak kaydedip gelen kutusuna sürükleyin.
 - DATEV dosyası, yayımlanmış biçim tanımına (EXTF 700) göre üretilir. Kestiğiniz faturaları içerir; § 14 Abs. 2 UStG Gutschrift belgeleri ve gelen faturalar içinde yoktur. İlk gerçek kullanımdan önce mali müşavirinizle deneme aktarımı yapın.
+- Gelir ve gider özeti vergi beyannamesi değildir, bilançonun yerini de tutmaz. Satır numaraları 2025 ve 2026 formlarına göredir. Şirket aracının özel kullanımı, karşılıklar ve özel amortismanlar yoktur.
+- Hesap özeti dosya olarak alınır, bankaya doğrudan bağlantı yoktur. CSV dosyalarını program sütunlarından tanır; bu, hazırladığımız örneklerle sınandı, her bankanın gerçek dosyasıyla değil.
+- Fotoğraftaki yazıyı program okumaz. Giderler henüz DATEV dosyasında yoktur.
 - Bulut yedeği, taklit bir S3 deposuyla ve AWS'nin yayımladığı örneklerle sınandı; henüz her sağlayıcıda gerçek hesapla denenmedi.
 - Tek kullanıcı ve tek bilgisayar içindir. Çok kullanıcılı çalışma yoktur.
 - macOS ve Linux sürümleri otomatik üretilir, ama henüz az denendi.

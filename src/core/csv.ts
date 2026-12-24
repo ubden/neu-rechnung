@@ -9,7 +9,7 @@ export function decodeText(b: Uint8Array): string {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(b) } catch { return new TextDecoder('windows-1252').decode(b) }
 }
 const SEPS = [';', ',', '\t', '|']
-function scan(text: string, sep: string, max = Infinity): string[][] {
+export function scan(text: string, sep: string, max = Infinity): string[][] {
   const rows: string[][] = []
   let row: string[] = [], cur = '', quoted = false
   const endRow = () => { row.push(cur.trim()); cur = ''; if (row.some((c) => c)) rows.push(row); row = [] }
@@ -35,7 +35,7 @@ export function parseCsv(input: string): { head: string[]; rows: string[][] } {
   return { head, rows: rows.map((r) => head.map((_, i) => r[i] ?? '')) }
 }
 
-const norm = (s: string) => s.toLocaleLowerCase('de').replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue').replaceAll('ß', 'ss').normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ı', 'i').replace(/[^a-z0-9%]/g, '')
+export const norm = (s: string) => s.toLocaleLowerCase('de').replaceAll('ä', 'ae').replaceAll('ö', 'oe').replaceAll('ü', 'ue').replaceAll('ß', 'ss').normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ı', 'i').replace(/[^a-z0-9%]/g, '')
 /** Übliche Spaltennamen in Deutsch, Englisch und Türkisch, das genauere Wort zuerst. */
 export const COLUMNS = {
   contact: {

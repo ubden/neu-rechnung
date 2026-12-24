@@ -1,3 +1,4 @@
+import { renameSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
@@ -7,6 +8,8 @@ import { localToday } from '../src/core/calc.ts'
 import { fillName, validNamePattern } from '../src/core/filename.ts'
 import { kindOn, MODULES, TRADES, tradeOf } from '../src/core/modules.ts'
 import type { DocKind } from '../src/core/types.ts'
+import { MIGRATIONS } from '../src/db/db.ts'
+import { listEntries } from '../src/service/entries.ts'
 import { archiveExport } from '../src/service/exports.ts'
 import { addFiles, deleteFile, getExtras, saveNote, setFileSend } from '../src/service/extras.ts'
 import { mailDraft } from '../src/service/mailer.ts'
@@ -165,13 +168,20 @@ describe('Interne Notiz und Dateien', () => {
   })
 })
 
-it('übernimmt eine Datenbank der ersten Version unverändert', async () => {
+it.each(MIGRATIONS.slice(1).map((_, i) => i + 1))('übernimmt eine Datenbank mit Stand %i unverändert', async (v) => {
   const dir = tempDir(), app = newApp({ dataDir: dir }), id = await app.finalize(app.saveDraft(doc())), sum = app.getDoc(id).artifacts[0].sha256
-  app.db.raw.close()
-  // Auf den Stand vor den neuen Tabellen zurückdrehen.
-  const raw = new DatabaseSync(join(dir, 'neu-rechnung.db'))
-  raw.exec('DROP TABLE doc_files; DROP TABLE doc_notes; DROP TABLE doc_voids; DROP INDEX doc_links_ref; ALTER TABLE mail_log DROP COLUMN cc; ALTER TABLE mail_log DROP COLUMN files; PRAGMA user_version = 1'); raw.close()
+  app.addPayment({ docId: id, date: '2026-01-05', amount: '10', type: 'payment' }); app.db.raw.close()
+  // Eine Datei mit dem alten Aufbau anlegen und die Daten in die damals vorhandenen Spalten übertragen.
+  const now = join(dir, 'neu-rechnung.db'), next = join(dir, 'neu.db'); renameSync(now, next)
+  const raw = new DatabaseSync(now); raw.exec('PRAGMA foreign_keys = OFF'); for (const m of MIGRATIONS.slice(0, v)) raw.exec(m)
+  raw.exec(`ATTACH '${next.replaceAll("'", "''")}' AS n`)
+  for (const { name } of raw.prepare("SELECT name FROM main.sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]) {
+    const cols = (raw.prepare(`PRAGMA main.table_info(${name})`).all() as { name: string }[]).map((c) => c.name).join(', ')
+    raw.exec(`INSERT OR REPLACE INTO main.${name} (${cols}) SELECT ${cols} FROM n.${name}`)
+  }
+  raw.exec(`DETACH n; PRAGMA user_version = ${v}`); raw.close()
   const again = newApp({ dataDir: dir, setup: false })
-  expect(again.getDoc(id).artifacts[0].sha256).toBe(sum); expect(again.db.verify().ok).toBe(true)
-  saveNote(again, id, 'geht'); expect(getExtras(again, id).note).toBe('geht')
+  expect(again.getDoc(id).artifacts[0].sha256).toBe(sum); expect(again.getDoc(id).payments).toHaveLength(1); expect(again.db.verify().ok).toBe(true)
+  expect(again.db.get('PRAGMA user_version')!.user_version).toBe(MIGRATIONS.length); expect(again.db.all('PRAGMA foreign_key_check')).toEqual([])
+  saveNote(again, id, 'geht'); expect(getExtras(again, id).note).toBe('geht'); expect(listEntries(again)).toEqual([])
 })

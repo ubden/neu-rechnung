@@ -11,6 +11,7 @@ import { findSyncFolders, folderStore, guessRegion, readEndpoint, S3, SYNC_LABEL
 import { localToday } from '../core/calc.ts'
 import { AppError } from '../core/errors.ts'
 import type { App } from './app.ts'
+import { safeName } from './zip.ts'
 
 export interface CloudInput { provider: string; region?: string | null; endpoint?: string | null; bucket?: string | null; accessKey?: string | null; secret?: string | null }
 interface Target { provider: string; region?: string; endpoint?: string; bucket?: string; accessKey?: string }
@@ -113,7 +114,8 @@ export async function rescueFile(app: App): Promise<{ name: string; bytes: Uint8
   const rows = [[x.f[0], [s.label, s.place].filter(Boolean).join(', ')], ...(a.endpoint ? [[x.f[1], a.bucket!], [x.f[2], a.accessKey!]] : []), [x.f[3], a.key]]
   const code = Buffer.from(JSON.stringify({ v: 1, provider: a.provider, region: a.region, endpoint: a.endpoint, bucket: a.bucket, accessKey: a.accessKey, secret: a.secret, key: a.key })).toString('base64url')
   const lines = [x.t, x.d.replace('{d}', day).replace('{c}', app.company().name), '', ...x.b, '', ...x.w, '', ...rows.map(([k, v]) => `${k}: ${v}`), '', x.m, `NR1:${code}`, '']
-  return { name: { de: 'Neu-Rechnung Rettungsdatei.txt', tr: 'Neu-Rechnung kurtarma dosyası.txt', en: 'Neu-Rechnung recovery file.txt' }[l], bytes: new TextEncoder().encode(lines.join('\r\n')) }
+  const own = app.opt.tag ? ` ${safeName(app.company().name)}` : ''
+  return { name: { de: `Neu-Rechnung Rettungsdatei${own}.txt`, tr: `Neu-Rechnung kurtarma dosyası${own}.txt`, en: `Neu-Rechnung recovery file${own}.txt` }[l], bytes: new TextEncoder().encode(lines.join('\r\n')) }
 }
 export function rescueSaved(app: App): void { const c = config(app); if (c) app.setSetting('cloud', { ...c, rescued: true } satisfies Config) }
 function readRescue(app: App, s: string): Access {

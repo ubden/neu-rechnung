@@ -8,6 +8,10 @@ import { MAIL_PRESETS } from '../mail/presets.ts'
 import type { Template } from '../pdf/template.ts'
 import { RULES_LABEL } from '../validation/label.ts'
 import type { App } from './app.ts'
+import { acceptBank, assignBank, bankChoices, bankState, importBank, releaseBank, undoImport } from './bank.ts'
+import type { Companies } from './companies.ts'
+import { bookWaiting, draftFromIncoming, dropFile, entryFile, gaps, getEntry, knownFile, listEntries, saveEntry, suppliers, voidEntry, waiting } from './entries.ts'
+import { profit, profitExport } from './profit.ts'
 import { ACCOUNTS } from './defaults.ts'
 import { createDunning, dunningFile, listDunnings, previewDunning, type DunningInput } from './dunning.ts'
 import { archiveExport, datevExport } from './exports.ts'
@@ -18,7 +22,7 @@ import type { ImportKind, Mapping } from '../core/csv.ts'
 import { importCsv, previewCsv } from './csvimport.ts'
 import { cloudConnect, cloudFind, cloudOff, cloudRelink, cloudRestore, cloudRun, cloudState, rescueFile, rescueSaved, type CloudInput } from './cloud.ts'
 import { addFiles, deleteFile, extraFile, getExtras, saveNote, setFileSend } from './extras.ts'
-import type { MailSettings, Prefs } from './types.ts'
+import type { BankCreate, BankItem, EntryInput, MailSettings, Prefs } from './types.ts'
 
 /** Was die Umgebung bereitstellt: Dateidialoge und das Öffnen von Links. */
 export interface Host {
@@ -33,11 +37,12 @@ export interface Host {
 const LINKS = /^https:\/\/(github\.com|www\.gesetze-im-internet\.de|www\.bundesbank\.de|e-rechnung-bund\.de|xeinkauf\.de|www\.datev\.de|docs\.(hetzner|ionos|ovhcloud|wasabi)\.com|docs\.aws\.amazon\.com)\//
 
 /** Vollständige Schnittstelle zwischen Oberfläche und Dienst. Nur diese Namen sind von außen aufrufbar. */
-export function createApi(app: App, host: Host) {
+export function createApi(app: App, host: Host, hub?: Companies) {
   const file = async (f: { name: string; bytes: Uint8Array }) => host.saveFile(f.name, f.bytes)
   const rescue = async () => { const [p] = await host.pickOpen('rescue'); return p ? readFileSync(p, 'utf8') : null }
   return {
-    state: () => app.state(),
+    state: () => ({ ...app.state(), companies: hub?.list() ?? [] }),
+    companyAdd: () => hub?.add(), companySelect: (id: string) => hub?.select(id), companyDiscard: () => hub?.discard(),
     meta: () => ({ rules: RULES_LABEL, presets: MAIL_PRESETS, accounts: ACCOUNTS, today: localToday() }),
     companySave: (c: Parameters<App['saveCompany']>[0]) => app.saveCompany(c),
     prefsSave: (p: Parameters<App['savePrefs']>[0]) => app.savePrefs(p),
@@ -71,12 +76,21 @@ export function createApi(app: App, host: Host) {
 
     incoming: () => listIncoming(app), incomingGet: (id: number) => getIncoming(app, id), incomingStatus: (id: number, s: 'new' | 'checked' | 'rejected' | 'ignored', note?: string) => setIncomingStatus(app, id, s, note),
     incomingBytes: (id: number) => incomingFile(app, id), incomingSave: (id: number) => file(incomingFile(app, id)),
-    incomingImport: (files: { name: string; bytes: Uint8Array }[]) => importFiles(app, files),
+    incomingImport: (files: { name: string; bytes: Uint8Array }[], onlyEInvoices?: boolean | null) => importFiles(app, files, !!onlyEInvoices),
     incomingPick: async () => importFiles(app, (await host.pickOpen('invoice')).map((p) => ({ name: basename(p), bytes: new Uint8Array(readFileSync(p)) }))),
     validate: async (name: string, bytes: Uint8Array) => {
       const r = await app.opt.validate(bytes, name)
       return { report: r.report, parsed: r.parsed ?? null }
     },
+
+    bank: () => bankState(app), bankChoices: (id: number) => bankChoices(app, id), bankImport: (files: { name: string; bytes: Uint8Array }[]) => importBank(app, files),
+    bankAssign: (id: number, items: BankItem[], create?: BankCreate | null, also?: number[] | null) => assignBank(app, id, items, create, also ?? []), bankAccept: (ids?: number[] | null) => acceptBank(app, ids),
+    bankRelease: (id: number) => releaseBank(app, id), bankUndo: (id: number) => undoImport(app, id),
+
+    entries: (f?: { q?: string; year?: number }) => listEntries(app, f), entry: (id: number) => getEntry(app, id), entrySave: (x: EntryInput) => saveEntry(app, x), entryVoid: (id: number) => voidEntry(app, id),
+    entryFile: (id: number) => entryFile(app, id), entryFileSave: (id: number) => file(entryFile(app, id)), entryFileVoid: (id: number) => dropFile(app, id), entryKnown: (bytes: Uint8Array) => knownFile(app, bytes),
+    suppliers: () => suppliers(app), entryGaps: (x: Parameters<typeof gaps>[1]) => gaps(app, x), entryFrom: (incomingId: number) => draftFromIncoming(app, incomingId), entryWaiting: () => waiting(app).length, entryBook: () => bookWaiting(app),
+    profit: (year: number) => profit(app, year), profitExport: async (year: number, as: 'pdf' | 'csv') => file(await profitExport(app, year, as)),
 
     mail: () => mailSettings(app), mailSave: (s: MailSettings, pw?: { smtp?: string; imap?: string }) => saveMailSettings(app, s, pw),
     mailTestSmtp: (s: MailSettings, pw?: string) => checkSmtp(app, s, pw), mailTestImap: (s: MailSettings, pw?: string) => checkImap(app, s, pw),

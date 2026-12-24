@@ -15,6 +15,10 @@ Desktop software for German e-invoices: write, validate, send and receive. Free,
 - **Templates**: five ready layouts with logo, bank details and GiroCode (EPC QR), plus an editor with live preview.
 - **From quote to invoice**: quotes with optional items, order confirmations, delivery notes (partial deliveries too) and collective invoices. The app keeps track of what is still to be delivered and billed.
 - **Open items, payment reminders and recurring invoices.**
+- **Bank**: drop a statement file from your online banking (CAMT, MT940, CSV or Excel). The app suggests the matching invoice for payments, including early-payment discounts, part payments and collective transfers, and remembers recurring ones.
+- **Expenses**: drop a receipt as a photo, PDF or e-invoice. From PDFs and e-invoices the app reads supplier, amount, date and VAT; for photos there are usually three fields to fill in.
+- **Income and expense overview (EÜR)** in the order of the official Anlage EÜR form, with depreciation, 70 % business meals and mileage, as PDF and CSV for your tax adviser.
+- **Several companies** in one app, each with its own database, numbers and backup.
 - **Import from your old software**: customers and products from CSV or Excel, with columns recognised automatically.
 - **Modules**: switch off what you do not need and it disappears from the menu.
 - **Internal notes and attachments** on every document, CC and BCC, your own file names.
@@ -44,6 +48,9 @@ All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Wi
 - This is not tax advice, and the software is not GoBD-certified.
 - Microsoft 365 and Outlook.com do not allow mailbox access with a password. Import those files by hand.
 - The DATEV export contains outgoing invoices, not self-billing or incoming ones. Do a test import with your tax adviser before you rely on it.
+- The income and expense overview is not a tax return and does not replace a balance sheet. Line numbers follow the 2025 and 2026 forms. Private use of a company car, reserves and special depreciation are missing.
+- Bank statements come in as files; there is no direct connection to banks. CSV files are recognised by their columns. This was tested with self-made samples, not with a real file from every bank.
+- The app does not read text on photos. Expenses are not part of the DATEV export yet.
 - The cloud backup is tested against a simulated S3 storage and the examples published by AWS, not yet with an account at every provider.
 - One user, one computer.
 - macOS and Linux builds are produced automatically but have had little testing.

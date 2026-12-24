@@ -41,7 +41,7 @@ const onAccent = (hex: string) => {
 
 // Schriften bleiben geöffnet, das halbiert die Zeit für jede weitere Vorschau.
 const fonts = new Map<string, unknown>()
-const fontFile = (path: string): unknown => { let f = fonts.get(path); if (!f) fonts.set(path, f = fontkit.create(readFileSync(path))); return f }
+export const fontFile = (path: string): unknown => { let f = fonts.get(path); if (!f) fonts.set(path, f = fontkit.create(readFileSync(path))); return f }
 
 /** Zeichnet einen Beleg als PDF/A-3b, bei ZUGFeRD mit eingebettetem XML. */
 export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { AppError } from '../core/errors.ts'
 
-const MIGRATIONS: string[] = [
+export const MIGRATIONS: string[] = [
   `
   CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
   CREATE TABLE contacts (id INTEGER PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL) STRICT;
@@ -63,6 +63,36 @@ const MIGRATIONS: string[] = [
   CREATE TRIGGER doc_files_locked_u BEFORE UPDATE OF doc_id, name, mime, sha256, bytes, created_at ON doc_files BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   CREATE TRIGGER doc_files_locked_d BEFORE DELETE ON doc_files WHEN OLD.sent_at IS NOT NULL BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   `,
+  `
+  -- Kontoauszüge. Umsätze werden nie geändert, nur zugeordnet. Ein versehentlicher Import lässt sich löschen, solange nichts zugeordnet ist.
+  CREATE TABLE bank_imports (id INTEGER PRIMARY KEY, name TEXT NOT NULL, format TEXT NOT NULL, sha256 TEXT NOT NULL, created_at TEXT NOT NULL) STRICT;
+  CREATE TABLE bank_tx (id INTEGER PRIMARY KEY AUTOINCREMENT, import_id INTEGER NOT NULL REFERENCES bank_imports(id) ON DELETE CASCADE, account TEXT NOT NULL, date TEXT NOT NULL, amount TEXT NOT NULL, name TEXT NOT NULL, iban TEXT NOT NULL, purpose TEXT NOT NULL, ref TEXT NOT NULL) STRICT;
+  CREATE INDEX bank_tx_date ON bank_tx(account, date);
+  -- Ausgaben und andere Einnahmen, die nicht aus eigenen Rechnungen kommen. Änderungen stehen mit altem und neuem Wert im Protokoll.
+  -- bank_tx nennt den Umsatz, aus dem ein Eintrag entstanden ist. Bewusst ohne Fremdschlüssel, damit ein Import löschbar bleibt.
+  CREATE TABLE entries (
+    id INTEGER PRIMARY KEY, incoming_id INTEGER REFERENCES incoming(id), bank_tx INTEGER, supplier TEXT NOT NULL, number TEXT NOT NULL, date TEXT NOT NULL, due_date TEXT, category TEXT NOT NULL,
+    gross TEXT NOT NULL, taxes TEXT NOT NULL, years INTEGER, tax_year INTEGER, note TEXT NOT NULL, iban TEXT NOT NULL, voided INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+  ) STRICT;
+  CREATE UNIQUE INDEX entries_incoming ON entries(incoming_id) WHERE incoming_id IS NOT NULL AND voided = 0;
+  CREATE TABLE entry_files (id INTEGER PRIMARY KEY, entry_id INTEGER NOT NULL REFERENCES entries(id), name TEXT NOT NULL, mime TEXT NOT NULL, sha256 TEXT NOT NULL, bytes BLOB NOT NULL, voided INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL) STRICT;
+  CREATE INDEX entry_files_entry ON entry_files(entry_id);
+  ALTER TABLE payments ADD COLUMN entry_id INTEGER REFERENCES entries(id);
+  -- bank_amount ist die Wirkung auf dem Konto mit Vorzeichen, bank_made kennzeichnet Zahlungen, die erst durch die Zuordnung entstanden sind.
+  ALTER TABLE payments ADD COLUMN bank_tx INTEGER REFERENCES bank_tx(id);
+  ALTER TABLE payments ADD COLUMN bank_amount TEXT;
+  ALTER TABLE payments ADD COLUMN bank_made INTEGER NOT NULL DEFAULT 0;
+  CREATE INDEX payments_bank ON payments(bank_tx) WHERE bank_tx IS NOT NULL;
+  CREATE INDEX payments_entry ON payments(entry_id) WHERE entry_id IS NOT NULL;
+  CREATE TRIGGER bank_tx_locked_u BEFORE UPDATE ON bank_tx BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER bank_imports_locked_u BEFORE UPDATE ON bank_imports BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER entries_locked_u BEFORE UPDATE ON entries WHEN OLD.voided = 1 OR (OLD.incoming_id IS NOT NULL AND NEW.incoming_id IS NOT OLD.incoming_id) OR NEW.bank_tx IS NOT OLD.bank_tx OR NEW.created_at <> OLD.created_at BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER entries_locked_d BEFORE DELETE ON entries BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER entry_files_locked_u BEFORE UPDATE OF entry_id, name, mime, sha256, bytes, created_at ON entry_files BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER entry_files_locked_d BEFORE DELETE ON entry_files BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER payments_locked_u2 BEFORE UPDATE OF entry_id, bank_made ON payments BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER payments_locked_v BEFORE UPDATE ON payments WHEN OLD.voided = 1 BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  `,
 ]
 const APP_ID = 0x4e527231 // "NRr1"
 
@@ -112,6 +142,7 @@ export class Db {
     for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM artifacts')) if (sha256(a.bytes) !== a.sha256) problems.push(`artifact:${a.id}`)
     for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM doc_files')) if (sha256(a.bytes) !== a.sha256) problems.push(`file:${a.id}`)
     for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM incoming')) if (sha256(a.bytes) !== a.sha256) problems.push(`incoming:${a.id}`)
+    for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM entry_files')) if (sha256(a.bytes) !== a.sha256) problems.push(`receipt:${a.id}`)
     return { ok: problems.length === 0, entries: rows.length, documents: docs.length, problems }
   }
 

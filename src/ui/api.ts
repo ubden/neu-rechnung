@@ -18,9 +18,12 @@ async function http(name: string, args: unknown[]): Promise<Reply> {
 export const pendingSaves = new Set<() => Promise<unknown>>()
 window.neu?.onFlush(async () => { await Promise.allSettled([...pendingSaves].map((f) => f())) })
 
+/** Sichert offene Eingaben, bevor eine andere Firma geöffnet wird, und beginnt dort auf der Startseite. */
+export async function switchCompany(f: () => Promise<unknown>): Promise<void> { await Promise.allSettled([...pendingSaves].map((s) => s())); location.hash = '#/home'; await f() }
+
 const listeners = new Set<() => void>()
 export const onChange = (f: () => void): (() => void) => { listeners.add(f); return () => { listeners.delete(f) } }
-const READ = /^(state|meta|contacts|products|templates|docs|doc|docNew|docCheck|docPreview|docPartials|docNumberPreview|artifactBytes|dunnings|dunningPreview|dunningBytes|recurring|incoming|incomingGet|incomingBytes|validate|mail|mailTest\w+|mailDraft|dashboard|verify|numberPeek|docDeliveries|extras|extraSave|csvRead|cloud|cloudOpen|cloudFind|openExternal|showData|artifactSave|templateExport)$/
+const READ = /^(state|meta|contacts|products|templates|docs|doc|docNew|docCheck|docPreview|docPartials|docNumberPreview|artifactBytes|dunnings|dunningPreview|dunningBytes|recurring|incoming|incomingGet|incomingBytes|validate|mail|mailTest\w+|mailDraft|dashboard|verify|numberPeek|docDeliveries|extras|extraSave|csvRead|cloud|cloudOpen|cloudFind|openExternal|showData|artifactSave|templateExport|bank|bankChoices|entries|entry|entryFile|entryFileSave|entryKnown|entryGaps|suppliers|entryFrom|entryWaiting|profit|profitExport)$/
 
 export const api = new Proxy({} as Client, {
   get: (_t, name: string) => async (...args: unknown[]) => {

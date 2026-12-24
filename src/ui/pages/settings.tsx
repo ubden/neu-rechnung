@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { CloudDownload, FolderOpen, HardDriveDownload, Info, PlugZap, RotateCcw } from 'lucide-react'
+import { Building2, CloudDownload, FolderOpen, HardDriveDownload, Info, PlugZap, RotateCcw } from 'lucide-react'
 import type { AppState, MailSettings, Prefs } from '../../service/types.ts'
 import { isEmail } from '../../core/ids.ts'
 import { fillName, validNamePattern } from '../../core/filename.ts'
 import { kindOn, MODULES, TRADES, tradeOf, type Trade } from '../../core/modules.ts'
-import { api } from '../api.ts'
+import { api, switchCompany } from '../api.ts'
 import { CompanyAddress, CompanyContact, CompanyTax, ImageField } from '../forms.tsx'
 import { Area, Button, Field, Modal, Num, Page, Segmented, Select, Switch, Text, useBusy, useLoad, useToast } from '../ui.tsx'
 import { LANGS, useT, type Key, type Lang } from '../i18n/index.ts'
@@ -24,7 +24,8 @@ function CompanyTab({ state }: { state: AppState }) {
     <section className="set"><header><h2>{t('se_company')}</h2><p>{t('wz_company_b')}</p></header><div><CompanyAddress {...p} /><Field label={t('co_logo')} optional hint={t('co_logo_h')}>{() => <ImageField value={c.logo} set={(logo) => set({ ...c, logo })} />}</Field></div></section>
     <section className="set"><header><h2>{t('wz_tax_t')}</h2></header><div><CompanyTax {...p} /></div></section>
     <section className="set"><header><h2>{t('wz_contact_t')}</h2><p>{t('wz_contact_b')}</p></header><div><CompanyContact {...p} more /></div></section>
-    <div className="actions" style={{ justifyContent: 'flex-end' }}><Button kind="primary" type="submit" busy={busy}>{t('save')}</Button></div></form>
+    <div className="actions" style={{ justifyContent: 'flex-end' }}><Button kind="primary" type="submit" busy={busy}>{t('save')}</Button></div>
+    <section className="set"><header><h2>{t('fi_t')}</h2><p>{t('fi_h')}</p></header><div>{state.companies.length > 1 && <div className="rows">{state.companies.map((x) => <div key={x.id}><b>{x.name || t('fi_new')}</b>{x.active ? <span className="muted">{t('fi_active')}</span> : <Button small onClick={() => void run(() => switchCompany(() => api.companySelect(x.id)))}>{t('fi_switch')}</Button>}</div>)}</div>}<div><Button icon={Building2} busy={busy} onClick={() => void run(() => switchCompany(() => api.companyAdd()))}>{t('fi_add')}</Button></div></div></section></form>
 }
 function ModulesTab({ state }: { state: AppState }) {
   const { t } = useT(), { run } = useBusy(), on = state.prefs.modules, save = (modules: Prefs['modules']) => void run(() => api.prefsSave({ modules }))

@@ -12,6 +12,8 @@ export const dec = (v: string | number | undefined | null): Big => {
 export const r2 = (b: Big): Big => b.round(2, Big.roundHalfUp)
 export const m2 = (b: Big): string => { const s = b.toFixed(2); return s === '-0.00' ? '0.00' : s }
 /** kürzeste exakte Schreibweise ohne Exponent */
+/** Steuer, die in einem Bruttobetrag steckt */
+export const taxIn = (gross: Big | string, rate: string): string => m2(r2(dec(String(gross)).times(rate).div(dec(rate).plus(100))))
 export const plain = (v: string | Big): string => {
   const s = (typeof v === 'string' ? dec(v) : v).toFixed()
   return s === '-0' ? '0' : s

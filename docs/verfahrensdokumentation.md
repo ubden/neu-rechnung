@@ -14,11 +14,11 @@
 
 ## 1. Umfang
 
-Mit Neu-Rechnung schreibt, prüft, versendet und empfängt das Unternehmen Rechnungen. Die Buchführung selbst findet in [DATEV / anderes Programm / Kanzlei] statt.
+Mit Neu-Rechnung schreibt, prüft, versendet und empfängt das Unternehmen Rechnungen. Die Buchführung selbst findet in [DATEV / anderes Programm / Kanzlei] statt. [Falls das Programm für mehrere Firmen genutzt wird: Jede Firma hat eine eigene Datenbank, ein eigenes Protokoll und eigene Sicherungen. Für jede Firma gibt es eine eigene Fassung dieses Dokuments.]
 
 ## 2. Technik
 
-- Das Programm läuft auf [Rechner, Betriebssystem]. Es gibt keinen Server. Eine Cloud dient höchstens als Ablage für verschlüsselte Sicherungen (Abschnitt 8).
+- Das Programm läuft auf [Rechner, Betriebssystem]. Es gibt keinen Server. Eine Cloud dient höchstens als Ablage für verschlüsselte Sicherungen (Abschnitt 9).
 - Alle Daten liegen in einer SQLite-Datenbank im Ordner [Pfad, siehe Einstellungen → Über].
 - Zugang haben [Personen]. Der Rechner ist geschützt durch [Benutzerkonto, Kennwort, Festplattenverschlüsselung].
 
@@ -37,25 +37,36 @@ Mit Neu-Rechnung schreibt, prüft, versendet und empfängt das Unternehmen Rechn
 2. E-Rechnungen liest das Programm aus dem Postfach oder aus einer Datei ein. Das Postfach wird nur gelesen. Die empfangene Datei bleibt unverändert gespeichert, und Dubletten erkennt das Programm an der Prüfsumme.
 3. Das Programm prüft Format, Geschäftsregeln und Pflichtangaben und speichert den Prüfbericht.
 4. [Person] vergleicht die Rechnung mit Bestellung und Leistung und setzt den Status auf „Geprüft“ oder „Abgelehnt“. Das Programm prüft nicht, ob die Leistung wirklich erbracht wurde.
-5. Papierrechnungen und Rechnungen ohne strukturierte Daten werden [Ablauf] abgelegt.
+5. Papierrechnungen und Rechnungen ohne strukturierte Daten werden [Ablauf, zum Beispiel fotografiert und nach Abschnitt 5 erfasst] abgelegt. [Regeln, wann Papier nach dem Fotografieren vernichtet werden darf, mit der Steuerberatung festlegen.]
 
-## 5. Zahlungen und Mahnungen
+## 5. Ausgaben und Kontoauszüge
 
-[Person] erfasst Zahlungseingänge am Beleg. Eine erfasste Zahlung lässt sich nicht löschen, nur stornieren. Beides steht im Protokoll. Mahnungen werden als PDF gespeichert.
+[Nur ausfüllen, wenn die Module „Bank“ und „Ausgaben und Gewinn“ eingeschaltet sind.]
 
-## 6. Übergabe an die Buchführung
+1. [Person] erfasst Belege [täglich / wöchentlich] als Foto, PDF oder E-Rechnung. PDF-Dateien und E-Rechnungen speichert das Programm unverändert, Fotos verkleinert es vor dem Speichern auf höchstens 2.400 Bildpunkte. [Person] prüft, ob alle Angaben lesbar sind.
+2. Betrag, Datum und Steuer liest das Programm aus PDF und E-Rechnung vor. [Person] vergleicht die Werte mit dem Beleg und wählt die Kategorie.
+3. Einträge lassen sich ändern und entfernen. Das Protokoll hält alte und neue Werte fest, entfernte Einträge und ersetzte Dateien bleiben in der Datenbank gespeichert.
+4. Kontoauszüge lädt [Person] [monatlich] als Datei aus dem Online-Banking und liest sie ein. Eingelesene Umsätze sind nicht änderbar. Bereits vorhandene Umsätze erkennt das Programm und übergeht sie. Die Originaldateien der Bank werden in [Ablage] aufbewahrt.
+5. Das Programm schlägt zu jedem Umsatz eine Rechnung, einen Beleg oder eine Kategorie vor. [Person] bestätigt oder ändert den Vorschlag. Ohne Bestätigung wird nichts zugeordnet.
+6. Die Übersicht der Einnahmen und Ausgaben ordnet Zahlungen nach den Zeilen der Anlage EÜR. Sie dient [der Vorbereitung für die Kanzlei / der eigenen Kontrolle] und ersetzt keine Steuererklärung.
 
-Der Buchungsstapel für DATEV wird [monatlich] erzeugt und an [Kanzlei] übergeben. Er enthält Ausgangsrechnungen. Gutschriften nach § 14 Abs. 2 UStG und Eingangsrechnungen übergibt das Unternehmen [Weg]. Die Belege selbst gehen [als Archiv-ZIP / über DATEV Unternehmen online / anders] an die Kanzlei.
+## 6. Zahlungen und Mahnungen
 
-## 7. Unveränderbarkeit
+[Person] erfasst Zahlungseingänge am Beleg oder übernimmt sie aus dem Kontoauszug (Abschnitt 5). Eine erfasste Zahlung lässt sich nicht löschen, nur stornieren. Beides steht im Protokoll. Mahnungen werden als PDF gespeichert.
 
-- Datenbankregeln sperren das Ändern und Löschen von festgeschriebenen Belegen, Dateien, Zahlungsdaten, Mahnungen und empfangenen Rechnungen.
+## 7. Übergabe an die Buchführung
+
+Der Buchungsstapel für DATEV wird [monatlich] erzeugt und an [Kanzlei] übergeben. Er enthält Ausgangsrechnungen. Gutschriften nach § 14 Abs. 2 UStG, Eingangsrechnungen und Ausgaben übergibt das Unternehmen [Weg]. Die Belege selbst gehen [als Archiv-ZIP / über DATEV Unternehmen online / anders] an die Kanzlei.
+
+## 8. Unveränderbarkeit
+
+- Datenbankregeln sperren das Ändern und Löschen von festgeschriebenen Belegen, Dateien, Zahlungsdaten, Mahnungen, empfangenen Rechnungen und Kontoumsätzen.
 - Ein Protokoll hält die Vorgänge fest. Jeder Eintrag enthält die Prüfsumme des vorherigen. „DATEV und Archiv → Unveränderbarkeit prüfen“ rechnet die Kette und die Prüfsummen der Dateien nach.
-- Grenze: Wer Zugriff auf den Rechner hat, kann die ganze Datei löschen oder gegen eine ältere tauschen. Dagegen schützen die Sicherungen in Abschnitt 8 und die Zugangsregeln in Abschnitt 2.
+- Grenze: Wer Zugriff auf den Rechner hat, kann die ganze Datei löschen oder gegen eine ältere tauschen. Dagegen schützen die Sicherungen in Abschnitt 9 und die Zugangsregeln in Abschnitt 2.
 
 Die Prüfung läuft [vierteljährlich] durch [Person], Ergebnis: [Ablage].
 
-## 8. Sicherung und Aufbewahrung
+## 9. Sicherung und Aufbewahrung
 
 - Täglich entsteht automatisch eine Sicherung in [Ordner auf zweitem Laufwerk]. Die letzten 14 Stände bleiben erhalten.
 - [Falls eingerichtet:] Täglich geht eine weitere Sicherung an [Anbieter, Standort]. Sie wird vorher auf dem Rechner mit AES-256 verschlüsselt. Es bleiben die Stände der letzten 14 Tage und je ein Stand für die letzten zwölf Monate. Die Rettungsdatei mit dem Schlüssel liegt [Ort, getrennt vom Rechner]. [Mit der Steuer- oder Datenschutzberatung klären, ob ein Vertrag zur Auftragsverarbeitung mit dem Anbieter nötig ist.]
@@ -63,11 +74,11 @@ Die Prüfung läuft [vierteljährlich] durch [Person], Ergebnis: [Ablage].
 - Eine Wiederherstellung wird [jährlich] getestet. Zuletzt: [Datum].
 - Rechnungen werden acht Jahre aufbewahrt (§ 14b UStG). Die Frist beginnt mit dem Ende des Kalenderjahres, in dem die Rechnung ausgestellt wurde. Für andere Unterlagen gelten eigene Fristen (§ 147 AO).
 
-## 9. Zugriff der Finanzverwaltung
+## 10. Zugriff der Finanzverwaltung
 
-Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die Originaldateien (XML und PDF) und eine Liste der Belege.
+Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die Originaldateien (XML und PDF) und Listen der Belege, Zahlungen und Ausgaben.
 
-## 10. Änderungen
+## 11. Änderungen
 
 | Datum | Version | Änderung | Name |
 |---|---|---|---|
