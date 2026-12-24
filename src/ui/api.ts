@@ -2,7 +2,7 @@ import type { Api, ApiError } from '../service/api.ts'
 
 type Client = { [K in keyof Api]: (...a: Parameters<Api[K]>) => Promise<Awaited<ReturnType<Api[K]>>> }
 type Reply = { ok: true; value: unknown } | { ok: false; error: ApiError }
-interface Bridge { lang: string; call(name: string, args: unknown[]): Promise<Reply>; onFlush(f: () => Promise<void>): void }
+interface Bridge { call(name: string, args: unknown[]): Promise<Reply>; onFlush(f: () => Promise<void>): void }
 declare global { interface Window { neu?: Bridge } }
 
 export class CallError extends Error { code: string; detail?: unknown; constructor(e: ApiError) { super(e.code); this.code = e.code; this.detail = e.detail } }

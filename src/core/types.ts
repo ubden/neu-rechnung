@@ -98,7 +98,8 @@ export interface DocData {
   reason?: string
   intro?: string
   closing?: string
-  payment: 'transfer' | 'direct_debit' | 'cash' | 'card'
+  /** Absichtlich ohne Barzahlung: Könnte das Programm sie erfassen, wäre es eine Kasse und bräuchte eine TSE (§ 146a AO, AEAO zu § 146a Nr. 1.2). */
+  payment: 'transfer' | 'direct_debit' | 'card'
   mandateRef?: string
   exemptionText?: string
   /** Hinweis auf zweijährige Aufbewahrungspflicht privater Bauherren */

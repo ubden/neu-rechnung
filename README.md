@@ -2,14 +2,14 @@
 
 **Deutsch** | [Türkçe](README.tr.md) | [English](README.en.md)
 
-E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und auf dem eigenen Rechner, ohne Cloud und ohne Konto. Oberfläche auf Deutsch und Türkisch.
+E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und auf dem eigenen Rechner, ohne Cloud und ohne Konto. Oberfläche auf Deutsch, in den Einstellungen auch Englisch und Türkisch.
 
 ![Rechnung schreiben, rechts entsteht das PDF](docs/images/de-editor.png)
 
 ## Was das Programm kann
 
 - **E-Rechnungen schreiben** als ZUGFeRD (PDF mit eingebetteten Daten) oder XRechnung (CII und UBL). Vor dem Festschreiben läuft jede E-Rechnung durch die amtlichen Prüfregeln. Eine fehlerhafte lässt sich nicht festschreiben.
-- **E-Rechnungen prüfen**: XML oder PDF ins Fenster ziehen. Der Bericht unterscheidet Formatfehler, Verstöße gegen Geschäftsregeln und Inhaltsfehler, auf Deutsch oder Türkisch.
+- **E-Rechnungen prüfen**: XML oder PDF ins Fenster ziehen. Der Bericht unterscheidet Formatfehler, Verstöße gegen Geschäftsregeln und Inhaltsfehler, auf Deutsch, Englisch oder Türkisch.
 - **Rechnungen empfangen**: aus Dateien, aus gespeicherten E-Mails oder direkt aus dem Postfach (IMAP). Das Postfach wird nur gelesen.
 - **Per E-Mail senden** über den eigenen Mailserver (SMTP).
 - **Vorlagen**: fünf fertige Layouts mit Logo, Bankverbindung und GiroCode. Eigene Vorlagen entstehen im Editor mit Live-Vorschau.

@@ -5,15 +5,15 @@ import { isEmail } from '../../core/ids.ts'
 import { api } from '../api.ts'
 import { CompanyAddress, CompanyContact, CompanyTax, ImageField } from '../forms.tsx'
 import { Area, Button, Field, Modal, Num, Page, Segmented, Select, Switch, Text, useBusy, useLoad, useToast } from '../ui.tsx'
-import { useT, type Key } from '../i18n/index.ts'
+import { LANGS, useT, type Key, type Lang } from '../i18n/index.ts'
 import type { Go } from '../app.tsx'
 
-const TABS = ['company', 'docs', 'mail', 'backup', 'about'] as const
+const TABS = ['company', 'docs', 'mail', 'look', 'backup', 'about'] as const
 type Tab = (typeof TABS)[number]
 export function SettingsPage({ state, go, tab: want }: { state: AppState; go: Go; tab?: string }) {
   const { t } = useT(), tab = (TABS.includes(want as Tab) ? want : 'company') as Tab
   return <Page title={t('nav_settings')}><Segmented<Tab> label={t('nav_settings')} value={tab} onChange={(v) => go({ page: 'settings', tab: v })} options={TABS.map((v) => ({ value: v, label: t(`se_${v}` as Key) }))} />
-    {tab === 'company' ? <CompanyTab state={state} /> : tab === 'docs' ? <DocsTab state={state} /> : tab === 'mail' ? <MailTab /> : tab === 'backup' ? <BackupTab state={state} /> : <AboutTab state={state} />}</Page>
+    {tab === 'company' ? <CompanyTab state={state} /> : tab === 'docs' ? <DocsTab state={state} /> : tab === 'mail' ? <MailTab /> : tab === 'look' ? <LookTab state={state} /> : tab === 'backup' ? <BackupTab state={state} /> : <AboutTab state={state} />}</Page>
 }
 function CompanyTab({ state }: { state: AppState }) {
   const { t } = useT(), toast = useToast(), { busy, run } = useBusy(), [c, set] = useState(state.company!), p = { c, set }
@@ -27,9 +27,16 @@ function DocsTab({ state }: { state: AppState }) {
   const { t } = useT(), toast = useToast(), { busy, run } = useBusy(), [p, set] = useState<Prefs>(state.prefs), u = (x: Partial<Prefs>) => set({ ...p, ...x }), [start, setStart] = useState<Record<string, string>>({})
   const series = ['invoice', 'self_billing', 'quote', 'proforma', 'dunning'] as const, { data: next } = useLoad(async () => Object.fromEntries(await Promise.all(series.map(async (s) => [s, await api.numberPeek(s)] as const))))
   return <div>
-    <section className="set"><header><h2>{t('se_docs')}</h2></header><div className="grid g2"><Field label={t('se_paydays')}>{(id) => <Num id={id} max={0} value={String(p.paymentDays)} onChange={(v) => u({ paymentDays: Math.min(365, Number(v) || 0) })} />}</Field><Field label={t('se_default_format')}>{(id) => <Select id={id} value={p.defaultEFormat} onChange={(defaultEFormat) => u({ defaultEFormat })} options={(['zugferd', 'xrechnung-cii', 'xrechnung-ubl'] as const).map((v) => ({ value: v, label: t(`f_${v}` as Key) }))} />}</Field><Field label={t('ed_doclang')}>{(id) => <Select id={id} value={p.docLanguage} onChange={(docLanguage) => u({ docLanguage })} options={[{ value: 'de', label: t('dl_de') }, { value: 'de-tr', label: t('dl_de-tr') }]} />}</Field><Field label={t('theme')}>{() => <Segmented label={t('theme')} value={p.theme} onChange={(theme) => { u({ theme }); void api.prefsSave({ theme }) }} options={(['system', 'light', 'dark'] as const).map((v) => ({ value: v, label: t(`theme_${v}` as Key) }))} />}</Field></div></section>
+    <section className="set"><header><h2>{t('se_docs')}</h2></header><div className="grid g2"><Field label={t('se_paydays')}>{(id) => <Num id={id} max={0} value={String(p.paymentDays)} onChange={(v) => u({ paymentDays: Math.min(365, Number(v) || 0) })} />}</Field><Field label={t('se_default_format')}>{(id) => <Select id={id} value={p.defaultEFormat} onChange={(defaultEFormat) => u({ defaultEFormat })} options={(['zugferd', 'xrechnung-cii', 'xrechnung-ubl'] as const).map((v) => ({ value: v, label: t(`f_${v}` as Key) }))} />}</Field><Field label={t('ed_doclang')}>{(id) => <Select id={id} value={p.docLanguage} onChange={(docLanguage) => u({ docLanguage })} options={[{ value: 'de', label: t('dl_de') }, { value: 'de-tr', label: t('dl_de-tr') }]} />}</Field></div></section>
     <section className="set"><header><h2>{t('se_numbers')}</h2><p>{t('se_numbers_h', { YYYY: '{YYYY}', MM: '{MM}', NNNN: '{NNNN}' })}</p></header><div>{series.map((s) => <div key={s} className="grid" style={{ gridTemplateColumns: 'minmax(0,1fr) 220px' }}><Field label={t(`ns_${s}` as Key)} hint={next && t('se_next', { n: next[s].number })}>{(id) => <Text id={id} value={p.numberFormats[s]} onChange={(v) => u({ numberFormats: { ...p.numberFormats, [s]: v } })} />}</Field><Field label={t('se_start')}>{(id) => <div style={{ display: 'flex', gap: 6 }}><Num id={id} max={0} placeholder={next ? String(next[s].seq) : ''} value={start[s] ?? ''} onChange={(v) => setStart({ ...start, [s]: v })} /><Button disabled={!start[s]} onClick={() => void run(async () => { const n = await api.numberSet(s, Number(start[s])); setStart({ ...start, [s]: '' }); toast.ok(t('se_next', { n })) })}>OK</Button></div>}</Field></div>)}<p className="muted">{t('se_start_h')}</p></div></section>
     <div className="actions" style={{ justifyContent: 'flex-end' }}><Button kind="primary" busy={busy} onClick={() => void run(async () => { await api.prefsSave(p); toast.ok(t('saved')) })}>{t('save')}</Button></div></div>
+}
+function LookTab({ state }: { state: AppState }) {
+  const { t, lang } = useT(), { run } = useBusy()
+  return <section className="set"><header><h2>{t('se_look')}</h2><p>{t('se_look_h')}</p></header><div>
+    <Field label={t('language')}>{() => <Segmented<Lang> label={t('language')} value={lang} onChange={(uiLanguage) => void run(() => api.prefsSave({ uiLanguage }))} options={LANGS} />}</Field>
+    <Field label={t('theme')}>{() => <Segmented label={t('theme')} value={state.prefs.theme} onChange={(theme) => void run(() => api.prefsSave({ theme }))} options={(['system', 'light', 'dark'] as const).map((v) => ({ value: v, label: t(`theme_${v}` as Key) }))} />}</Field>
+  </div></section>
 }
 function MailTab() {
   const { t } = useT(), toast = useToast(), { busy, run } = useBusy(), { data } = useLoad(() => api.mail()), { data: meta } = useLoad(() => api.meta()), [s, set] = useState<MailSettings>(), [pw, setPw] = useState({ smtp: '', imap: '' }), [preset, setPreset] = useState(''), [folders, setFolders] = useState<string[]>([])

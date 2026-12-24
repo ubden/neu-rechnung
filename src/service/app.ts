@@ -296,7 +296,6 @@ export class App {
         for (const ref of refs) this.db.run('INSERT INTO doc_links (doc_id, ref_id, kind) VALUES (?,?,?)', id, ref, d.kind)
         this.db.run("UPDATE documents SET status = 'final', number = ?, net = ?, tax = ?, gross = ?, company = ?, report = ?, finalized_at = ? WHERE id = ?", num.number, t.net, t.tax, t.gross, JSON.stringify(snapshot), report ? JSON.stringify(report) : null, now, id)
         this.db.audit('finalize', 'document', id, { number: num.number, kind: d.kind, gross: t.gross, hash: this.db.docHash(id) })
-        if (d.payment === 'cash' && DOC_TYPES[d.kind].isInvoice && dec(t.gross).gt(0) && d.kind !== 'credit_note') this.db.run("INSERT INTO payments (doc_id, date, amount, type, note, created_at) VALUES (?,?,?,'payment','Barzahlung',?)", id, d.date, t.gross, now)
       })
       return id
     })

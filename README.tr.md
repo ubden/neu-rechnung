@@ -2,7 +2,7 @@
 
 [Deutsch](README.md) | **Türkçe** | [English](README.en.md)
 
-Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz, açık kaynak ve kendi bilgisayarınızda çalışır; bulut ve hesap gerekmez. Arayüz Almanca ve Türkçe.
+Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz, açık kaynak ve kendi bilgisayarınızda çalışır; bulut ve hesap gerekmez. Arayüz Almanca; ayarlardan İngilizce ve Türkçe seçilebilir.
 
 ![Fatura yazılırken PDF sağda oluşur](docs/images/tr-editor.png)
 

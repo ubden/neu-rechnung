@@ -2,7 +2,7 @@ import type { Company, DocData, DocKind, FieldIssue, ParsedInvoice, Party, Total
 import type { Obligation } from '../core/legal-rules.ts'
 
 export interface Prefs {
-  uiLanguage: 'de' | 'tr'
+  uiLanguage: 'de' | 'en' | 'tr'
   theme: 'system' | 'light' | 'dark'
   paymentDays: number
   defaultTemplate: string

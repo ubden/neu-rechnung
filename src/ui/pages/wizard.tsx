@@ -8,7 +8,7 @@ import { CompanyAddress, CompanyContact, CompanyTax, ImageField } from '../forms
 import { Button, cx, Field, Logo, useBusy, useDebounced, useLoad } from '../ui.tsx'
 import { PdfView } from '../pdf.tsx'
 import { sampleDoc } from '../sample.ts'
-import { useT, type Key, type Lang } from '../i18n/index.ts'
+import { LANGS, useT, type Key, type Lang } from '../i18n/index.ts'
 import { TemplateThumbs } from './templates.tsx'
 
 const STEPS: { t: Key; b: Key }[] = [{ t: 'wz_lang_t', b: 'wz_lang_b' }, { t: 'wz_company_t', b: 'wz_company_b' }, { t: 'wz_tax_t', b: 'wz_tax_b' }, { t: 'wz_contact_t', b: 'wz_contact_b' }, { t: 'wz_look_t', b: 'wz_look_b' }]
@@ -28,7 +28,7 @@ export function Wizard({ state, lang, setLang }: { state: AppState; lang: Lang; 
   return <div className="wizard">
     <form ref={form} className="wz-form" onSubmit={(e) => { e.preventDefault(); if (step === 4) void finish(); else next() }}>
       <header>{step === 0 ? <Logo size={46} /> : <span className="muted">{t('wz_step', { a: step, b: 4 })}</span>}<h1>{t(STEPS[step].t)}</h1><p>{t(STEPS[step].b)}</p></header>
-      {step === 0 && <div className="langs" role="radiogroup" aria-label={t('language')}>{([['de', 'Deutsch'], ['tr', 'Türkçe']] as const).map(([v, l]) => <button key={v} type="button" role="radio" aria-checked={lang === v} className={cx('choice', lang === v && 'on')} onClick={() => setLang(v)}>{l}</button>)}</div>}
+      {step === 0 && <div className="langs" role="radiogroup" aria-label={t('language')}>{LANGS.map(({ value: v, label: l }) => <button key={v} type="button" role="radio" aria-checked={lang === v} className={cx('choice', lang === v && 'on')} onClick={() => setLang(v)}>{l}</button>)}</div>}
       {step === 1 && <CompanyAddress {...p} />}{step === 2 && <CompanyTax {...p} />}{step === 3 && <CompanyContact {...p} />}
       {step === 4 && <><Field label={t('co_logo')} optional hint={t('co_logo_h')}>{() => <ImageField value={c.logo} set={(v) => set({ ...c, logo: v })} />}</Field><TemplateThumbs value={tpl} onChange={setTpl} company={shown} /></>}
       <div className="wz-nav">

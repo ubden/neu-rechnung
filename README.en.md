@@ -2,7 +2,7 @@
 
 [Deutsch](README.md) | [Türkçe](README.tr.md) | **English**
 
-Desktop software for German e-invoices: write, validate, send and receive. Free, open source and local, with no cloud and no account. The user interface is in German and Turkish.
+Desktop software for German e-invoices: write, validate, send and receive. Free, open source and local, with no cloud and no account. The user interface is in German; English and Turkish are available in the settings.
 
 ![Writing an invoice with a live PDF preview](docs/images/de-editor.png)
 

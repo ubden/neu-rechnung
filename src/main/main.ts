@@ -30,8 +30,7 @@ process.on('uncaughtException', log)
 process.on('unhandledRejection', log)
 
 let win: BrowserWindow | undefined, service: App | undefined
-const tr = () => { try { return service?.prefs().uiLanguage === 'tr' } catch { return false } }
-const L = (de: string, t: string) => (tr() ? t : de)
+const L = (de: string, tr: string, en: string) => { try { const l = service?.prefs().uiLanguage; return l === 'tr' ? tr : l === 'en' ? en : de } catch { return de } }
 
 const secrets = {
   async encrypt(s: string) {
@@ -43,8 +42,8 @@ const secrets = {
 }
 
 const filters = (kind: 'invoice' | 'backup' | 'template' | 'image' | string): FileFilter[] => ({
-  invoice: [{ name: L('Rechnungen', 'Faturalar'), extensions: ['xml', 'pdf', 'eml'] }], backup: [{ name: L('Sicherung', 'Yedek'), extensions: ['nrbackup'] }],
-  template: [{ name: L('Vorlage', 'Şablon'), extensions: ['json'] }], image: [{ name: L('Bild', 'Resim'), extensions: ['png', 'jpg', 'jpeg'] }],
+  invoice: [{ name: L('Rechnungen', 'Faturalar', 'Invoices'), extensions: ['xml', 'pdf', 'eml'] }], backup: [{ name: L('Sicherung', 'Yedek', 'Backup'), extensions: ['nrbackup'] }],
+  template: [{ name: L('Vorlage', 'Şablon', 'Template'), extensions: ['json'] }], image: [{ name: L('Bild', 'Resim', 'Image'), extensions: ['png', 'jpg', 'jpeg'] }],
 }[kind] ?? [{ name: kind.toUpperCase(), extensions: [kind] }])
 let lastDir: string | undefined
 const pickSave = async (name: string) => {
@@ -111,7 +110,7 @@ function open(): void {
   win = new BrowserWindow({
     ...st, width: Math.min(st.width, area.width), height: Math.min(st.height, area.height), minWidth: 900, minHeight: 600, show: false, title: 'Neu-Rechnung', backgroundColor: dark ? '#121715' : '#eef1ef',
     ...(process.platform === 'linux' ? { icon: join(resources, 'icon.png') } : {}),
-    webPreferences: { preload: join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, additionalArguments: [`--neu-lang=${app.getPreferredSystemLanguages()[0] ?? 'de'}`] },
+    webPreferences: { preload: join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false },
   })
   const w = win, c = w.webContents
   if (st.max) w.maximize()
@@ -138,8 +137,8 @@ function open(): void {
   })
   c.on('context-menu', (_e, p) => {
     const items: MenuItemConstructorOptions[] = p.isEditable
-      ? [{ role: 'cut', label: L('Ausschneiden', 'Kes'), enabled: p.editFlags.canCut }, { role: 'copy', label: L('Kopieren', 'Kopyala'), enabled: p.editFlags.canCopy }, { role: 'paste', label: L('Einfügen', 'Yapıştır'), enabled: p.editFlags.canPaste }, { type: 'separator' }, { role: 'selectAll', label: L('Alles markieren', 'Tümünü seç') }]
-      : p.selectionText.trim() ? [{ role: 'copy', label: L('Kopieren', 'Kopyala') }] : []
+      ? [{ role: 'cut', label: L('Ausschneiden', 'Kes', 'Cut'), enabled: p.editFlags.canCut }, { role: 'copy', label: L('Kopieren', 'Kopyala', 'Copy'), enabled: p.editFlags.canCopy }, { role: 'paste', label: L('Einfügen', 'Yapıştır', 'Paste'), enabled: p.editFlags.canPaste }, { type: 'separator' }, { role: 'selectAll', label: L('Alles markieren', 'Tümünü seç', 'Select all') }]
+      : p.selectionText.trim() ? [{ role: 'copy', label: L('Kopieren', 'Kopyala', 'Copy') }] : []
     if (items.length) Menu.buildFromTemplate(items).popup({ window: w })
   })
   void w.loadURL(`${ORIGIN}index.html`)

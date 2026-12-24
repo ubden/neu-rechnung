@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Archive, CircleCheck, FileOutput, ShieldCheck, TriangleAlert } from 'lucide-react'
 import type { AppState } from '../../service/types.ts'
-import { TAX } from '../../core/tax.ts'
 import type { TaxCase } from '../../core/types.ts'
 import { localToday } from '../../core/calc.ts'
 import { api } from '../api.ts'
@@ -15,12 +14,12 @@ function ranges(): { k: Key; from: string; to: string }[] {
   return [{ k: 'pr_month', from: u(y, m - 2, 1), to: u(y, m - 1, 0) }, { k: 'pr_quarter', from: u(y, q - 3, 1), to: u(y, q, 0) }, { k: 'pr_year', from: u(y, 0, 1), to: u(y, 11, 31) }, { k: 'pr_lastyear', from: u(y - 1, 0, 1), to: u(y - 1, 11, 31) }]
 }
 export function ExportPage({ state }: { state: AppState; go: Go }) {
-  const { t, lang } = useT(), toast = useToast(), { busy, run } = useBusy(), { data: meta } = useLoad(() => api.meta()), [p, setP] = useState(state.prefs.datev), [r, setR] = useState(() => { const { from, to } = ranges()[0]; return { from, to } }), [docs, setDocs] = useState(true), [done, setDone] = useState<{ text: string; skipped: number }>(), [ver, setVer] = useState<{ ok: boolean; entries: number; documents: number; problems: string[] }>()
+  const { t, taxLabel } = useT(), toast = useToast(), { busy, run } = useBusy(), { data: meta } = useLoad(() => api.meta()), [p, setP] = useState(state.prefs.datev), [r, setR] = useState(() => { const { from, to } = ranges()[0]; return { from, to } }), [docs, setDocs] = useState(true), [done, setDone] = useState<{ text: string; skipped: number }>(), [ver, setVer] = useState<{ ok: boolean; entries: number; documents: number; problems: string[] }>()
   useEffect(() => { setP(state.prefs.datev) }, [state.prefs.datev.chart])
   const u = (x: Partial<typeof p>) => setP({ ...p, ...x })
   const range = <div className="grid" style={{ gap: 8 }}><div className="checks">{ranges().map((x) => <button key={x.k} type="button" className={`chip${r.from === x.from && r.to === x.to ? ' on' : ''}`} onClick={() => setR({ from: x.from, to: x.to })}>{t(x.k)}</button>)}</div><div className="grid g2"><Field label={t('from')}>{(id) => <DateInput id={id} value={r.from} onChange={(from) => setR({ ...r, from })} />}</Field><Field label={t('to')}>{(id) => <DateInput id={id} value={r.to} onChange={(to) => setR({ ...r, to })} />}</Field></div></div>
   const run1 = () => run(async () => { await api.prefsSave({ datev: p }); const x = await api.datevExport(r.from, r.to, docs); if (!x.count) { setDone(undefined); toast.fail(t('ex_nothing')) } else if (x.path) setDone({ text: `${t('ex_done', { n: x.count })}. ${t('file_saved', { p: x.path })}`, skipped: x.skipped.length }) })
-  const label = (k: string) => (isKey(k) ? t(k) : lang === 'de' ? TAX[k as TaxCase].labelDe : TAX[k as TaxCase].labelTr)
+  const label = (k: string) => (isKey(k) ? t(k) : taxLabel(k as TaxCase))
   return <Page title={t('nav_export')}><div>
     <section className="set"><header><h2>{t('ed_service_period')}</h2></header><div>{range}</div></section>
     <section className="set"><header><h2>{t('ex_datev_t')}</h2><p>{t('ex_datev_b')}</p></header><div>

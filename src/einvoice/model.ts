@@ -62,7 +62,6 @@ export function termsText(d: DocData, payable: string): string {
   const parts: string[] = []
   if (dec(payable).lt(0) || d.kind === 'credit_note') parts.push('Der Betrag wird erstattet oder verrechnet.')
   else if (d.payment === 'direct_debit') parts.push(`Der Betrag wird per SEPA-Lastschrift eingezogen${d.dueDate ? ` (Fälligkeit ${deDate(d.dueDate)})` : ''}.`)
-  else if (d.payment === 'cash') parts.push('Betrag bar erhalten.')
   else if (d.payment === 'card') parts.push('Betrag per Karte oder Online-Zahlung.')
   // Gutschrift nach § 14 Abs. 2 UStG: Hier zahlt der Aussteller an den Empfänger.
   else if (d.kind === 'self_billing') parts.push(`Wir überweisen den Betrag ${d.dueDate ? `bis ${deDate(d.dueDate)}` : 'umgehend'}${d.partner.iban ? ` auf Ihr Konto ${formatIban(d.partner.iban)}` : ''}.`)
@@ -138,7 +137,6 @@ export function toSemantic(d: DocData, company: Company, number: string, target:
   const payment: SemInvoice['payment'] =
     d.payment === 'direct_debit'
       ? { code: '59', mandate: d.mandateRef, creditorId: company.creditorId, debitedIban: cleanIban(d.partner.iban), reference: number }
-      : d.payment === 'cash' ? { code: '10' }
       : d.payment === 'card' ? { code: '68' }
       : { code: '58', iban: cleanIban(payeeIban), bic: t(payeeBic)?.replace(/\s/g, ''), accountName: payeeName, reference: number }
 

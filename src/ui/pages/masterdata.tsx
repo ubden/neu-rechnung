@@ -28,7 +28,7 @@ export function Contacts() {
     {edit && <ContactDialog initial={edit} onClose={() => setEdit(null)} onSaved={() => setEdit(null)} />}
   </Page>
 }
-export const useTaxOptions = () => { const { lang } = useT(); return (Object.keys(TAX) as TaxCase[]).map((k) => ({ value: k, label: lang === 'de' ? TAX[k].labelDe : TAX[k].labelTr })) }
+export const useTaxOptions = () => { const { taxLabel } = useT(); return (Object.keys(TAX) as TaxCase[]).map((k) => ({ value: k, label: taxLabel(k) })) }
 export function ProductDialog({ initial, small, onClose, onSaved }: { initial: Partial<Product>; small: boolean; onClose: () => void; onSaved: (p: Product) => void }) {
   const { t, lang } = useT(), { busy, run } = useBusy(), tax = useTaxOptions(), [x, set] = useState<Partial<Product>>({ name: '', unit: 'C62', price: '', taxCase: small ? 'KU' : 'S19', ...initial })
   return <Modal title={x.id ? x.name! : t('p_new')} onClose={onClose} footer={<>{x.id !== undefined && <Button kind="ghost" className="danger" style={{ marginRight: 'auto' }} onClick={() => void run(async () => { await api.productArchive(x.id!); onClose() })}>{t('c_archive')}</Button>}<Button onClick={onClose}>{t('cancel')}</Button><Button kind="primary" busy={busy} disabled={!x.name?.trim()} onClick={() => void run(async () => { onSaved(await api.productSave(x as Product)) })}>{t('save')}</Button></>}>

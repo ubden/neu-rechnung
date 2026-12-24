@@ -33,13 +33,14 @@ To open the app with a separate data folder: `npx electron . --daten=/path/to/fo
 | `src/db`, `src/service` | SQLite, document locking, audit log, business logic |
 | `src/mail`, `src/export` | SMTP, IMAP, DATEV, archive |
 | `src/main`, `src/preload` | Electron |
-| `src/ui` | React interface, texts in `i18n/messages.ts` |
+| `src/ui` | React interface, texts in `i18n/messages.ts` and `i18n/en.ts` |
 | `resources/rules` | official KoSIT and CEN files, unchanged |
 
 ## Rules for changes
 
 - **Legal rules** need a primary source (law, BMF letter, standard) in the pull request. Dates and limits belong in `src/core/legal-rules.ts`.
-- **Every text** needs German and Turkish. The type check fails if one is missing.
+- **Every text** needs German and Turkish (`messages.ts`) and English (`en.ts`). The type check fails if one is missing.
+- **No cash payments.** A program that can record cash counts as a cash register in Germany and needs a certified security module (§ 146a AO, AEAO zu § 146a No. 1.2).
 - **Invoice output** must pass the matrix tests. Please also run the samples through the official [KoSIT validator](https://github.com/itplr-kosit/validator): `SAMPLES_DIR=/tmp/samples npm test` writes them.
 - **Finalised documents** must stay unchangeable. Database changes need a migration that keeps old data readable.
 - **No network calls** other than to the user's mail server.

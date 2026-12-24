@@ -24,7 +24,7 @@ export const kindSamples: Record<string, DocData> = {
   invoice: doc({ lines: [line(), line({ name: 'Buch', unitPrice: '19.99', unit: 'C62', taxCase: 'S7' })], docDiscountPct: '3', shipping: '6.90', skonto: { days: 10, percent: '2' }, orderRef: 'B-77', contractRef: 'V-1', projectRef: 'P-9' }),
   recurring_invoice: doc({ kind: 'recurring_invoice', serviceDate: undefined, periodStart: '2027-01-01', periodEnd: '2027-12-31', lines: [line({ name: 'Miete Büro', unit: 'MON', qty: '1', unitPrice: '1200' })] }),
   collective: doc({ kind: 'collective', serviceDate: undefined, periodStart: '2027-01-01', periodEnd: '2027-01-31', lines: [line({ deliveryNote: 'LS-1' }), line({ deliveryNote: 'LS-2', periodStart: '2027-01-05', periodEnd: '2027-01-06' })] }),
-  small: doc({ kind: 'small', lines: [line({ qty: '1' })], payment: 'cash' }),
+  small: doc({ kind: 'small', lines: [line({ qty: '1' })], payment: 'card' }),
   cancellation: doc({ kind: 'cancellation', preceding: ref, reason: 'Storno zu RE-2026-0042', lines: [line({ qty: '-3' }), line({ qty: '-2', discountPct: '5' })], docDiscountPct: '3', shipping: '-5' }),
   correction: doc({ kind: 'correction', preceding: ref, reason: 'Falscher Leistungszeitraum' }),
   credit_note: doc({ kind: 'credit_note', reason: 'Mängelrüge', projectRef: 'P-9' }),

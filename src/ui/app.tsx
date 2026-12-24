@@ -3,7 +3,7 @@ import { BadgeCheck, BellRing, FileOutput, FileText, House, Inbox, LayoutTemplat
 import type { DocKind } from '../core/types.ts'
 import type { AppState } from '../service/types.ts'
 import { api, onChange } from './api.ts'
-import { Button, cx, Logo, Segmented, ToastHost, useToast } from './ui.tsx'
+import { Button, cx, Logo, ToastHost, useToast } from './ui.tsx'
 import { LangCtx, useT, type Key, type Lang } from './i18n/index.ts'
 import { KindPicker } from './pages/kinds.tsx'
 import { Wizard } from './pages/wizard.tsx'
@@ -24,7 +24,7 @@ export type Go = (r: Route) => void
 const parse = (): Route => { const [page, id] = location.hash.slice(2).split('/'); return { page: (page || 'home') as Route['page'], ...(id ? (/^\d+$/.test(id) ? { id: Number(id) } : { tab: id }) : {}) } }
 
 function Shell({ state, reload }: { state: AppState; reload: () => void }) {
-  const { t, lang } = useT(), toast = useToast(), [route, setRoute] = useState(parse), [picker, setPicker] = useState(false)
+  const { t } = useT(), toast = useToast(), [route, setRoute] = useState(parse), [picker, setPicker] = useState(false)
   const go = useCallback<Go>((r) => { location.hash = `#/${r.page}${r.id !== undefined ? `/${r.id}` : r.tab ? `/${r.tab}` : ''}` }, [])
   useEffect(() => { const f = () => setRoute(parse()); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }, [])
   const create = useCallback(async (kind: DocKind) => { try { const id = await api.docSave(await api.docNew(kind)); go({ page: 'doc', id }) } catch (e) { toast.fail(e) } }, [go])
@@ -54,7 +54,6 @@ function Shell({ state, reload }: { state: AppState; reload: () => void }) {
       <div className="brand"><Logo /><span>Neu-Rechnung</span></div>
       <div className="new"><Button kind="primary" icon={Plus} onClick={() => void create('invoice')} title="Ctrl+N">{t('new_invoice')}</Button><Button kind="ghost" small onClick={() => setPicker(true)}>{t('other_doc')}</Button></div>
       <nav>{nav.map((g) => <section key={g.h}><h2>{t(g.h)}</h2>{g.items.map((i) => <button key={i.page} type="button" className={cx(route.page === i.page && 'on')} aria-current={route.page === i.page ? 'page' : undefined} onClick={() => go({ page: i.page })}><i.icon size={17} aria-hidden />{t(i.label)}{!!i.count && <span className={cx('count', i.bad && 'bad')}>{i.count}</span>}</button>)}</section>)}</nav>
-      <div className="side-foot"><Segmented<Lang> label={t('language')} value={lang} onChange={(v) => void api.prefsSave({ uiLanguage: v }).then(reload)} options={[{ value: 'de', label: 'Deutsch' }, { value: 'tr', label: 'Türkçe' }]} /></div>
     </aside>
     <main key={`${route.page}/${route.id ?? ''}`}>
       {route.page === 'docs' ? <DocList {...p} mode="invoices" onNew={() => void create('invoice')} /> : route.page === 'quotes' ? <DocList {...p} mode="quotes" onNew={() => void create('quote')} />
@@ -65,7 +64,7 @@ function Shell({ state, reload }: { state: AppState; reload: () => void }) {
   </div>
 }
 export function Root() {
-  const [state, set] = useState<AppState>(), [lang, setLang] = useState<Lang>((window.neu?.lang ?? navigator.language).startsWith('tr') ? 'tr' : 'de')
+  const [state, set] = useState<AppState>(), [lang, setLang] = useState<Lang>('de')
   const load = useCallback(() => { void api.state().then((s) => { set(s); if (s.setup) setLang(s.prefs.uiLanguage) }) }, [])
   useEffect(() => { load(); return onChange(load) }, [load])
   const theme = state?.prefs.theme ?? 'system'
