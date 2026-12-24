@@ -5,7 +5,7 @@ import type { AppState, Contact, Product } from '../../service/types.ts'
 import { addDays, computeTotals, dec } from '../../core/calc.ts'
 import { DOC_TYPES } from '../../core/doctypes.ts'
 import { UNITS, unitLabel } from '../../core/units.ts'
-import { api, CallError } from '../api.ts'
+import { api, CallError, pendingSaves } from '../api.ts'
 import { Area, Button, Combo, cx, DateInput, Field, fmtDate, fmtEur, IconButton, Modal, Num, Segmented, Select, Switch, Text, useBusy, useDebounced, useLoad, useToast } from '../ui.tsx'
 import { useIssue } from '../forms.tsx'
 import { PdfView } from '../pdf.tsx'
@@ -38,6 +38,7 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
   const save = async () => { const x = latest.current; await api.docSave(x, id); if (latest.current === x) setDirty(false) }
   useEffect(() => { if (!dirty) return; const h = setTimeout(() => void save().catch(toast.fail), 1200); return () => clearTimeout(h) }, [d, dirty])
   useEffect(() => () => { if (dirtyRef.current) void api.docSave(latest.current, id).catch(() => undefined) }, [])
+  useEffect(() => { const f = async () => { if (dirtyRef.current) await api.docSave(latest.current, id) }; pendingSaves.add(f); return () => { pendingSaves.delete(f) } }, [id])
   const finalize = () => run(async () => {
     try { await save(); await api.docFinalize(id); setConfirm(false); toast.ok(t('fin_done', { n: number ?? '' })) }
     catch (e) { setConfirm(false); if (e instanceof CallError && e.code === 'validation_failed') setFailed(e.detail as RuleMessage[]); else throw e }

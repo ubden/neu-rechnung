@@ -65,7 +65,7 @@ function Shell({ state, reload }: { state: AppState; reload: () => void }) {
   </div>
 }
 export function Root() {
-  const [state, set] = useState<AppState>(), [lang, setLang] = useState<Lang>((navigator.language || 'de').startsWith('tr') ? 'tr' : 'de')
+  const [state, set] = useState<AppState>(), [lang, setLang] = useState<Lang>((window.neu?.lang ?? navigator.language).startsWith('tr') ? 'tr' : 'de')
   const load = useCallback(() => { void api.state().then((s) => { set(s); if (s.setup) setLang(s.prefs.uiLanguage) }) }, [])
   useEffect(() => { load(); return onChange(load) }, [load])
   const theme = state?.prefs.theme ?? 'system'

@@ -1,6 +1,6 @@
-import { simpleParser } from 'mailparser'
 /** Liest eine E-Mail und gibt mögliche Rechnungsanhänge (PDF, XML) zurück. */
 export async function parseEml(raw: Uint8Array): Promise<{ from?: string; subject?: string; messageId?: string; files: { name: string; bytes: Uint8Array }[] }> {
+  const { simpleParser } = await import('mailparser')
   const m = await simpleParser(Buffer.from(raw), { skipHtmlToText: true, skipTextToHtml: true, skipImageLinks: true })
   const files = m.attachments
     .filter((a) => /\.(pdf|xml)$/i.test(a.filename ?? '') || ['application/pdf', 'application/xml', 'text/xml'].includes(a.contentType))

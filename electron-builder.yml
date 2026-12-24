@@ -1,0 +1,51 @@
+appId: de.neurechnung.app
+productName: Neu-Rechnung
+copyright: Neu-Rechnung contributors, Apache-2.0
+directories: { output: release, buildResources: packaging }
+# Der Programmcode liegt in einem Archiv mit Prüfsumme, Regeln und Schriften daneben.
+asar: true
+files:
+  - dist/**
+  - package.json
+  - '!node_modules/**/{test,tests,__tests__,example,examples,docs,.github}/**'
+  - '!node_modules/**/*.{map,ts,mts,cts,flow}'
+  - '!node_modules/**/{README,CHANGELOG,HISTORY,readme,changelog,history}*'
+  - '!node_modules/pdfkit/js/pdfkit.standalone.js'
+extraResources:
+  - { from: resources, to: '.', filter: ['fonts/**', 'rules/**', 'icon.png'] }
+  - { from: build/sef, to: sef }
+  - { from: LICENSE, to: LICENSE.txt }
+  - { from: THIRD_PARTY_NOTICES.md, to: THIRD_PARTY_NOTICES.txt }
+electronLanguages: [de, tr, en-US]
+npmRebuild: false
+artifactName: '${productName}-${version}-${os}-${arch}.${ext}'
+# Schaltet Hintertüren ab, die Electron für Entwickler mitbringt.
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableCookieEncryption: true
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+win:
+  target: [{ target: nsis, arch: [x64] }]
+  artifactName: '${productName}-Setup-${version}.${ext}'
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  shortcutName: Neu-Rechnung
+  # Rechnungen bleiben beim Deinstallieren erhalten.
+  deleteAppDataOnUninstall: false
+  installerLanguages: [de_DE, tr_TR, en_US]
+  displayLanguageSelector: false
+  license: LICENSE
+mac:
+  category: public.app-category.business
+  target: [{ target: dmg, arch: [arm64, x64] }]
+linux:
+  category: Office
+  maintainer: Neu-Rechnung contributors
+  target: [{ target: AppImage, arch: [x64] }]

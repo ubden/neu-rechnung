@@ -2,7 +2,7 @@ import type { Api, ApiError } from '../service/api.ts'
 
 type Client = { [K in keyof Api]: (...a: Parameters<Api[K]>) => Promise<Awaited<ReturnType<Api[K]>>> }
 type Reply = { ok: true; value: unknown } | { ok: false; error: ApiError }
-interface Bridge { call(name: string, args: unknown[]): Promise<Reply> }
+interface Bridge { lang: string; call(name: string, args: unknown[]): Promise<Reply>; onFlush(f: () => Promise<void>): void }
 declare global { interface Window { neu?: Bridge } }
 
 export class CallError extends Error { code: string; detail?: unknown; constructor(e: ApiError) { super(e.code); this.code = e.code; this.detail = e.detail } }
@@ -14,6 +14,10 @@ async function http(name: string, args: unknown[]): Promise<Reply> {
   const r = await fetch(`/api/${name}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(args, pack) })
   return JSON.parse(await r.text(), unpack) as Reply
 }
+/** Offene Eingaben, die vor dem Schließen des Fensters gesichert werden. */
+export const pendingSaves = new Set<() => Promise<unknown>>()
+window.neu?.onFlush(async () => { await Promise.allSettled([...pendingSaves].map((f) => f())) })
+
 const listeners = new Set<() => void>()
 export const onChange = (f: () => void): (() => void) => { listeners.add(f); return () => { listeners.delete(f) } }
 const READ = /^(state|meta|contacts|products|templates|docs|doc|docNew|docCheck|docPreview|docPartials|docNumberPreview|artifactBytes|dunnings|dunningPreview|dunningBytes|recurring|incoming|incomingGet|incomingBytes|validate|mail|mailTest\w+|mailDraft|dashboard|verify|numberPeek|openExternal|showData|artifactSave|templateExport)$/

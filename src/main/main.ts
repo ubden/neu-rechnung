@@ -1,0 +1,174 @@
+/** Hauptprozess: Fenster, Dialoge, Schlüsselspeicher und die Brücke zum Dienst. */
+import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { extname, join, normalize, sep } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, screen, session, shell, type FileFilter, type MenuItemConstructorOptions } from 'electron'
+import { AppError } from '../core/errors.ts'
+import { createApi, toApiError, type Host } from '../service/api.ts'
+import { App } from '../service/app.ts'
+import { ValidatorClient } from '../validation/client.ts'
+
+const ORIGIN = 'neu://app/'
+const arg = (name: string) => app.commandLine.getSwitchValue(name) || undefined
+// Eigener Datenordner, etwa auf einem verschlüsselten Laufwerk: Neu-Rechnung.exe --daten="E:\Rechnungen"
+const custom = arg('daten')
+if (custom) { mkdirSync(custom, { recursive: true }); app.setPath('userData', join(custom, 'Programm')) }
+// Datumsfelder zeigen so überall TT.MM.JJJJ. Das passt für Deutsch und Türkisch.
+app.commandLine.appendSwitch('lang', 'de')
+protocol.registerSchemesAsPrivileged([{ scheme: 'neu', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
+
+const dataDir = custom ?? join(app.getPath('userData'), 'Daten')
+const here = import.meta.dirname, resources = app.isPackaged ? process.resourcesPath : join(here, '../../resources'), sefDir = app.isPackaged ? join(process.resourcesPath, 'sef') : join(here, '../../build/sef')
+const log = (e: unknown) => {
+  try {
+    mkdirSync(dataDir, { recursive: true })
+    const f = join(dataDir, 'fehler.log'), text = `${new Date().toISOString()} ${e instanceof Error ? e.stack : String(e)}\n`
+    if ((statSync(f, { throwIfNoEntry: false })?.size ?? 0) > 1e6) writeFileSync(f, text); else appendFileSync(f, text)
+  } catch { /* Protokoll ist Beiwerk */ }
+}
+process.on('uncaughtException', log)
+process.on('unhandledRejection', log)
+
+let win: BrowserWindow | undefined, service: App | undefined
+const tr = () => { try { return service?.prefs().uiLanguage === 'tr' } catch { return false } }
+const L = (de: string, t: string) => (tr() ? t : de)
+
+const secrets = {
+  async encrypt(s: string) {
+    // Ohne Schlüsselbund würde Linux nur scheinbar verschlüsseln. Dann lieber gar nicht speichern.
+    if (!(await safeStorage.isAsyncEncryptionAvailable()) || (process.platform === 'linux' && safeStorage.getSelectedStorageBackend() === 'basic_text')) throw new AppError('no_keyring')
+    return (await safeStorage.encryptStringAsync(s)).toString('base64')
+  },
+  async decrypt(s: string) { return (await safeStorage.decryptStringAsync(Buffer.from(s, 'base64'))).result },
+}
+
+const filters = (kind: 'invoice' | 'backup' | 'template' | 'image' | string): FileFilter[] => ({
+  invoice: [{ name: L('Rechnungen', 'Faturalar'), extensions: ['xml', 'pdf', 'eml'] }], backup: [{ name: L('Sicherung', 'Yedek'), extensions: ['nrbackup'] }],
+  template: [{ name: L('Vorlage', 'Şablon'), extensions: ['json'] }], image: [{ name: L('Bild', 'Resim'), extensions: ['png', 'jpg', 'jpeg'] }],
+}[kind] ?? [{ name: kind.toUpperCase(), extensions: [kind] }])
+let lastDir: string | undefined
+const pickSave = async (name: string) => {
+  const r = await dialog.showSaveDialog(win!, { defaultPath: join(lastDir ?? app.getPath('documents'), name), filters: filters(extname(name).slice(1) || 'pdf') })
+  if (r.canceled || !r.filePath) return null
+  lastDir = join(r.filePath, '..')
+  return r.filePath
+}
+const host: Host = {
+  pickSave,
+  saveFile: async (name, bytes) => { const p = await pickSave(name); if (p) writeFileSync(p, bytes); return p },
+  pickOpen: async (kind) => { const r = await dialog.showOpenDialog(win!, { filters: filters(kind), properties: kind === 'invoice' ? ['openFile', 'multiSelections'] : ['openFile'] }); return r.canceled ? [] : r.filePaths },
+  pickDir: async () => { const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0] },
+  openExternal: (url) => shell.openExternal(url),
+  showFolder: async (p) => { await shell.openPath(p) },
+}
+
+/** Liefert nur Dateien der eigenen Oberfläche aus. */
+function serveUi(): void {
+  const root = join(here, '../ui')
+  protocol.handle('neu', async (req) => {
+    const u = new URL(req.url), file = normalize(join(root, decodeURIComponent(u.pathname === '/' ? '/index.html' : u.pathname)))
+    if (u.host !== 'app' || !file.startsWith(root + sep)) return new Response(null, { status: 404 })
+    return net.fetch(pathToFileURL(file).href)
+  })
+}
+/** Die Oberfläche braucht kein Netz. Nur der E-Mail-Dienst im Hauptprozess verbindet sich nach außen. */
+function lockDown(): void {
+  const s = session.defaultSession
+  s.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(neu|blob|data|devtools|file):/.test(d.url) }))
+  s.setPermissionRequestHandler((_w, permission, cb) => cb(permission === 'clipboard-sanitized-write'))
+  s.setPermissionCheckHandler((_w, permission) => permission === 'clipboard-sanitized-write')
+  app.on('web-contents-created', (_e, w) => {
+    w.setWindowOpenHandler(() => ({ action: 'deny' }))
+    w.on('will-navigate', (e) => { if (!e.url.startsWith(ORIGIN)) e.preventDefault() })
+    w.on('will-attach-webview', (e) => e.preventDefault())
+  })
+}
+function bridge(): void {
+  const api = createApi(service!, host) as unknown as Record<string, (...a: unknown[]) => unknown>
+  ipcMain.handle('neu', async (e, name: unknown, args: unknown) => {
+    if (!e.senderFrame?.url.startsWith(ORIGIN) || typeof name !== 'string' || !Object.hasOwn(api, name) || !Array.isArray(args)) return { ok: false, error: { code: 'unexpected', detail: 'blocked' } }
+    try { return { ok: true, value: await api[name](...args) } }
+    catch (x) { if (!(x instanceof AppError)) log(x); return { ok: false, error: toApiError(x) } }
+  })
+}
+
+interface WinState { width: number; height: number; x?: number; y?: number; max?: boolean }
+const stateFile = () => join(app.getPath('userData'), 'fenster.json')
+function loadState(): WinState {
+  const def = { width: 1360, height: 860 }
+  try {
+    const s = JSON.parse(readFileSync(stateFile(), 'utf8')) as WinState
+    const visible = s.x !== undefined && screen.getAllDisplays().some(({ workArea: a }) => s.x! + 100 > a.x && s.x! + 100 < a.x + a.width && s.y! >= a.y - 10 && s.y! < a.y + a.height - 60)
+    return { ...def, ...s, ...(visible ? {} : { x: undefined, y: undefined }) }
+  } catch { return def }
+}
+function menu(): void {
+  // Unter macOS hängen Kopieren, Einfügen und Beenden am Menü. Windows und Linux brauchen keins.
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null)
+}
+function open(): void {
+  const st = loadState(), area = screen.getPrimaryDisplay().workAreaSize, theme = service!.prefs().theme, dark = theme === 'dark' || (theme !== 'light' && nativeTheme.shouldUseDarkColors)
+  win = new BrowserWindow({
+    ...st, width: Math.min(st.width, area.width), height: Math.min(st.height, area.height), minWidth: 900, minHeight: 600, show: false, title: 'Neu-Rechnung', backgroundColor: dark ? '#121715' : '#eef1ef',
+    ...(process.platform === 'linux' ? { icon: join(resources, 'icon.png') } : {}),
+    webPreferences: { preload: join(here, 'preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, additionalArguments: [`--neu-lang=${app.getPreferredSystemLanguages()[0] ?? 'de'}`] },
+  })
+  const w = win, c = w.webContents
+  if (st.max) w.maximize()
+  w.once('ready-to-show', () => { w.show(); console.log(`bereit ${Math.round(process.uptime() * 1000)} ms`) })
+  // Vor dem Schließen den offenen Entwurf sichern.
+  let flushed = false
+  w.on('close', (e) => {
+    try { writeFileSync(stateFile(), JSON.stringify({ ...w.getNormalBounds(), max: w.isMaximized() })) } catch (x) { log(x) }
+    if (flushed || c.isDestroyed() || c.isCrashed()) return
+    e.preventDefault()
+    const done = () => { if (flushed) return; flushed = true; clearTimeout(timer); ipcMain.removeListener('neu-flushed', done); w.close() }
+    const timer = setTimeout(done, 2500)
+    ipcMain.on('neu-flushed', done)
+    c.send('neu-flush')
+  })
+  w.on('closed', () => { win = undefined })
+  c.on('render-process-gone', (_e, d) => { log(`Oberfläche beendet: ${d.reason}`); if (d.reason !== 'clean-exit' && !w.isDestroyed()) c.reload() })
+  c.on('before-input-event', (e, k) => {
+    if (k.type !== 'keyDown') return
+    if (k.key === 'F12' && !app.isPackaged) { c.openDevTools({ mode: 'detach' }); return }
+    if (!(k.control || k.meta)) return
+    const z = k.key === '0' ? 0 : k.key === '+' || k.key === '=' ? c.getZoomLevel() + 0.5 : k.key === '-' ? c.getZoomLevel() - 0.5 : undefined
+    if (z !== undefined) { e.preventDefault(); c.setZoomLevel(Math.max(-2, Math.min(4, z))) }
+  })
+  c.on('context-menu', (_e, p) => {
+    const items: MenuItemConstructorOptions[] = p.isEditable
+      ? [{ role: 'cut', label: L('Ausschneiden', 'Kes'), enabled: p.editFlags.canCut }, { role: 'copy', label: L('Kopieren', 'Kopyala'), enabled: p.editFlags.canCopy }, { role: 'paste', label: L('Einfügen', 'Yapıştır'), enabled: p.editFlags.canPaste }, { type: 'separator' }, { role: 'selectAll', label: L('Alles markieren', 'Tümünü seç') }]
+      : p.selectionText.trim() ? [{ role: 'copy', label: L('Kopieren', 'Kopyala') }] : []
+    if (items.length) Menu.buildFromTemplate(items).popup({ window: w })
+  })
+  void w.loadURL(`${ORIGIN}index.html`)
+}
+const backup = () => { try { service?.autoBackup() } catch (e) { log(e) } }
+
+if (!app.requestSingleInstanceLock()) app.quit()
+else {
+  app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } })
+  app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+  app.on('activate', () => { if (!win && service) open() })
+  app.on('will-quit', () => { try { service?.close() } catch { /* schon geschlossen */ } service = undefined })
+  void app.whenReady().then(() => {
+    app.setAppUserModelId('de.neurechnung.app')
+    const validator = new ValidatorClient(pathToFileURL(join(here, 'validator.mjs')), { rulesDir: join(resources, 'rules'), sefDir })
+    try {
+      mkdirSync(dataDir, { recursive: true })
+      service = new App({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets })
+    } catch (e) {
+      log(e)
+      const newer = e instanceof AppError && e.code === 'db_newer'
+      dialog.showErrorBox('Neu-Rechnung', newer
+        ? 'Diese Daten stammen aus einer neueren Programmversion. Bitte installieren Sie die aktuelle Version.\n\nBu veriler daha yeni bir sürümden. Lütfen güncel sürümü kurun.'
+        : `Die Daten lassen sich nicht öffnen. / Veriler açılamadı.\n\n${dataDir}\n\n${(e as Error).message}`)
+      return app.quit()
+    }
+    menu(); lockDown(); serveUi(); bridge(); open()
+    // Die Regeln laden erst, wenn das Fenster steht. So öffnet das Programm schneller.
+    win!.once('show', () => setTimeout(() => { validator.start(); backup() }, 400))
+    setInterval(backup, 3 * 3600_000).unref()
+  })
+}
