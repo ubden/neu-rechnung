@@ -18,7 +18,8 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 - **Bank**: Kontoauszug aus dem Online-Banking (CAMT, MT940, CSV oder Excel) ins Fenster ziehen. Das Programm schlägt zu Zahlungen die passende Rechnung vor, auch bei Skonto, Teilzahlung und Sammelüberweisung, und merkt sich, was wiederkehrt.
 - **Ausgaben**: Beleg als Foto, PDF oder E-Rechnung ablegen. Aus PDF und E-Rechnung liest das Programm Lieferant, Betrag, Datum und Steuer, bei Fotos bleiben meist drei Felder.
 - **Einnahmen und Ausgaben (EÜR)**: Übersicht nach den Zeilen der Anlage EÜR, mit Abschreibung, Bewirtung zu 70 % und Kilometerpauschale, als PDF und CSV für die Steuerberatung.
-- **Schnellverkauf**: Artikel scannen oder antippen, dann mit Karte, GiroCode oder auf Rechnung verkaufen. Beleg auf A4 oder als Bon mit 80 und 58 mm, Rückgabe mit wenigen Klicks. Bargeld ist bewusst nicht dabei, siehe [Grenzen](#grenzen).
+- **Schnellverkauf**: Artikel scannen oder antippen, dann mit Karte, GiroCode oder auf Rechnung verkaufen. Beleg auf A4 oder als Bon mit 80 und 58 mm, Rückgabe mit wenigen Klicks.
+- **Kasse mit Bargeld**, ausgeschaltet, bis jemand sie braucht: Schein antippen, das Rückgeld steht da. Jeder Vorgang wird über die Cloud-TSE von fiskaly signiert, der Bon trägt den QR-Code. Dazu Wechselgeld, Barausgaben, Tagesabschluss, die Angaben für die Meldung beim Finanzamt, der Export nach DSFinV-K 2.4 mit den TSE-Daten und das Kassenbuch für DATEV. Voraussetzungen stehen unter [Grenzen](#grenzen).
 - **Lager**: Verkauf und Lieferschein buchen den Bestand ab, die E-Rechnung des Lieferanten bucht ihn auf Wunsch zu. Bestand zählen mit dem Handscanner, Meldung bei knapper Ware, Inventarliste mit Warenwert.
 - **Etiketten**: Preisschilder mit Strichcode, Grundpreis und Pfand, für gängige A4-Bogen und Etikettendrucker. Angefangene Bogen druckt das Programm dort weiter, wo noch Platz ist. Eigene Entwürfe entstehen mit der Maus.
 - **Zeiten**: „8-12, 13-16:30“ eintippen oder die Uhr mitlaufen lassen. Kunde, Tätigkeit und Stundensatz stehen vom letzten Mal schon da. Aus offenen Zeiten wird mit wenigen Klicks eine Rechnung mit Stundennachweis, auf Wunsch vorher ein Stundenzettel zum Unterschreiben.
@@ -36,6 +37,8 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 ![Einnahmen und Ausgaben je Monat und nach Zeilen der Anlage EÜR](docs/images/de-gewinn.png)
 
 ![Schnellverkauf mit Warenkorb und Zahlung per Karte oder GiroCode](docs/images/de-verkauf.png)
+
+![Kasse mit Bestand, Belegen und Tagesabschluss](docs/images/de-kasse.png)
 
 ![Aufmaß mit Räumen, Positionen und dem Blatt für den Kunden](docs/images/de-aufmass.png)
 
@@ -86,7 +89,7 @@ Alles liegt in einem Ordner auf dem eigenen Rechner:
 | macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
 | Linux | `~/.config/Neu-Rechnung/Daten` |
 
-- Keine Telemetrie. Verbindungen gehen nur zum eigenen Mailserver und, falls eingeschaltet, zum eigenen Cloud-Speicher.
+- Keine Telemetrie. Verbindungen gehen nur zum eigenen Mailserver und, falls eingeschaltet, zum eigenen Cloud-Speicher und zur TSE der Kasse.
 - Mail-Passwörter verschlüsselt das Betriebssystem. Sie gelten nur auf diesem Rechner und müssen nach einem Umzug neu eingegeben werden.
 - Festgeschriebene Belege, Zahlungen und empfangene Dateien sind gegen Ändern und Löschen gesperrt. Ein verkettetes Protokoll macht Eingriffe in die Datenbank erkennbar.
 - **Die Sicherung ist Ihre Aufgabe.** Unter Einstellungen → Sicherung einen Ordner auf einem zweiten Laufwerk wählen, dann entsteht täglich eine Kopie. Oder dort „In der Cloud sichern“ einrichten: Die Daten werden vor dem Hochladen mit AES-256 verschlüsselt, der Schlüssel bleibt bei Ihnen. Ohne die Rettungsdatei kann niemand die Sicherung öffnen, bewahren Sie sie deshalb getrennt vom Rechner auf.
@@ -101,7 +104,9 @@ Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md)
 - Die Übersicht der Einnahmen und Ausgaben ist keine Steuererklärung und ersetzt keine Bilanz. Die Zeilennummern folgen den Vordrucken 2025 und 2026. Die private Nutzung eines Firmenwagens, Rücklagen und Sonderabschreibungen fehlen.
 - Kontoauszüge kommen als Datei, einen direkten Abruf bei der Bank gibt es nicht. CSV-Dateien erkennt das Programm an ihren Spalten. Geprüft ist das mit nachgebauten Beispielen, nicht mit einer echten Datei von jeder Bank.
 - Text auf Fotos liest das Programm nicht. Ausgaben sind noch nicht im DATEV-Export enthalten.
-- Der Schnellverkauf nimmt kein Bargeld an. Dafür verlangt [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) eine zertifizierte technische Sicherheitseinrichtung (TSE), die das Programm noch nicht anbindet. Mit dem Kartengerät ist es nicht verbunden: Den Betrag tippen Sie dort ein.
+- Bar kassieren geht nur mit einer zertifizierten technischen Sicherheitseinrichtung (TSE), so verlangt es [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html). Das Programm bindet die Cloud-TSE von fiskaly an. Den kostenpflichtigen Vertrag schließen Sie selbst mit dem Anbieter. TSE-Sticks für USB werden noch nicht unterstützt.
+- **Die Kasse ist bisher nur mit einer nachgebauten TSE geprüft, nicht mit einem echten Zugang.** Probieren Sie sie zuerst mit einem Testschlüssel in einer eigenen Testfirma aus und lassen Sie Einrichtung und Export von Ihrer Steuerberatung ansehen, bevor Sie echtes Bargeld buchen. Der DSFinV-K-Export wurde gegen die veröffentlichte Beschreibung geprüft, nicht mit der Prüfsoftware der Finanzverwaltung. Für Aufzeichnungen ab 2029 ist eine neuere Fassung vorgeschrieben.
+- Je Firma gibt es eine Kasse. Trinkgeld, Gutscheine, Kassenlade und mehrere Kassierer fehlen. Mit dem Kartengerät ist das Programm nicht verbunden: Den Betrag tippen Sie dort ein.
 - Etiketten und Bons sind als PDF maßhaltig geprüft, aber noch nicht auf jedem Etiketten- und Bondrucker. Drucken Sie zuerst ein einzelnes Etikett. Alter Preis und niedrigster Preis der letzten 30 Tage (§ 11 PAngV) beruhen auf den Preisen, die im Programm gespeichert waren.
 - Die Zeiten sind für die Abrechnung mit Kunden gedacht. Sie ersetzen keine Arbeitszeiterfassung für Beschäftigte.
 - Das Aufmaß rechnet Räume als Rechteck. Schrägen und andere Formen gibt man als Rechenweg ein. Die Regeln, nach denen kleine Öffnungen mitgerechnet werden (VOB/C), gelten nur, wenn die VOB vereinbart ist, und unterscheiden sich je Gewerk. Voreingestellt ist der volle Abzug.
@@ -118,4 +123,4 @@ Fehler und Wünsche bitte als [Issue](../../issues), ohne echte Rechnungs- oder 
 
 [Apache-2.0](LICENSE). Zum Prüfen nutzt das Programm SaxonJS von Saxonica, das kostenlos, aber nicht quelloffen ist. Alle Bestandteile Dritter stehen in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-DATEV, ZUGFeRD und XRechnung sind Bezeichnungen ihrer jeweiligen Inhaber. Dieses Projekt ist mit ihnen nicht verbunden.
+DATEV, fiskaly, ZUGFeRD und XRechnung sind Bezeichnungen ihrer jeweiligen Inhaber. Dieses Projekt ist mit ihnen nicht verbunden.

@@ -136,6 +136,40 @@ export const MIGRATIONS: string[] = [
   CREATE TRIGGER times_locked_d BEFORE DELETE ON times WHEN EXISTS (SELECT 1 FROM doc_work w JOIN documents d ON d.id = w.doc_id WHERE w.time_id = OLD.id AND d.status = 'final') BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   CREATE TRIGGER measures_locked_d BEFORE DELETE ON measures WHEN EXISTS (SELECT 1 FROM doc_work w JOIN documents d ON d.id = w.doc_id WHERE w.measure_id = OLD.id AND d.status = 'final') BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   `,
+  `
+  -- Kasse. Jeder Vorgang bekommt eine fortlaufende Nummer und bleibt, wie er ist. Fehler werden mit einem Gegenbeleg behoben.
+  CREATE TABLE till_tse (id INTEGER PRIMARY KEY, provider TEXT NOT NULL, register TEXT NOT NULL, info TEXT NOT NULL, created_at TEXT NOT NULL, retired_at TEXT) STRICT;
+  CREATE TABLE till_receipts (
+    id INTEGER PRIMARY KEY, kind TEXT NOT NULL, storno INTEGER NOT NULL, doc_id INTEGER REFERENCES documents(id), entry_id INTEGER REFERENCES entries(id), ref_id INTEGER REFERENCES till_receipts(id),
+    ended_at TEXT NOT NULL, gross TEXT NOT NULL, cash TEXT NOT NULL, data TEXT NOT NULL, tse TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX till_receipts_doc ON till_receipts(doc_id) WHERE doc_id IS NOT NULL;
+  CREATE UNIQUE INDEX till_receipts_storno ON till_receipts(ref_id) WHERE storno = 1;
+  -- Signaturen, die erst nach einem Ausfall der TSE ankamen
+  CREATE TABLE till_late (receipt_id INTEGER PRIMARY KEY REFERENCES till_receipts(id), tse TEXT NOT NULL, created_at TEXT NOT NULL) STRICT;
+  -- Vorgänge, die gerade laufen. Nach einem Absturz wird hier weitergemacht.
+  CREATE TABLE till_open (id TEXT PRIMARY KEY, tse_id INTEGER NOT NULL REFERENCES till_tse(id), role TEXT NOT NULL CHECK (role IN ('cart','job','late')), started_at TEXT NOT NULL, data TEXT NOT NULL) STRICT;
+  -- Tagesabschlüsse. id ist die Nummer des Z-Bons, first_id und last_id begrenzen die Kassenbelege.
+  CREATE TABLE till_closings (id INTEGER PRIMARY KEY, first_id INTEGER NOT NULL REFERENCES till_receipts(id), last_id INTEGER NOT NULL REFERENCES till_receipts(id), created_at TEXT NOT NULL, day TEXT NOT NULL, cash TEXT NOT NULL, auto INTEGER NOT NULL, data TEXT NOT NULL, CHECK (last_id >= first_id)) STRICT;
+  CREATE TABLE till_outages (id INTEGER PRIMARY KEY, from_at TEXT NOT NULL, to_at TEXT, reason TEXT NOT NULL) STRICT;
+  ALTER TABLE payments ADD COLUMN till_receipt INTEGER REFERENCES till_receipts(id);
+  ALTER TABLE payments ADD COLUMN cash INTEGER NOT NULL DEFAULT 0;
+  CREATE INDEX payments_till ON payments(till_receipt) WHERE till_receipt IS NOT NULL;
+  CREATE TRIGGER payments_locked_t BEFORE UPDATE OF till_receipt, cash ON payments BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER till_tse_locked_u BEFORE UPDATE OF id, provider, register, info, created_at ON till_tse BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER till_tse_locked_r BEFORE UPDATE ON till_tse WHEN OLD.retired_at IS NOT NULL BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER till_tse_locked_d BEFORE DELETE ON till_tse BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER till_receipts_locked_i BEFORE INSERT ON till_receipts WHEN NEW.id <> (SELECT coalesce(max(id), 0) + 1 FROM till_receipts) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER till_receipts_locked_u BEFORE UPDATE ON till_receipts BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER till_receipts_locked_d BEFORE DELETE ON till_receipts BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER till_late_locked_u BEFORE UPDATE ON till_late BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER till_late_locked_d BEFORE DELETE ON till_late BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER till_closings_locked_i BEFORE INSERT ON till_closings WHEN NEW.id <> (SELECT coalesce(max(id), 0) + 1 FROM till_closings) OR NEW.first_id <> (SELECT coalesce(max(last_id), 0) + 1 FROM till_closings) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER till_closings_locked_u BEFORE UPDATE ON till_closings BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER till_closings_locked_d BEFORE DELETE ON till_closings BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER till_outages_locked_u BEFORE UPDATE ON till_outages WHEN OLD.to_at IS NOT NULL OR NEW.from_at <> OLD.from_at OR NEW.reason <> OLD.reason BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER till_outages_locked_d BEFORE DELETE ON till_outages BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  `,
 ]
 const APP_ID = 0x4e527231 // "NRr1"
 
@@ -173,11 +207,12 @@ export class Db {
     const problems: string[] = []
     let prev = '0'.repeat(64)
     const rows = this.all<{ id: number; at: string; action: string; entity: string; entity_id: string | null; detail: string; prev: string; hash: string }>('SELECT * FROM audit ORDER BY id')
-    const finals = new Map<string, string>()
+    const finals = new Map<string, string>(), till = new Map<string, string>()
     for (const r of rows) {
       if (r.prev !== prev || r.hash !== sha256([r.prev, r.at, r.action, r.entity, r.entity_id ?? '', r.detail].join('\n'))) problems.push(`audit:${r.id}`)
       prev = r.hash
       if (r.action === 'finalize') finals.set(r.entity_id!, (JSON.parse(r.detail) as { hash: string }).hash)
+      if (r.entity === 'till_receipt' || r.entity === 'till_closing') till.set(`${r.entity}:${r.entity_id}`, (JSON.parse(r.detail) as { hash: string }).hash)
     }
     const docs = this.all<{ id: number; number: string }>("SELECT id, number FROM documents WHERE status = 'final'")
     for (const d of docs) if (finals.get(String(d.id)) !== this.docHash(d.id)) problems.push(`document:${d.number}`)
@@ -186,6 +221,9 @@ export class Db {
     for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM doc_files')) if (sha256(a.bytes) !== a.sha256) problems.push(`file:${a.id}`)
     for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM incoming')) if (sha256(a.bytes) !== a.sha256) problems.push(`incoming:${a.id}`)
     for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM entry_files')) if (sha256(a.bytes) !== a.sha256) problems.push(`receipt:${a.id}`)
+    let booked = 0
+    for (const t of ['receipt', 'closing'] as const) for (const { id } of this.all<{ id: number }>(`SELECT id FROM till_${t}s`)) { booked++; if (till.get(`till_${t}:${id}`) !== this.tillHash(t, id)) problems.push(`till_${t}:${id}`) }
+    if (booked !== till.size) problems.push('till:count')
     return { ok: problems.length === 0, entries: rows.length, documents: docs.length, problems }
   }
 
@@ -194,6 +232,9 @@ export class Db {
     const a = this.all('SELECT role, name, sha256 FROM artifacts WHERE doc_id = ? ORDER BY id', id)
     return sha256(JSON.stringify([Object.values(d ?? {}), a.map((x) => Object.values(x))]))
   }
+
+  /** Prüfsumme eines Kassenbelegs oder Tagesabschlusses */
+  tillHash(what: 'receipt' | 'closing', id: number): string { return sha256(JSON.stringify(Object.values(this.get(`SELECT * FROM till_${what}s WHERE id = ?`, id) ?? {}))) }
 
   static check(path: string): void {
     let db: DatabaseSync | undefined

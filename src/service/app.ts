@@ -27,6 +27,7 @@ import { dropPayment, putPayment } from './entries.ts'
 import type { Fetch, SyncFolder } from '../cloud/store.ts'
 import { cloudNotice } from './cloud.ts'
 import { followUp, type SourceDoc } from './followup.ts'
+import { beforeCompany, beforePrefs, tillFlag, tillReady } from './till.ts'
 import { timer } from './times.ts'
 import { copyWork, releaseLines, worksheets, workState } from './work.ts'
 import { formatNumber, sequenceKey, validFormat } from './numbering.ts'
@@ -43,7 +44,11 @@ export interface AppOptions {
   fetch?: Fetch
   syncFolders?(): SyncFolder[]
   validate(bytes: Uint8Array, name?: string): Promise<ValidationResult>
+  /** Nachgebaute TSE auf diesem Rechner, nur zum Entwickeln und Testen. Ihre Belege tragen immer den Aufdruck „Test“. */
+  tseUrl?: string
 }
+/** Ergänzt einen Beleg beim Festschreiben. `patch` läuft vor dem Erzeugen der Dateien, `commit` in derselben Transaktion wie der Beleg. */
+export interface FinalHook { patch(number: string): Promise<Partial<DocData>>; commit(id: number, number: string): void }
 type Series = keyof Prefs['numberFormats']
 interface DocRow { id: number; status: 'draft' | 'final'; kind: DocKind; number: string | null; series: string; date: string; partner: string; net: string; tax: string; gross: string; due_date: string | null; data: string; report: string | null }
 const enc = new TextEncoder()
@@ -77,11 +82,12 @@ export class App {
   state(): AppState {
     const company = this.setting<Company>('company') ?? null
     const n = (s: string) => Number(this.db.get<{ n: number }>(s)!.n), prefs = this.prefs()
-    return { setup: !!company, company, cloud: cloudNotice(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, timer: timer(this), companies: [] }
+    return { setup: !!company, company, cloud: cloudNotice(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, timer: timer(this), till: tillFlag(this), companies: [] }
   }
   saveCompany(c: Company): Company {
     if (!c.name?.trim()) throw new AppError('required', 'name')
     const before = this.setting<Company>('company')
+    beforeCompany(this, before, c)
     this.db.tx(() => {
       this.setSetting('company', c)
       const { logo: _a, ...now } = c
@@ -95,6 +101,7 @@ export class App {
     const cur = this.prefs(), next = { ...cur, ...p }
     for (const [k, f] of Object.entries(next.numberFormats)) if (!validFormat(f)) throw new AppError('number_format', k)
     if (!validNamePattern(next.fileName)) throw new AppError('file_name')
+    beforePrefs(this, cur, next)
     this.db.tx(() => {
       this.setSetting('prefs', next)
       if (JSON.stringify(cur.numberFormats) !== JSON.stringify(next.numberFormats)) this.db.audit('update', 'number_formats', null, { from: cur.numberFormats, to: next.numberFormats })
@@ -234,6 +241,8 @@ export class App {
       .map((r) => ({ id: r.id, status: r.status, kind: r.kind, number: r.number, date: r.date, dueDate: r.due_date, partner: r.partner, net: r.net, gross: r.gross, open: states.get(r.id)?.open ?? '0.00', refund: states.get(r.id)?.refund ?? '0.00', payStatus: states.get(r.id)?.status ?? 'draft', sentAt: sent.get(r.id) ?? null, dunningLevel: levels.get(r.id) ?? 0 }))
   }
   private row(id: number): DocRow { const r = this.db.get<DocRow & Record<string, never>>('SELECT * FROM documents WHERE id = ?', id); if (!r) throw new AppError('not_found'); return r }
+  /** Entstand der Beleg an der Kasse? Dann gehören auch Storno und Rückgabe dorthin, solange sie in Betrieb ist. */
+  tillDoc(id: number): boolean { return tillReady(this) && !!this.db.get('SELECT 1 FROM till_receipts WHERE doc_id = ?', id) }
   source(id: number): SourceDoc { const r = this.row(id); if (r.status !== 'final') throw new AppError('not_final'); return { id, number: r.number!, date: r.date, data: JSON.parse(r.data) } }
   getDoc(id: number): DocDetail {
     const r = this.row(id), data = JSON.parse(r.data) as DocData
@@ -241,7 +250,7 @@ export class App {
     return {
       ...sum, data, totals: computeTotals(data), report: r.report ? (JSON.parse(r.report) as ValidationReport) : null,
       artifacts: this.db.all('SELECT id, role, name, mime, sha256, length(bytes) size FROM artifacts WHERE doc_id = ? ORDER BY id', id),
-      payments: this.db.all('SELECT id, date, amount, type, note, voided, bank_tx IS NOT NULL bank FROM payments WHERE doc_id = ? ORDER BY date, id', id),
+      till: this.tillDoc(id), payments: this.db.all('SELECT id, date, amount, type, note, voided, bank_tx IS NOT NULL bank, cash, till_receipt till FROM payments WHERE doc_id = ? ORDER BY date, id', id),
       links: [
         ...this.db.all<{ id: number; number: string; kind: DocKind }>('SELECT d.id, d.number, d.kind FROM doc_links l JOIN documents d ON d.id = l.ref_id WHERE l.doc_id = ?', id).map((x) => ({ ...x, direction: 'from' as const })),
         ...this.db.all<{ id: number; number: string; kind: DocKind }>('SELECT d.id, d.number, d.kind FROM doc_links l JOIN documents d ON d.id = l.doc_id WHERE l.ref_id = ?', id).map((x) => ({ ...x, direction: 'to' as const })),
@@ -328,15 +337,23 @@ export class App {
   }
 
   /** Schreibt einen Entwurf unveränderbar fest: prüfen, erzeugen, validieren, Nummer vergeben, protokollieren. */
-  finalize(id: number): Promise<number> {
+  finalize(id: number, hook?: FinalHook): Promise<number> {
     return this.lock(async () => {
       const row = this.row(id)
       if (row.status !== 'draft') throw new AppError('locked')
-      const d = JSON.parse(row.data) as DocData, c = this.company(), series = DOC_TYPES[d.kind].series
+      let d = JSON.parse(row.data) as DocData
+      const c = this.company(), series = DOC_TYPES[d.kind].series
       const errors = this.check(d).issues.filter((i: FieldIssue) => i.severity === 'error')
       if (errors.length) throw new AppError('check_failed', errors)
-      const num = this.peekNumber(series, d.date)
-      const { files, report } = await this.build(d, c, num.number, await worksheets(this, id, d, c, num.number))
+      // Bargeld und Korrekturen von Kassenbelegen gehen nur über die Kasse, sonst fehlte dort die Gegenbuchung.
+      if (!hook && (d.payment === 'cash' || (d.preceding ?? []).some((p) => p.id !== undefined && this.tillDoc(p.id)))) throw new AppError('till_only')
+      const num = this.peekNumber(series, d.date), sheets = await worksheets(this, id, d, c, num.number)
+      if (hook) {
+        // Eine Signatur der TSE lässt sich nicht zurücknehmen. Deshalb muss vorher feststehen, dass der Beleg gelingt.
+        if (d.eformat !== 'pdf') await this.build(d, c, num.number, sheets)
+        d = { ...d, ...(await hook.patch(num.number)) }
+      }
+      const { files, report } = await this.build(d, c, num.number, sheets), data = hook ? JSON.stringify(d) : row.data
       const { logo: _logo, ...snapshot } = c
       const now = new Date().toISOString(), t = computeTotals(d)
       this.db.tx(() => {
@@ -345,18 +362,20 @@ export class App {
         for (const f of files) this.db.run('INSERT INTO artifacts (doc_id, role, name, mime, sha256, bytes, created_at) VALUES (?,?,?,?,?,?,?)', id, f.role, f.name, f.mime, sha256(f.bytes), f.bytes, now)
         const refs = new Set([...(d.preceding ?? []).map((r) => r.id), ...(d.sourceIds ?? [])].filter((x): x is number => x !== undefined && !!this.db.get("SELECT 1 FROM documents WHERE id = ? AND status = 'final'", x)))
         for (const ref of refs) this.db.run('INSERT INTO doc_links (doc_id, ref_id, kind) VALUES (?,?,?)', id, ref, d.kind)
-        this.db.run("UPDATE documents SET status = 'final', number = ?, net = ?, tax = ?, gross = ?, company = ?, report = ?, finalized_at = ? WHERE id = ?", num.number, t.net, t.tax, t.gross, JSON.stringify(snapshot), report ? JSON.stringify(report) : null, now, id)
+        this.db.run("UPDATE documents SET status = 'final', data = ?, number = ?, net = ?, tax = ?, gross = ?, company = ?, report = ?, finalized_at = ? WHERE id = ?", data, num.number, t.net, t.tax, t.gross, JSON.stringify(snapshot), report ? JSON.stringify(report) : null, now, id)
         moveForDoc(this, id, d)
         this.db.audit('finalize', 'document', id, { number: num.number, kind: d.kind, gross: t.gross, hash: this.db.docHash(id) })
+        hook?.commit(id, num.number)
       })
       return id
     })
   }
 
   /** Legt einen Folgebeleg als Entwurf an. `more` sind weitere Quellen (Abschläge oder Lieferscheine), `pick` die gewählten Wahlpositionen eines Angebots. */
-  createFollowUp(id: number, kind: DocKind | 'copy', more: number[] = [], pick: string[] = []): number {
+  createFollowUp(id: number, kind: DocKind | 'copy', more: number[] = [], pick: string[] = [], till = false): number {
     const row = this.row(id), src: SourceDoc = row.status === 'final' ? this.source(id) : { id, number: '', date: row.date, data: JSON.parse(row.data) }
     if (kind !== 'copy' && row.status !== 'final') throw new AppError('not_final')
+    if (kind !== 'copy' && !till && this.tillDoc(id)) throw new AppError('till_only')
     const next = kind === 'copy' ? undefined : DOC_TYPES[kind], before = DOC_TYPES[row.kind], others = more.map((x) => this.source(x))
     if (row.status === 'final' && kind !== 'copy' && this.db.get('SELECT 1 FROM doc_voids WHERE doc_id = ?', id)) throw new AppError('doc_void')
     if (kind !== 'copy') for (const s of [src, ...others]) {
@@ -415,7 +434,10 @@ export class App {
     if (this.row(p.docId).status !== 'final') throw new AppError('not_final')
     return this.db.tx(() => putPayment(this, { ...p, amount: m2(amount) }))
   }
-  voidPayment(id: number): void { this.db.tx(() => dropPayment(this, id)) }
+  voidPayment(id: number): void {
+    if (this.db.get('SELECT 1 FROM payments WHERE id = ? AND till_receipt IS NOT NULL', id)) throw new AppError('till_only')
+    this.db.tx(() => dropPayment(this, id))
+  }
 
   // ---- Übersicht ----
   dashboard() {

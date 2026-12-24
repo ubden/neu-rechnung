@@ -7,6 +7,7 @@ import type { CloudNotice } from './cloud.ts'
 import type { LabelPrefs } from '../core/labels.ts'
 import type { TimeEntry, TimeGroup } from '../core/worktime.ts'
 import type { MeasureData, OpeningRule } from '../core/measure.ts'
+import type { BonKind, MoveKind } from '../core/till.ts'
 
 export interface Prefs {
   uiLanguage: 'de' | 'en' | 'tr'
@@ -45,9 +46,10 @@ export interface MailSettings {
 export type PayStatus = 'draft' | 'open' | 'overdue' | 'partial' | 'paid' | 'cancelled' | 'corrected' | 'settled' | 'none' | 'pending' | 'in_progress' | 'delivered' | 'unbilled' | 'declined'
 export interface DocSummary { id: number; status: 'draft' | 'final'; kind: DocKind; number: string | null; date: string; dueDate: string | null; partner: string; net: string; gross: string; open: string; /** Was dem Kunden zurückgezahlt werden muss, etwa nach einem Storno */ refund: string; payStatus: PayStatus; sentAt: string | null; dunningLevel: number }
 export interface DocDetail extends DocSummary {
+  /** An der Kasse entstanden. Storno und Rückgabe laufen dann über sie. */ till: boolean
   data: DocData; totals: Totals; report: ValidationReport | null
   artifacts: { id: number; role: string; name: string; mime: string; sha256: string; size: number }[]
-  payments: { id: number; date: string; amount: string; type: string; note: string | null; voided: number; bank: number }[]
+  payments: { id: number; date: string; amount: string; type: string; note: string | null; voided: number; bank: number; cash: number; /** Nummer des Kassenbelegs */ till: number | null }[]
   links: { id: number; number: string; kind: DocKind; direction: 'from' | 'to' }[]
   mails: { to_addr: string; cc: string | null; subject: string; files: string | null; sent_at: string }[]
 }
@@ -74,7 +76,7 @@ export interface IncomingDetail extends IncomingSummary { parsed: ParsedInvoice 
 export interface Recurring { id: number; name: string; interval: 'monthly' | 'quarterly' | 'halfyearly' | 'yearly'; anchor_day: number; next_date: string; end_date: string | null; active: number; data: DocData }
 /** Eine Firma im Programm. Jede hat ihre eigene Datenbank, eigene Einstellungen und eigene Sicherungen. */
 export interface CompanyInfo { id: string; name: string; active: boolean }
-export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; timer: Timer | null; companies: CompanyInfo[] }
+export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; timer: Timer | null; /** Kasse eingeschaltet: `setup` ohne TSE, `ready` betriebsbereit */ till: 'setup' | 'ready' | null; companies: CompanyInfo[] }
 
 /** Laufende Zeitmessung. Sie steht in der Datenbank und übersteht einen Neustart. */
 export interface Timer { contactId: number | null; customer: string; project: string; activity: string; productId: number | null; note: string; person: string; rate: string; billable: boolean; at: string }
@@ -92,10 +94,24 @@ export interface MeasureBill { positions: { id: string; name: string; qty: strin
 
 /** Zeile im Warenkorb. Ohne Artikel braucht sie einen Namen, einen Endpreis und einen Steuersatz. */
 export interface SaleLine { productId?: number; name?: string; qty: string; gross?: string; discountPct?: string; taxCase?: TaxCase }
-export interface SaleResult { id: number; number: string; gross: string; paid: boolean; artifactId: number; /** GiroCode als Pfad in Modulen */ qr: { size: number; path: string } | null; kind: DocKind; paper: 'a4' | 80 | 58; email: string }
+export interface SaleResult { id: number; number: string; gross: string; paid: boolean; artifactId: number; /** GiroCode als Pfad in Modulen */ qr: { size: number; path: string } | null; kind: DocKind; paper: 'a4' | 80 | 58; email: string; /** Rückgeld, wenn bar bezahlt */ change?: string; /** Ohne Signatur der TSE entstanden */ outage?: boolean }
 /** Verkauf aus Sicht der Rückgabe: `qty` ist die Menge, die noch zurückkommen kann. */
-export interface SaleLines { id: number; number: string; date: string; paid: boolean; card: boolean; lines: { id: string; name: string; unit: string; qty: string; sold: string; gross: string }[] }
-export interface SaleDay { date: string; sales: { id: number; number: string; kind: DocKind; partner: string; gross: string; payment: 'card' | 'transfer'; payStatus: PayStatus }[]; total: string; /** Kartenzahlungen abzüglich Erstattungen */ card: string; open: string }
+export interface SaleLines { id: number; number: string; date: string; paid: boolean; pay: 'card' | 'transfer' | 'cash'; /** Rücknahme läuft über die Kasse */ till: boolean; lines: { id: string; name: string; unit: string; qty: string; sold: string; gross: string }[] }
+export interface SaleDay { date: string; sales: { id: number; number: string; kind: DocKind; partner: string; gross: string; payment: 'card' | 'transfer' | 'cash'; payStatus: PayStatus }[]; total: string; /** Barzahlungen abzüglich Erstattungen */ cash: string; /** Kartenzahlungen abzüglich Erstattungen */ card: string; open: string }
+
+/** Zustand der Kasse */
+export interface TillState {
+  /** Eingeschaltet und mit einer TSE verbunden */ ready: boolean; register: string | null; /** Einrichten hat begonnen, ist aber nicht fertig */ started: boolean
+  tse: { serial: string; certId: string; test: boolean; since: string } | null
+  cash: string; /** Belege seit dem letzten Abschluss */ count: number; /** Der letzte Tag ist noch nicht abgeschlossen */ stale: boolean
+  outage: { since: string; reason: string } | null; closings: number; hasData: boolean
+  /** Privatentnahmen gibt es nur bei Einzelunternehmen und Personengesellschaften */ personal: boolean; expenses: boolean; vatFree: boolean
+}
+export interface TillRow { nr: number; kind: BonKind; at: string; text: string; gross: string; cash: string; docId: number | null; number: string | null; storno: boolean; signed: boolean; /** Lässt sich hier zurücknehmen */ undo: boolean; /** Bereits zurückgenommen */ undone: boolean }
+export interface TillClosing { nr: number; day: string; at: string; first: number; last: number; cash: string; turnover: string; auto: boolean; difference: string }
+/** Angaben für die Mitteilung ans Finanzamt, je Kasse */
+export interface TillNotice { register: string; test: boolean; since: string; until: string | null; rows: ['tn_tax' | 'tn_place' | 'tn_kind' | 'tn_register' | 'tn_start' | 'tn_end' | 'tn_tse' | 'tn_cert' | 'tn_tsekind', string][] }
+export interface TillMove { kind: MoveKind; amount: string; text?: string; category?: CategoryId; rate?: '19' | '7' | '0'; files?: { name: string; bytes: Uint8Array }[] }
 
 /** Eine Zahlung in der Einnahmen-Überschuss-Übersicht */
 export interface ProfitItem { date: string; party: string; number: string; amount: string; docId?: number; entryId?: number }
@@ -114,7 +130,7 @@ export interface EntryInput {
   note?: string; iban?: string; files?: { name: string; bytes: Uint8Array }[]
   /** Datum der Zahlung, leer für noch offen, ohne Angabe bleibt alles wie es ist */ paidDate?: string | null
 }
-export interface EntryRow { id: number; supplier: string; number: string; date: string; dueDate: string | null; category: CategoryId; gross: string; tax: string; taxes: EntryTax[]; open: string; status: 'open' | 'overdue' | 'partial' | 'paid'; hasFile: boolean; incomingId: number | null; bank: boolean; paidDate: string | null; years: number | null; taxYear: number | null; note: string; iban: string }
+export interface EntryRow { id: number; supplier: string; number: string; date: string; dueDate: string | null; category: CategoryId; gross: string; tax: string; taxes: EntryTax[]; open: string; status: 'open' | 'overdue' | 'partial' | 'paid'; hasFile: boolean; incomingId: number | null; bank: boolean; /** Kassenbeleg, wenn bar aus der Kasse bezahlt */ till: number | null; paidDate: string | null; years: number | null; taxYear: number | null; note: string; iban: string }
 /** Eintrag, dem der Beleg fehlt. `sure`: Betrag und Name passen zum neuen Beleg. */
 export interface EntryGap extends EntryRow { sure: boolean }
 export interface EntryDetail extends EntryRow { files: { id: number; name: string; mime: string; size: number }[]; payments: { id: number; date: string; amount: string; type: string; bank: boolean }[] }

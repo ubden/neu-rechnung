@@ -12,15 +12,15 @@ import { safeName } from './zip.ts'
 const MIME: Record<string, string> = { pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' }
 const ISO = /^\d{4}-\d{2}-\d{2}$/
 interface Raw { id: number; incoming_id: number | null; bank_tx: number | null; supplier: string; number: string; date: string; due_date: string | null; category: CategoryId; gross: string; taxes: string; years: number | null; tax_year: number | null; note: string; iban: string }
-export interface Pay { id: number; doc_id: number | null; entry_id: number | null; date: string; amount: string; type: string; bank_tx: number | null; bank_amount: string | null; bank_made: number }
+export interface Pay { id: number; doc_id: number | null; entry_id: number | null; date: string; amount: string; type: string; bank_tx: number | null; bank_amount: string | null; bank_made: number; till_receipt: number | null; cash: number }
 
 /** Wirkung auf dem Konto: Ausgaben gehen ab, Einnahmen kommen dazu. */
 export const entrySign = (c: CategoryId): 1 | -1 => (category(c).dir === 'out' ? -1 : 1)
-export const livePays = (app: App, where: string, ...p: unknown[]): Pay[] => app.db.all<Pay>(`SELECT id, doc_id, entry_id, date, amount, type, bank_tx, bank_amount, bank_made FROM payments WHERE voided = 0 AND ${where} ORDER BY date, id`, ...p)
+export const livePays = (app: App, where: string, ...p: unknown[]): Pay[] => app.db.all<Pay>(`SELECT id, doc_id, entry_id, date, amount, type, bank_tx, bank_amount, bank_made, till_receipt, cash FROM payments WHERE voided = 0 AND ${where} ORDER BY date, id`, ...p)
 /** Schreibt eine Zahlung. Nur in einer Transaktion aufrufen. */
-export function putPayment(app: App, p: { docId?: number; entryId?: number; date: string; amount: string; type: string; note?: string; bankTx?: number; bankAmount?: string }): number {
-  const id = app.db.run('INSERT INTO payments (doc_id, entry_id, date, amount, type, note, bank_tx, bank_amount, bank_made, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', p.docId ?? null, p.entryId ?? null, p.date, p.amount, p.type, p.note ?? null, p.bankTx ?? null, p.bankAmount ?? null, p.bankTx === undefined ? 0 : 1, new Date().toISOString())
-  app.db.audit('payment', p.docId === undefined ? 'entry' : 'document', p.docId ?? p.entryId ?? null, { id, amount: p.amount, type: p.type, date: p.date, ...(p.bankTx === undefined ? {} : { bank: p.bankTx }) })
+export function putPayment(app: App, p: { docId?: number; entryId?: number; date: string; amount: string; type: string; note?: string; bankTx?: number; bankAmount?: string; /** Kassenbeleg, zu dem die Zahlung gehört */ till?: number; cash?: boolean }): number {
+  const id = app.db.run('INSERT INTO payments (doc_id, entry_id, date, amount, type, note, bank_tx, bank_amount, bank_made, till_receipt, cash, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', p.docId ?? null, p.entryId ?? null, p.date, p.amount, p.type, p.note ?? null, p.bankTx ?? null, p.bankAmount ?? null, p.bankTx === undefined ? 0 : 1, p.till ?? null, p.cash ? 1 : 0, new Date().toISOString())
+  app.db.audit('payment', p.docId === undefined ? 'entry' : 'document', p.docId ?? p.entryId ?? null, { id, amount: p.amount, type: p.type, date: p.date, ...(p.bankTx === undefined ? {} : { bank: p.bankTx }), ...(p.till === undefined ? {} : { till: p.till }) })
   return id
 }
 export function dropPayment(app: App, id: number): void { app.db.run('UPDATE payments SET voided = 1, bank_tx = NULL, bank_amount = NULL WHERE id = ? AND voided = 0', id); app.db.audit('payment_void', 'payment', id) }
@@ -34,7 +34,7 @@ export function listEntries(app: App, f: { q?: string | null; year?: number | nu
     const mine = pays.get(r.id) ?? [], open = dec(r.gross).minus(mine.reduce((s, p) => s.plus(p.amount), dec(0))), done = dec(r.gross).gte(0) ? open.lte(0) : open.gte(0), taxes = JSON.parse(r.taxes) as EntryTax[]
     return {
       id: r.id, supplier: r.supplier, number: r.number, date: r.date, dueDate: r.due_date, category: r.category, gross: r.gross, tax: m2(taxes.reduce((s, t) => s.plus(t.tax), dec(0))), taxes, open: done ? '0.00' : m2(open), status: done ? 'paid' : r.due_date && r.due_date < today ? 'overdue' : mine.length ? 'partial' : 'open',
-      hasFile: files.has(r.id) || r.incoming_id !== null, incomingId: r.incoming_id, bank: mine.some((p) => p.bank_tx !== null), paidDate: mine.filter((p) => p.type === 'payment').at(-1)?.date ?? null, years: r.years, taxYear: r.tax_year, note: r.note, iban: r.iban,
+      hasFile: files.has(r.id) || r.incoming_id !== null, incomingId: r.incoming_id, bank: mine.some((p) => p.bank_tx !== null), till: mine.find((p) => p.till_receipt !== null)?.till_receipt ?? null, paidDate: mine.filter((p) => p.type === 'payment').at(-1)?.date ?? null, years: r.years, taxYear: r.tax_year, note: r.note, iban: r.iban,
     } satisfies EntryRow
   })
 }
@@ -89,6 +89,8 @@ export function writeEntry(app: App, x: EntryInput, bankTx?: number): number {
     const old = row(app, id), keys = Object.keys(store) as (keyof typeof store)[], changed = keys.filter((k) => store[k] !== old[k])
     const pays = livePays(app, 'entry_id = ?', id), linked = pays.filter((p) => p.bank_tx !== null)
     if (linked.length && (entrySign(old.category) !== entrySign(v.category) || dec(old.gross).gt(0) !== dec(v.gross).gt(0))) throw new AppError('entry_linked')
+    // Was bar aus der Kasse bezahlt wurde, steht dort mit Betrag, Steuer und Tag fest.
+    if (pays.some((p) => p.till_receipt !== null) && (old.gross !== v.gross || old.taxes !== store.taxes || entrySign(old.category) !== entrySign(v.category) || (typeof x.paidDate === 'string' && x.paidDate !== pays[0].date))) throw new AppError('till_only')
     if (changed.length) {
       app.db.run('UPDATE entries SET supplier=?, number=?, date=?, due_date=?, category=?, gross=?, taxes=?, years=?, tax_year=?, note=?, iban=?, updated_at=? WHERE id=?', store.supplier, store.number, store.date, store.due_date, store.category, store.gross, store.taxes, store.years, store.tax_year, store.note, store.iban, now, id)
       app.db.audit('update', 'entry', id, Object.fromEntries(changed.map((k) => [k, { from: old[k], to: store[k] }])))
@@ -112,8 +114,9 @@ export function writeEntry(app: App, x: EntryInput, bankTx?: number): number {
 export const saveEntry = (app: App, x: EntryInput): number => app.db.tx(() => writeEntry(app, x))
 /** Entfernt einen Eintrag aus allen Auswertungen. Er selbst, sein Beleg und das Protokoll bleiben erhalten. */
 export function removeEntry(app: App, id: number): void {
-  const r = row(app, id)
-  for (const p of livePays(app, 'entry_id = ?', id)) dropPayment(app, p.id)
+  const r = row(app, id), pays = livePays(app, 'entry_id = ?', id)
+  if (pays.some((p) => p.till_receipt !== null)) throw new AppError('till_only')
+  for (const p of pays) dropPayment(app, p.id)
   app.db.run('UPDATE entries SET voided = 1 WHERE id = ?', id); app.db.audit('void', 'entry', id, { supplier: r.supplier, gross: r.gross })
 }
 export const voidEntry = (app: App, id: number): void => app.db.tx(() => removeEntry(app, id))

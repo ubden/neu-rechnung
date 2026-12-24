@@ -17,6 +17,9 @@ export const LEGAL = {
   smallInvoiceLimit: 250,
 } as const
 
+/** Kapitalgesellschaften kennen keine Privatentnahme und schreiben eine Bilanz statt der EÜR. */
+export const corporate = (c?: { legalForm?: string; name?: string } | null): boolean => /\b(gmbh|ug|ag|se|kgaa|haftungsbeschränkt)\b/i.test(`${c?.legalForm ?? ''} ${c?.name ?? ''}`)
+
 export type Obligation = 'mandatory' | 'other_allowed_statute' | 'other_tolerated_bmf' | 'exempt_small_amount' | 'exempt_small_business' | 'not_b2b_domestic'
 
 export interface ObligationInput {

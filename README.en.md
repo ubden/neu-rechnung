@@ -18,7 +18,8 @@ Desktop software for German e-invoices: write, validate, send and receive. Free,
 - **Bank**: drop a statement file from your online banking (CAMT, MT940, CSV or Excel). The app suggests the matching invoice for payments, including early-payment discounts, part payments and collective transfers, and remembers recurring ones.
 - **Expenses**: drop a receipt as a photo, PDF or e-invoice. From PDFs and e-invoices the app reads supplier, amount, date and VAT; for photos there are usually three fields to fill in.
 - **Income and expense overview (EÜR)** in the order of the official Anlage EÜR form, with depreciation, 70 % business meals and mileage, as PDF and CSV for your tax adviser.
-- **Quick sale**: scan or tap products, then sell by card, GiroCode or on invoice. Print on A4 or on 80 and 58 mm receipt paper; returns take a few clicks. Cash is left out on purpose, see [Limits](#limits).
+- **Quick sale**: scan or tap products, then sell by card, GiroCode or on invoice. Print on A4 or on 80 and 58 mm receipt paper; returns take a few clicks.
+- **Cash register**, off until you need it: tap the banknote and see the change. Every transaction is signed by the fiskaly cloud TSE and the receipt carries the QR code. Includes float, cash expenses, daily closing, the details for registering with the tax office, the DSFinV-K 2.4 export with the TSE data and a cash book for DATEV. See [Limits](#limits) for the requirements.
 - **Stock**: sales and delivery notes reduce stock, and a supplier's e-invoice can add to it. Count with a hand scanner, get a warning when goods run low, export an inventory list with values.
 - **Labels**: price tags with barcode, unit price (Grundpreis) and deposit for common A4 sheets and label printers. The app continues on partly used sheets. Design your own labels with the mouse.
 - **Time**: type "8-12, 13-16:30" or let the timer run. Customer, activity and rate are filled in from last time. Open time becomes an invoice with a timesheet attached in a few clicks, or a sheet for the customer to sign first.
@@ -47,7 +48,7 @@ The app runs the official KoSIT rules for XRechnung 3.0.2 (2026-08-31), the EN 1
 
 ## Data and privacy
 
-All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Windows). There is no telemetry, and the app connects only to your own mail server and, if you switch it on, to your own cloud storage. The operating system encrypts mail passwords. Finalised documents are locked against changes, and a hash-chained log makes tampering detectable. Backups are up to you: choose a folder under Settings and the app makes a daily copy, or set up the cloud backup there. It is encrypted with AES-256 before upload, and only your recovery file can open it.
+All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Windows). There is no telemetry, and the app connects only to your own mail server and, if you switch them on, to your own cloud storage and the TSE of the cash register. The operating system encrypts mail passwords. Finalised documents are locked against changes, and a hash-chained log makes tampering detectable. Backups are up to you: choose a folder under Settings and the app makes a daily copy, or set up the cloud backup there. It is encrypted with AES-256 before upload, and only your recovery file can open it.
 
 ## Limits
 
@@ -57,7 +58,9 @@ All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Wi
 - The income and expense overview is not a tax return and does not replace a balance sheet. Line numbers follow the 2025 and 2026 forms. Private use of a company car, reserves and special depreciation are missing.
 - Bank statements come in as files; there is no direct connection to banks. CSV files are recognised by their columns. This was tested with self-made samples, not with a real file from every bank.
 - The app does not read text on photos. Expenses are not part of the DATEV export yet.
-- Quick sale does not take cash. [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) requires a certified security device (TSE) for that, which the app does not support yet. It is not connected to the card terminal either: you type the amount there.
+- Taking cash requires a certified security device (TSE) under [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html). The app connects to the fiskaly cloud TSE; you sign the paid contract with them yourself. USB TSE sticks are not supported yet.
+- **So far the cash register has only been tested against a simulated TSE, not a real account.** Try it with a test key in a separate test company first, and have your tax adviser look at the setup and the export before you record real cash. The DSFinV-K export was checked against the published specification, not with the tax authority’s audit software. Records from 2029 on require a newer version.
+- One register per company. Tips, vouchers, cash drawers and several cashiers are missing. The app is not connected to the card terminal: you type the amount there.
 - Labels and receipts are checked for size as PDF, but not on every label or receipt printer. Print a single label first. The old price and the lowest price of the last 30 days (§ 11 PAngV) come from the prices saved in the app.
 - Time entries are for billing customers. They do not replace the statutory record of employees' working hours.
 - Site measurement treats rooms as rectangles; enter slopes and other shapes as a calculation. The rules for not deducting small openings (VOB/C) only apply if VOB was agreed, and they differ by trade. The default deducts everything.

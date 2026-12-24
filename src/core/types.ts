@@ -119,8 +119,8 @@ export interface DocData {
   reason?: string
   intro?: string
   closing?: string
-  /** Absichtlich ohne Barzahlung: Könnte das Programm sie erfassen, wäre es eine Kasse und bräuchte eine TSE (§ 146a AO, AEAO zu § 146a Nr. 1.2). */
-  payment: 'transfer' | 'direct_debit' | 'card'
+  /** `cash` entsteht nur an der eingerichteten Kasse: Wer Barzahlungen erfasst, braucht eine TSE (§ 146a AO, AEAO zu § 146a Nr. 1.2). */
+  payment: 'transfer' | 'direct_debit' | 'card' | 'cash'
   mandateRef?: string
   exemptionText?: string
   /** Hinweis auf zweijährige Aufbewahrungspflicht privater Bauherren */
@@ -143,6 +143,14 @@ export interface DocData {
   paper?: 80 | 58
   /** Rechnungskorrektur: Die Ware kommt zurück ins Lager. Ohne Angabe ja. */
   restock?: boolean
+  till?: TillMark
+}
+
+/** Angaben der Kasse auf einem Beleg. Sie entstehen beim Festschreiben und nur an der eingerichteten Kasse. */
+export interface TillMark {
+  /** Laufende Nummer des Kassenbelegs */ nr: number; register: string; start: string; end: string
+  tx?: number; counter?: number; signature?: string; /** Seriennummer der TSE */ tse?: string; qr?: string; /** Grund, warum die Signatur fehlt */ outage?: string; /** Testzugang der TSE */ test?: boolean
+  /** Was wie bezahlt wurde, Erstattungen negativ */ pays: { name: string; amount: string }[]; /** Bar gegeben und Rückgeld */ given?: string; change?: string
 }
 
 export interface TaxGroup { taxCase: TaxCase; category: string; rate: string; basis: string; tax: string }

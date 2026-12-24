@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { AppError } from '../src/core/errors.ts'
 import { localToday } from '../src/core/calc.ts'
 import { fillName, validNamePattern } from '../src/core/filename.ts'
-import { kindOn, MODULES, TRADES, tradeOf } from '../src/core/modules.ts'
+import { kindOn, MODULES, TRADES, toggled, tradeModules, tradeOf } from '../src/core/modules.ts'
 import type { DocKind } from '../src/core/types.ts'
 import { MIGRATIONS } from '../src/db/db.ts'
 import { listEntries } from '../src/service/entries.ts'
@@ -139,8 +139,11 @@ describe('Belege', () => {
 
 describe('Module', () => {
   it('blendet nur aus und kennt für jede Betriebsart eine Auswahl', () => {
-    expect(newApp().prefs().modules).toEqual([...MODULES])
-    expect((Object.keys(TRADES) as (keyof typeof TRADES)[]).map((t) => tradeOf([...TRADES[t]]))).toEqual(['service', 'craft', 'trade', 'all'])
+    // Eine Kasse mit Bargeld bringt Pflichten mit sich und bleibt deshalb aus, bis sie jemand einschaltet.
+    expect(newApp().prefs().modules).toEqual(MODULES.filter((m) => m !== 'till'))
+    expect((Object.keys(TRADES) as (keyof typeof TRADES)[]).some((t) => tradeModules(t, []).includes('till'))).toBe(false)
+    expect([tradeModules('trade', ['till']).includes('till'), toggled(['quotes'], 'till', true), toggled(['quotes', 'quick_sale', 'till'], 'quick_sale', false)]).toEqual([true, ['quotes', 'quick_sale', 'till'], ['quotes']])
+    expect((Object.keys(TRADES) as (keyof typeof TRADES)[]).map((t) => tradeOf([...TRADES[t], 'till']))).toEqual(['service', 'craft', 'trade', 'all'])
     expect([kindOn('invoice', []), kindOn('cancellation', []), kindOn('order', []), kindOn('order', ['orders'])]).toEqual([true, true, false, true])
     const app = newApp(); app.savePrefs({ modules: ['orders', 'gibt-es-nicht' as never] }); expect(app.prefs().modules).toEqual(['orders'])
   })

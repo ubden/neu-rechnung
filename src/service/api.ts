@@ -27,10 +27,12 @@ import { bestSellers, saleCancel, saleDay, saleDoc, saleLines, salePaid, saleQr,
 import { arrivals, arrivedOn, bookArrival, bookStock, countStock, onHand, stockExport, stockMoves, stockState, trackStock, undoMove, type Booking } from './stock.ts'
 import { billMeasure, deleteMeasure, getMeasure, listMeasures, measureBill, measureSheet, newMeasure, saveMeasure, type MeasureInvoice } from './measures.ts'
 import { billTimes, deleteTime, editTimer, openTimesFor, previewTimes, saveTime, startTimer, stopTimer, timesCsv, timeSheet, timesState, type TimeBill } from './times.ts'
+import { inTurn, tillClear, tillClose, tillClosings, tillMove, tillRetire, tillRetry, tillRows, tillSettle, tillSetup, tillStart, tillState, tillUndo } from './till.ts'
+import { closingPdf, slipPdf, tillExport, tillNotice } from './tillexport.ts'
 import type { MeasureData } from '../core/measure.ts'
 import type { LabelDesign } from '../core/labels.ts'
 import { computeTotals } from '../core/calc.ts'
-import type { BankCreate, BankItem, EntryInput, MailSettings, Prefs, ProductRow, TimeInput, Timer } from './types.ts'
+import type { BankCreate, BankItem, EntryInput, MailSettings, Prefs, ProductRow, TillMove, TimeInput, Timer } from './types.ts'
 
 /** Was die Umgebung bereitstellt: Dateidialoge und das Öffnen von Links. */
 export interface Host {
@@ -49,7 +51,7 @@ export interface PrinterInfo { name: string; label: string; isDefault: boolean }
 type PrintUse = keyof Prefs['printers']
 /** Seitengröße der ersten Seite in Millimetern */
 const paperOf = (pdf: Uint8Array): { width: number; height: number } => { const x = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(Buffer.from(pdf).toString('latin1')); return x ? { width: Number(x[1]) / 2.834645669, height: Number(x[2]) / 2.834645669 } : { width: 210, height: 297 } }
-const LINKS = /^https:\/\/(github\.com|www\.gesetze-im-internet\.de|www\.bundesbank\.de|e-rechnung-bund\.de|xeinkauf\.de|www\.datev\.de|docs\.(hetzner|ionos|ovhcloud|wasabi)\.com|docs\.aws\.amazon\.com)\//
+const LINKS = /^https:\/\/(hub\.fiskaly\.com|www\.elster\.de|github\.com|www\.gesetze-im-internet\.de|www\.bundesbank\.de|e-rechnung-bund\.de|xeinkauf\.de|www\.datev\.de|docs\.(hetzner|ionos|ovhcloud|wasabi)\.com|docs\.aws\.amazon\.com)\//
 
 /** Vollständige Schnittstelle zwischen Oberfläche und Dienst. Nur diese Namen sind von außen aufrufbar. */
 export function createApi(app: App, host: Host, hub?: Companies) {
@@ -64,7 +66,7 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     state: () => ({ ...app.state(), companies: hub?.list() ?? [] }),
     companyAdd: () => hub?.add(), companySelect: (id: string) => hub?.select(id), companyDiscard: () => hub?.discard(),
     meta: () => ({ rules: RULES_LABEL, presets: MAIL_PRESETS, accounts: ACCOUNTS, today: localToday() }),
-    companySave: (c: Parameters<App['saveCompany']>[0]) => app.saveCompany(c),
+    companySave: (c: Parameters<App['saveCompany']>[0]) => inTurn(app, () => app.saveCompany(c)),
     prefsSave: (p: Parameters<App['savePrefs']>[0]) => app.savePrefs(p),
     numberPeek: (series: keyof Prefs['numberFormats']) => { const p = app.peekNumber(series, localToday()); return { number: p.number, seq: p.seq } },
     numberSet: (series: keyof Prefs['numberFormats'], next: number) => app.setNextNumber(series, next),
@@ -116,7 +118,7 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     mailTestSmtp: (s: MailSettings, pw?: string) => checkSmtp(app, s, pw), mailTestImap: (s: MailSettings, pw?: string) => checkImap(app, s, pw),
     mailDraft: (ref: { docId?: number; dunningId?: number }) => mailDraft(app, ref), mailSend: (m: Parameters<typeof sendDocument>[1]) => sendDocument(app, m), mailFetch: () => fetchMail(app),
 
-    datevExport: async (from: string, to: string, withDocs: boolean) => { const r = datevExport(app, from, to, withDocs); return { path: r.count ? await host.saveFile(r.name, r.zip) : null, count: r.count, files: r.files.length, skipped: r.skipped } },
+    datevExport: async (from: string, to: string, withDocs: boolean) => { const r = datevExport(app, from, to, withDocs); return { path: r.count || r.cash ? await host.saveFile(r.name, r.zip) : null, count: r.count + r.cash, files: r.files.length, skipped: r.skipped } },
     archiveExport: async (from: string, to: string) => { const r = archiveExport(app, from, to); return { path: await host.saveFile(r.name, r.zip), count: r.count } },
 
     printers: () => host.printers(), docPrint: (artifactId: number, use: PrintUse, printer?: string | null) => print(app.artifact(artifactId).bytes, use, printer),
@@ -129,7 +131,7 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     stockExport: async (until: string | null, as: 'pdf' | 'csv' | 'count') => file(await stockExport(app, until, as)),
 
     saleTotals: (x: SaleInput) => { const d = saleDoc(app, x), t = computeTotals(d); return { gross: t.gross, lines: d.lines.map((l, i) => ({ name: l.name, gross: t.lines[i].gross ?? '0.00' })), groups: t.groups, needsCustomer: d.kind !== 'small' && !d.partner.name } },
-    sell: (x: SaleInput) => sell(app, x), salePaid: (id: number) => salePaid(app, id), saleCancel: (id: number) => saleCancel(app, id), saleReturn: (id: number, items: { line: string; qty: string }[], o: { restock: boolean; refund: boolean }) => saleReturn(app, id, items, o), saleLines: (id: number) => saleLines(app, id), saleDay: (date: string) => saleDay(app, date), saleQr: (id: number) => saleQr(app, id), saleTop: () => bestSellers(app),
+    sell: (x: SaleInput) => sell(app, x), salePaid: (id: number) => salePaid(app, id), saleCancel: (id: number) => saleCancel(app, id), saleReturn: (id: number, items: { line: string; qty: string }[], o: Parameters<typeof saleReturn>[3]) => saleReturn(app, id, items, o), saleLines: (id: number) => saleLines(app, id), saleDay: (date: string) => saleDay(app, date), saleQr: (id: number) => saleQr(app, id), saleTop: () => bestSellers(app),
 
     times: (f?: Parameters<typeof timesState>[1]) => timesState(app, f), timeSave: (x: TimeInput) => saveTime(app, x), timeDelete: (id: number) => deleteTime(app, id), timeOpen: (contactId: number | null, name: string) => openTimesFor(app, contactId, name),
     timerStart: (x: Partial<Timer>) => startTimer(app, x), timerStop: () => stopTimer(app), timerEdit: (x: Partial<Timer>) => editTimer(app, x),
@@ -141,6 +143,14 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     measures: () => listMeasures(app), measureNew: (docId?: number | null) => newMeasure(app, docId), measure: (id: number) => getMeasure(app, id), measureSave: (id: number, d: MeasureData) => saveMeasure(app, id, d), measureDelete: (id: number) => deleteMeasure(app, id),
     measurePreview: async (id: number, d: MeasureData) => (await measureSheet(app, id, false, d)).bytes, measureSheetSave: async (id: number, blank: boolean) => file(await measureSheet(app, id, blank)), measureSheetPrint: async (id: number, blank: boolean, printer?: string | null) => print((await measureSheet(app, id, blank)).bytes, 'documents', printer),
     measureBillInfo: (id: number) => measureBill(app, id), measureBill: (id: number, x: MeasureInvoice) => billMeasure(app, id, x),
+
+    tillState: () => tillState(app), tillRows: (closing?: number | null) => tillRows(app, closing), tillClosings: () => tillClosings(app), tillNotice: () => tillNotice(app),
+    tillSetup: (key: string, secret: string) => tillSetup(app, key, secret), tillRetry: () => tillRetry(app), tillRetire: () => tillRetire(app),
+    tillStart: () => tillStart(app), tillClear: (x: SaleInput | null) => tillClear(app, x?.lines.length ? saleDoc(app, x) : null),
+    tillMove: (x: TillMove) => tillMove(app, x), tillUndo: (nr: number) => tillUndo(app, nr), tillSettle: (docId: number, amount: string) => tillSettle(app, docId, amount), tillClose: (x: Parameters<typeof tillClose>[1]) => tillClose(app, x),
+    tillClosingSave: async (nr: number) => file(await closingPdf(app, nr)), tillClosingPrint: async (nr: number, printer?: string | null) => print((await closingPdf(app, nr)).bytes, 'documents', printer),
+    tillSlipSave: async (nr: number) => file(await slipPdf(app, nr)), tillSlipPrint: async (nr: number, printer?: string | null) => print((await slipPdf(app, nr)).bytes, 'receipts', printer),
+    tillExport: async (from: string, to: string, tse: boolean) => { const r = await tillExport(app, from, to, tse); return { path: await host.saveFile(r.name, r.zip), count: r.count, tse: r.tse } },
 
     dashboard: () => app.dashboard(), verify: () => app.db.verify(),
     backup: async () => { const p = await host.pickSave(`neu-rechnung-${localToday()}.nrbackup`); if (p) app.backup(p); return p },

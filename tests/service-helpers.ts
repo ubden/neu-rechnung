@@ -8,8 +8,10 @@ import { company, newValidator } from './helpers.ts'
 const v = newValidator()
 export const tempDir = () => mkdtempSync(join(tmpdir(), 'nr-test-'))
 export const secrets = { encrypt: async (s: string) => `enc:${Buffer.from(s).toString('base64')}`, decrypt: async (s: string) => Buffer.from(s.slice(4), 'base64').toString() }
-export const newApp = (o: { dataDir?: string; setup?: boolean } = {}) => {
-  const app = new App({ dataDir: o.dataDir ?? tempDir(), fontsDir: 'resources/fonts', secrets, validate: (b, n) => v.validate(b, n) })
+/** Tests sprechen nur mit diesem Rechner. */
+const local: typeof fetch = async (u, i) => { if (!/^https?:\/\/127\.0\.0\.1:/.test(String(u))) throw new Error(`Kein Netz im Test: ${u}`); return fetch(u, i) }
+export const newApp = (o: { dataDir?: string; setup?: boolean; tseUrl?: string } = {}) => {
+  const app = new App({ dataDir: o.dataDir ?? tempDir(), fontsDir: 'resources/fonts', secrets, validate: (b, n) => v.validate(b, n), tseUrl: o.tseUrl, fetch: local })
   if (o.setup !== false) app.saveCompany(company)
   return app
 }

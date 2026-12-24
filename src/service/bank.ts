@@ -111,8 +111,8 @@ function targets(app: App): Target[] {
 /** Von Hand eingetragene Zahlungen, zu denen noch kein Kontoumsatz gehört */
 function handPays(app: App): Target[] {
   const docs = new Map(app.listDocs({ status: 'final' }).map((d) => [d.id, d])), entries = new Map(listEntries(app).map((e) => [e.id, e]))
-  const cards = new Set(app.db.all<{ id: number }>("SELECT id FROM documents WHERE status = 'final' AND json_extract(data, '$.payment') = 'card'").map((r) => r.id))
-  return livePays(app, "bank_tx IS NULL AND type = 'payment'").flatMap((p): Target[] => {
+  const cards = new Set(app.db.all<{ id: number }>("SELECT id FROM documents WHERE status = 'final' AND json_extract(data, '$.payment') IN ('card', 'cash')").map((r) => r.id))
+  return livePays(app, "bank_tx IS NULL AND cash = 0 AND type = 'payment'").flatMap((p): Target[] => {
     const d = p.doc_id === null ? undefined : docs.get(p.doc_id), e = p.entry_id === null ? undefined : entries.get(p.entry_id)
     if (!d && !e) return []
     const left = dec(p.amount).times(d ? docSign(d.kind) : entrySign(e!.category)), number = d?.number ?? e?.number ?? ''

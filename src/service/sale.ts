@@ -7,13 +7,15 @@ import { LEGAL } from '../core/legal-rules.ts'
 import { giroForDocument } from '../einvoice/girocode.ts'
 import type { App } from './app.ts'
 import { putPayment } from './entries.ts'
+import { tillCancel, tillDraft, tillReady, tillReturn, tillSell } from './till.ts'
 import type { SaleDay, SaleLine, SaleLines, SaleResult } from './types.ts'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 export interface SaleInput {
   lines: SaleLine[]; contactId?: number | null; discountPct?: string
-  /** Bewusst ohne Barzahlung, siehe DocData.payment. `card`: das Kartengerät hat bestätigt, `giro`: Überweisung sofort, `invoice`: Überweisung mit Zahlungsziel. */
-  pay: 'card' | 'giro' | 'invoice'
+  /** `cash` nur an der eingerichteten Kasse, siehe till.ts. `card`: das Kartengerät hat bestätigt, `giro`: Überweisung sofort, `invoice`: Überweisung mit Zahlungsziel. */
+  pay: 'cash' | 'card' | 'giro' | 'invoice'
+  /** Vom Kunden bar gegeben, für das Rückgeld auf dem Beleg */ given?: string | null
 }
 /** Baut aus dem Warenkorb eine Rechnung mit Endpreisen. */
 export function saleDoc(app: App, x: SaleInput): DocData {
@@ -27,7 +29,7 @@ export function saleDoc(app: App, x: SaleInput): DocData {
     return p?.deposit && dec(p.deposit).gt(0) ? [row, { id: uid(), name: `Pfand ${p.name}`, qty, unit: 'C62', unitPrice: netOf(p.deposit, taxCase), gross: m2(dec(p.deposit)), taxCase }] : [row]
   })
   const { id: _id, eformat, note: _note, cc: _cc, ...partner } = contact ?? { id: 0, name: '', country: 'DE' } as Party & { id: number; eformat?: DocData['eformat']; note?: string; cc?: string }
-  const d: DocData = { ...base, partner, contactId: contact?.id, lines, prices: 'gross', sale: true, payment: x.pay === 'card' ? 'card' : 'transfer', paidOn: x.pay === 'card' ? today : undefined, dueDate: x.pay === 'invoice' ? addDays(today, prefs.paymentDays) : today, eformat: 'pdf' }
+  const d: DocData = { ...base, partner, contactId: contact?.id, lines, prices: 'gross', sale: true, payment: x.pay === 'card' || x.pay === 'cash' ? x.pay : 'transfer', paidOn: x.pay === 'card' || x.pay === 'cash' ? today : undefined, dueDate: x.pay === 'invoice' ? addDays(today, prefs.paymentDays) : today, eformat: 'pdf' }
   const small = dec(computeTotals(d).gross).lte(LEGAL.smallInvoiceLimit) && !lines.some((l) => ['RC13B', 'IC', 'RC_EU'].includes(l.taxCase))
   if (!small) { d.kind = 'invoice'; d.templateId = app.templateFor('invoice'); d.eformat = eformat ?? (partner.isPrivate ? 'pdf' : prefs.defaultEFormat) }
   // Ein Bon bleibt reines PDF. E-Rechnungen brauchen das A4-Blatt.
@@ -43,7 +45,7 @@ export function saleQr(app: App, id: number): { size: number; path: string } | n
   return { size: m.size, path }
 }
 const pdfOf = (app: App, id: number) => app.db.get<{ id: number }>("SELECT id FROM artifacts WHERE doc_id = ? AND role = 'pdf'", id)!.id
-const result = (app: App, id: number, paid: boolean): SaleResult => { const s = app.source(id); return { id, number: s.number, gross: computeTotals(s.data).gross, paid, artifactId: pdfOf(app, id), qr: paid ? null : saleQr(app, id), kind: s.data.kind, paper: s.data.paper ?? 'a4', email: s.data.partner.email ?? '' } }
+const result = (app: App, id: number, paid: boolean): SaleResult => { const s = app.source(id); return { id, number: s.number, gross: computeTotals(s.data).gross, paid, artifactId: pdfOf(app, id), qr: paid ? null : saleQr(app, id), kind: s.data.kind, paper: s.data.paper ?? 'a4', email: s.data.partner.email ?? '', change: s.data.till?.change, outage: !!s.data.till?.outage } }
 /** Verkauft den Warenkorb: Rechnung festschreiben und bei Karte die Zahlung gleich eintragen. */
 export async function sell(app: App, x: SaleInput): Promise<SaleResult> {
   const d = saleDoc(app, x), total = dec(computeTotals(d).gross)
@@ -51,6 +53,8 @@ export async function sell(app: App, x: SaleInput): Promise<SaleResult> {
   if (total.lte(0)) throw new AppError('sale_total')
   if (d.lines.some((l) => !l.name)) throw new AppError('required', 'name')
   if (d.kind !== 'small' && !d.partner.name) throw new AppError('sale_customer')
+  if (tillReady(app)) return result(app, await tillSell(app, d, x.pay === 'cash' || x.pay === 'card' ? x.pay : null, x.given ?? undefined), x.pay === 'cash' || x.pay === 'card')
+  if (x.pay === 'cash') throw new AppError('till_off')
   const draft = app.saveDraft(d)
   let id: number
   // Ein Verkauf, der sich nicht festschreiben lässt, soll keinen Entwurf zurücklassen.
@@ -69,6 +73,7 @@ export function salePaid(app: App, id: number): SaleResult {
 export async function saleCancel(app: App, id: number): Promise<number> {
   const doc = app.listDocs({ status: 'final' }).find((d) => d.id === id)
   if (!doc) throw new AppError('not_found')
+  if (app.tillDoc(id)) return tillCancel(app, id)
   if (dec(doc.gross).minus(dec(doc.open)).gt(0)) throw new AppError('sale_paid')
   const draft = app.createFollowUp(id, 'cancellation')
   try { return await app.finalize(draft) } catch (e) { app.deleteDraft(draft); throw e }
@@ -77,16 +82,20 @@ export async function saleCancel(app: App, id: number): Promise<number> {
 export function saleLines(app: App, id: number): SaleLines {
   const doc = app.getDoc(id), back = new Map<string, ReturnType<typeof dec>>()
   for (const l of doc.links) if (l.direction === 'to' && l.kind === 'credit_note') for (const x of app.source(l.id).data.lines) if (x.returns) back.set(x.returns, (back.get(x.returns) ?? dec(0)).plus(dec(x.qty)))
-  return { id, number: doc.number!, date: doc.date, paid: dec(doc.gross).minus(dec(doc.open)).gt(0), card: doc.data.payment === 'card', lines: doc.data.lines.map((l, i) => ({ id: l.id, name: l.name, unit: l.unit, qty: plain(dec(l.qty).minus(back.get(l.id) ?? 0)), sold: l.qty, gross: doc.totals.lines[i].gross ?? doc.totals.lines[i].net })) }
+  return { id, number: doc.number!, date: doc.date, paid: dec(doc.gross).minus(dec(doc.open)).gt(0), pay: doc.data.payment as SaleLines['pay'], till: app.tillDoc(id), lines: doc.data.lines.map((l, i) => ({ id: l.id, name: l.name, unit: l.unit, qty: plain(dec(l.qty).minus(back.get(l.id) ?? 0)), sold: l.qty, gross: doc.totals.lines[i].gross ?? doc.totals.lines[i].net })) }
 }
 /** Nimmt Ware zurück: Rechnungskorrektur über die gewählten Mengen und Erstattung auf dem Weg der Zahlung. */
-export async function saleReturn(app: App, id: number, items: { line: string; qty: string }[], o: { restock: boolean; refund: boolean }): Promise<SaleResult> {
+export async function saleReturn(app: App, id: number, items: { line: string; qty: string }[], o: { restock: boolean; refund: boolean; /** Weg der Erstattung an der Kasse */ how?: 'cash' | 'card' | null }): Promise<SaleResult> {
   const src = app.source(id), left = new Map(saleLines(app, id).lines.map((l) => [l.id, dec(l.qty)])), want = new Map(items.map((i) => [i.line, dec(i.qty).gt(left.get(i.line) ?? 0) ? left.get(i.line) ?? dec(0) : dec(i.qty)] as const).filter(([, q]) => q.gt(0)))
   if (!want.size) throw new AppError('sale_empty')
-  const draft = app.createFollowUp(id, 'credit_note'), row = app.getDoc(draft).data
+  const till = app.tillDoc(id), draft = till ? 0 : app.createFollowUp(id, 'credit_note'), row = till ? tillDraft(app, id) : app.getDoc(draft).data
   // Der Entwurf übernimmt die Zeilen in derselben Reihenfolge.
   row.lines = row.lines.flatMap((l, i) => { const q = want.get(src.data.lines[i].id); return q ? [{ ...l, qty: plain(q), returns: src.data.lines[i].id }] : [] })
   row.restock = o.restock; row.reason = `Rückgabe zu ${src.number}`; row.shipping = undefined; row.paidOn = undefined
+  if (till) {
+    const now = app.listDocs({ status: 'final' }).find((d) => d.id === id)!, over = dec(computeTotals(row).gross).minus(dec(now.open).minus(dec(now.refund)))
+    return result(app, await tillReturn(app, id, row, o.refund ? o.how ?? 'cash' : null, over.gt(0) ? m2(over) : '0.00'), true)
+  }
   let done: number
   try { app.saveDraft(row, draft); done = await app.finalize(draft) } catch (e) { app.deleteDraft(draft); throw e }
   const back = app.listDocs({ status: 'final' }).find((d) => d.id === id)!
@@ -98,8 +107,9 @@ export function saleDay(app: App, date: string): SaleDay {
   const ids = new Map(app.db.all<{ id: number; pay: string; paper: number | null }>("SELECT id, json_extract(data, '$.payment') pay, json_extract(data, '$.paper') paper FROM documents WHERE status = 'final' AND date = ? AND json_extract(data, '$.sale') = 1", date).map((r) => [r.id, r.pay]))
   const docs = app.listDocs({ status: 'final', from: date, to: date }).filter((d) => ids.has(d.id)), sum = (f: (d: (typeof docs)[number]) => string) => m2(docs.reduce((s, d) => s.plus(dec(f(d))), dec(0)))
   const signed = (d: (typeof docs)[number]) => (d.kind === 'credit_note' ? m2(dec(d.gross).neg()) : d.gross)
-  const cards = app.db.all<{ amount: string }>("SELECT p.amount FROM payments p JOIN documents d ON d.id = p.doc_id WHERE p.voided = 0 AND p.type = 'payment' AND p.date = ? AND json_extract(d.data, '$.payment') = 'card'", date)
-  return { date, sales: docs.map((d) => ({ id: d.id, number: d.number!, kind: d.kind, partner: d.partner, gross: signed(d), payment: ids.get(d.id) as 'card' | 'transfer', payStatus: d.payStatus })), total: sum(signed), card: m2(cards.reduce((s, p) => s.plus(dec(p.amount)), dec(0))), open: sum((d) => d.open) }
+  const cards = app.db.all<{ amount: string }>("SELECT p.amount FROM payments p JOIN documents d ON d.id = p.doc_id WHERE p.voided = 0 AND p.type = 'payment' AND p.date = ? AND p.cash = 0 AND json_extract(d.data, '$.payment') IN ('card', 'cash')", date)
+  const cash = app.db.all<{ amount: string }>("SELECT amount FROM payments WHERE voided = 0 AND cash = 1 AND doc_id IS NOT NULL AND date = ?", date)
+  return { date, sales: docs.map((d) => ({ id: d.id, number: d.number!, kind: d.kind, partner: d.partner, gross: signed(d), payment: ids.get(d.id) as 'card' | 'transfer' | 'cash', payStatus: d.payStatus })), total: sum(signed), cash: m2(cash.reduce((s, p) => s.plus(dec(p.amount)), dec(0))), card: m2(cards.reduce((s, p) => s.plus(dec(p.amount)), dec(0))), open: sum((d) => d.open) }
 }
 /** Was am häufigsten verkauft wird, steht in den Kacheln vorn. So muss niemand Favoriten pflegen. */
 export function bestSellers(app: App): number[] {

@@ -18,7 +18,8 @@ Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz
 - **Banka:** internet bankacılığından indirdiğiniz hesap özetini (CAMT, MT940, CSV veya Excel) pencereye sürükleyin. Program ödemelere uygun faturayı önerir; Skonto, kısmi ödeme ve toplu havaleyi de tanır, tekrar edenleri öğrenir.
 - **Giderler:** fişi fotoğraf, PDF veya e-fatura olarak bırakın. PDF ve e-faturadan satıcıyı, tutarı, tarihi ve KDV'yi program okur; fotoğrafta genellikle üç alan doldurursunuz.
 - **Gelir ve gider özeti (EÜR):** Anlage EÜR formunun satırlarına göre; amortisman, %70 temsil yemeği ve kilometre gideri dahil. Mali müşavir için PDF ve CSV olarak alınır.
-- **Hızlı satış:** ürünü okutun veya dokunun, kartla, GiroCode ile ya da faturayla satın. Belge A4 veya 80 ve 58 mm fiş olarak basılır, iade birkaç tıkla biter. Nakit bilerek yoktur, nedeni [Sınırlar](#sınırlar) bölümünde.
+- **Hızlı satış:** ürünü okutun veya dokunun, kartla, GiroCode ile ya da faturayla satın. Belge A4 veya 80 ve 58 mm fiş olarak basılır, iade birkaç tıkla biter.
+- **Nakit kasa** (siz açana kadar kapalıdır): banknota dokunun, para üstü ekranda. Her işlem fiskaly’nin bulut TSE’siyle imzalanır, fişte QR kod bulunur. Bozuk para, nakit gider, gün sonu, vergi dairesine bildirim bilgileri, TSE verileriyle DSFinV-K 2.4 dışa aktarması ve DATEV için kasa defteri de içindedir. Koşullar [Sınırlar](#sınırlar) bölümünde.
 - **Stok:** satış ve irsaliye stoktan düşer, tedarikçinin e-faturası isterseniz stoğa ekler. El okuyucusuyla sayım, azalan ürün uyarısı ve değeriyle birlikte envanter listesi vardır.
 - **Etiketler:** barkodlu, birim fiyatlı (Grundpreis) ve depozitolu fiyat etiketleri; yaygın A4 kâğıtları ve etiket yazıcıları hazır gelir. Yarım kalan kâğıtta program boş yerden devam eder. Kendi tasarımınızı fareyle yaparsınız.
 - **Çalışma süresi:** “8-12, 13-16:30” yazın ya da sayacı başlatın. Müşteri, iş ve saat ücreti son kullanımdan hazır gelir. Açık süreler birkaç tıkla süre dökümü ekli faturaya dönüşür, isterseniz önce müşteriye imzalatacağınız sayfayı basarsınız.
@@ -86,7 +87,7 @@ Her şey kendi bilgisayarınızda tek klasörde durur:
 | macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
 | Linux | `~/.config/Neu-Rechnung/Daten` |
 
-- Kullanım verisi toplanmaz. Program yalnızca kendi posta sunucunuza ve, siz açarsanız, kendi bulut deponuza bağlanır.
+- Kullanım verisi toplanmaz. Program yalnızca kendi posta sunucunuza ve, siz açarsanız, kendi bulut deponuza ve kasanın TSE’sine bağlanır.
 - E-posta parolalarını işletim sistemi şifreler. Yalnızca o bilgisayarda geçerlidirler, başka bilgisayara geçince yeniden girilmeleri gerekir.
 - Kesilen belgeler, ödemeler ve gelen dosyalar değiştirmeye ve silmeye karşı kilitlidir. Zincirleme kayıt, veritabanına yapılan müdahaleyi belli eder.
 - **Yedek almak sizin sorumluluğunuzdadır.** Ayarlar → Yedekleme bölümünde ikinci bir diskte klasör seçin, her gün otomatik kopya alınır. İsterseniz aynı yerden buluta yedeklemeyi kurun: veriler yüklenmeden önce AES-256 ile şifrelenir, anahtar sizde kalır. Kurtarma dosyası olmadan yedeği kimse açamaz, bu yüzden onu bilgisayardan ayrı bir yerde saklayın.
@@ -101,7 +102,9 @@ Her şey kendi bilgisayarınızda tek klasörde durur:
 - Gelir ve gider özeti vergi beyannamesi değildir, bilançonun yerini de tutmaz. Satır numaraları 2025 ve 2026 formlarına göredir. Şirket aracının özel kullanımı, karşılıklar ve özel amortismanlar yoktur.
 - Hesap özeti dosya olarak alınır, bankaya doğrudan bağlantı yoktur. CSV dosyalarını program sütunlarından tanır; bu, hazırladığımız örneklerle sınandı, her bankanın gerçek dosyasıyla değil.
 - Fotoğraftaki yazıyı program okumaz. Giderler henüz DATEV dosyasında yoktur.
-- Hızlı satış nakit kabul etmez. Nakit için [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) sertifikalı bir güvenlik modülü (TSE) ister, program henüz buna bağlanmaz. Kart cihazına da bağlı değildir: tutarı cihaza siz yazarsınız.
+- Nakit satış yalnızca sertifikalı bir güvenlik modülüyle (TSE) yapılabilir, [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) bunu şart koşar. Program fiskaly’nin bulut TSE’sine bağlanır. Ücretli sözleşmeyi sağlayıcıyla siz yaparsınız. USB TSE’ler henüz desteklenmez.
+- **Kasa şimdiye kadar yalnızca taklit bir TSE ile denendi, gerçek bir erişimle değil.** Önce ayrı bir deneme firmasında test anahtarıyla deneyin, gerçek nakit işlemeden önce kurulumu ve dışa aktarmayı mali müşavirinize gösterin. DSFinV-K dosyaları yayımlanmış tanıma göre kontrol edildi, vergi idaresinin denetim yazılımıyla değil. 2029’dan itibaren tutulan kayıtlar için daha yeni bir sürüm zorunludur.
+- Her firmanın bir kasası vardır. Bahşiş, hediye çeki, para çekmecesi ve birden çok kasiyer yoktur. Kart cihazına bağlı değildir: tutarı cihaza siz yazarsınız.
 - Etiket ve fişlerin ölçüsü PDF üzerinde sınandı, her etiket ve fiş yazıcısında değil. Önce tek etiket basın. Eski fiyat ve son 30 günün en düşük fiyatı (§ 11 PAngV), programda kayıtlı fiyatlara dayanır.
 - Çalışma süreleri müşteriye fatura kesmek içindir, çalışanlar için yasal mesai kaydının yerini tutmaz.
 - Metraj odaları dikdörtgen kabul eder. Eğimli ve farklı şekiller hesap olarak yazılır. Küçük pencere ve kapıların düşülmemesi kuralı (VOB/C) yalnızca VOB kararlaştırıldıysa geçerlidir ve mesleğe göre değişir. Hazır ayar hepsini düşer.
@@ -118,4 +121,4 @@ Hata ve istekleri [Issue](../../issues) olarak yazın; gerçek fatura veya müş
 
 [Apache-2.0](LICENSE). Doğrulama için Saxonica'nın SaxonJS yazılımı kullanılır; ücretsizdir ama açık kaynak değildir. Üçüncü taraf bileşenlerin tamamı [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) dosyasında.
 
-DATEV, ZUGFeRD ve XRechnung adları kendi sahiplerine aittir. Bu projenin onlarla bağlantısı yoktur.
+DATEV, fiskaly, ZUGFeRD ve XRechnung adları kendi sahiplerine aittir. Bu projenin onlarla bağlantısı yoktur.

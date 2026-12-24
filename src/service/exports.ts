@@ -9,6 +9,7 @@ import { cleanVatId } from '../core/ids.ts'
 import type { App } from './app.ts'
 import { ACCOUNTS, type AccountKey } from './defaults.ts'
 import { measureRows } from './measures.ts'
+import { cashBookings, dsfinvkFiles } from './tillexport.ts'
 import { timesCsv } from './times.ts'
 import { safeName, zip } from './zip.ts'
 
@@ -40,7 +41,7 @@ export function bookingsFor(s: Src, account: (k: AccountKey) => string, debtor: 
   return out
 }
 
-export interface DatevResult { zip: Uint8Array; name: string; count: number; files: string[]; skipped: { number: string; reason: string }[] }
+export interface DatevResult { zip: Uint8Array; name: string; count: number; /** Buchungen aus der Kasse */ cash: number; files: string[]; skipped: { number: string; reason: string }[] }
 export function datevExport(app: App, from: string, to: string, withDocuments: boolean): DatevResult {
   const p = app.prefs().datev
   if (!/^\d{4,7}$/.test(p.consultant) || Number(p.consultant) < 1001 || !/^\d{1,5}$/.test(p.client)) throw new AppError('datev_numbers')
@@ -61,15 +62,16 @@ export function datevExport(app: App, from: string, to: string, withDocuments: b
     months.set(x.date.slice(0, 7), list); count++
     if (withDocuments) for (const a of app.getDoc(x.id).artifacts) files.push({ name: `Belege/${belegfeld(x.number!).replaceAll('/', '-')}/${a.name}`, data: app.artifact(a.id).bytes })
   }
-  const now = new Date()
-  for (const [m, list] of months) {
+  const now = new Date(), till = new Map<string, Booking[]>(), cash = cashBookings(app, from, to, account, debtorOf)
+  for (const b of cash) { const m = b.date.slice(0, 7), l = till.get(m); if (l) l.push(b); else till.set(m, [b]) }
+  for (const [kind, stacks] of [['Kasse', till], ['', months]] as const) for (const [m, list] of stacks) {
     const [y, mo] = m.split('-').map(Number), last = `${m}-${String(new Date(Date.UTC(y, mo, 0)).getUTCDate()).padStart(2, '0')}`
     let fy = `${y}-${p.fiscalYearStart}`
     if (fy > `${m}-01`) fy = `${y - 1}-${p.fiscalYearStart}`
-    files.unshift({ name: `EXTF_Buchungsstapel_${m}.csv`, data: bookingBatch({ consultant: p.consultant, client: p.client, fiscalYearStart: fy, accountLength: p.accountLength, from: `${m}-01`, to: last, chart: p.chart, label: `Ausgangsrechnungen ${mo.toString().padStart(2, '0')}/${y}`, createdAt: now }, list) })
+    files.unshift({ name: `EXTF_Buchungsstapel_${kind && 'Kasse_'}${m}.csv`, data: bookingBatch({ consultant: p.consultant, client: p.client, fiscalYearStart: fy, accountLength: p.accountLength, from: `${m}-01`, to: last, chart: p.chart, label: `${kind || 'Ausgangsrechnungen'} ${mo.toString().padStart(2, '0')}/${y}`, createdAt: now }, list) })
   }
-  app.db.audit('export', 'datev', null, { from, to, count })
-  return { zip: zip(files), name: `DATEV_${from}_${to}.zip`, count, files: files.map((f) => f.name), skipped }
+  app.db.audit('export', 'datev', null, { from, to, count, cash: cash.length })
+  return { zip: zip(files), name: `DATEV_${from}_${to}.zip`, count, cash: cash.length, files: files.map((f) => f.name), skipped }
 }
 
 export const csv = (rows: (string | number | null)[][]) => '\ufeff' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n') + '\r\n'
@@ -97,6 +99,7 @@ export function archiveExport(app: App, from: string, to: string): { zip: Uint8A
   const times = timesCsv(app, from, to), sized = measureRows(app, from, to)
   if (times) files.push({ name: 'arbeitszeiten.csv', data: times })
   if (sized.length) files.push({ name: 'aufmasse.csv', data: csv([['ID', 'Datum', 'Kunde', 'Baustelle', 'Auftrag', 'Position', 'Raum oder Bauteil', 'Flaeche', 'Formel', 'Ergebnis', 'Einheit'], ...sized]) })
+  for (const f of dsfinvkFiles(app, from, to).files) files.push({ name: `Kasse/DSFinV-K/${f.name}`, data: f.data })
   files.push({ name: 'protokoll.csv', data: csv([['Nr', 'Zeit', 'Aktion', 'Objekt', 'ID', 'Details', 'Vorherige Pruefsumme', 'Pruefsumme'], ...app.db.all<Record<string, string | number | null>>('SELECT id, at, action, entity, entity_id, detail, prev, hash FROM audit ORDER BY id').map((r) => Object.values(r))]) })
   files.push({ name: 'pruefung.json', data: JSON.stringify(app.db.verify(), null, 2) })
   app.db.audit('export', 'archive', null, { from, to, count: docs.length + inc.length + ent.length })

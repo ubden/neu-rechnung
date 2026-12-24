@@ -15,6 +15,8 @@ const validator = new ValidatorClient(pathToFileURL(join(root, 'src/validation/w
 validator.start()
 const options = {
   dataDir: data, fontsDir: join(root, 'resources/fonts'), validate: (b: Uint8Array, n?: string) => validator.validate(b, n),
+  // Im Entwicklungsmodus spricht die Kasse nur mit der nachgebauten TSE aus scripts/dev-tse.ts.
+  tseUrl: process.env.NR_TSE ?? 'http://127.0.0.1:5198',
   // Kein Schutz, nur für Testwerte. Das fertige Programm nutzt den Schlüsselspeicher des Betriebssystems.
   secrets: { encrypt: async (s: string) => `dev:${Buffer.from(s).toString('base64')}`, decrypt: async (s: string) => Buffer.from(s.slice(4), 'base64').toString() },
 }

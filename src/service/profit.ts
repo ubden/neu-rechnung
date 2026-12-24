@@ -3,6 +3,7 @@ import type { DocData, DocKind, Lang3, TaxCase } from '../core/types.ts'
 import { computeTotals, dec, localToday, m2, r2 } from '../core/calc.ts'
 import { CATEGORIES, category, effectiveYear, entryTitle, formYear, rowIn, type CategoryId } from '../core/categories.ts'
 import { DOC_TYPES } from '../core/doctypes.ts'
+import { corporate } from '../core/legal-rules.ts'
 import { profitPdf } from '../pdf/profit.ts'
 import type { App } from './app.ts'
 import { bankOpen } from './bank.ts'
@@ -114,7 +115,7 @@ export function profit(app: App, year: number): Profit {
   return {
     year, form: formYear(year), exactForm: formYear(year) === year, income, expense, incomeTotal: m2(total(income)), expenseTotal: m2(total(expense)), profit: m2(total(income).minus(total(expense))), notDeductible: aways,
     months: months.map((m) => ({ in: m2(m.in), out: m2(m.out) })), years: Array.from({ length: now - Math.min(Number(first ?? now), now) + 1 }, (_, i) => now - i),
-    hints: { noFile, unpaid, margin, waiting: waiting(app).length, bankOpen: bankOpen(app, year), corporate: /\b(gmbh|ug|ag|se|kgaa|haftungsbeschränkt)\b/i.test(`${co?.legalForm ?? ''} ${co?.name ?? ''}`), homeoffice: home.gt(1260) },
+    hints: { noFile, unpaid, margin, waiting: waiting(app).length, bankOpen: bankOpen(app, year), corporate: corporate(co), homeoffice: home.gt(1260) },
   }
 }
 

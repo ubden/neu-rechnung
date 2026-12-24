@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, CloudDownload, FolderOpen, RotateCcw } from 'lucide-react'
 import type { Company } from '../../core/types.ts'
 import type { AppState } from '../../service/types.ts'
-import { TRADES, tradeOf, type Trade } from '../../core/modules.ts'
+import { tradeModules, TRADES, tradeOf, type Trade } from '../../core/modules.ts'
 import { isBic, isEmail, isIban, isVatId } from '../../core/ids.ts'
 import { api } from '../api.ts'
 import { CompanyAddress, CompanyContact, CompanyTax, ImageField } from '../forms.tsx'
@@ -25,7 +25,7 @@ export function Wizard({ state, lang, setLang }: { state: AppState; lang: Lang; 
   const form = useRef<HTMLFormElement>(null)
   useEffect(() => { form.current?.querySelector<HTMLInputElement>('input:not([type=checkbox])')?.focus() }, [step])
   const next = () => { if (!ok) { setStrict(true); return } setStrict(false); setStep(step + 1) }
-  const finish = () => run(async () => { await api.prefsSave({ uiLanguage: lang, defaultTemplate: tpl, modules: [...TRADES[trade]] }); await api.companySave(c) })
+  const finish = () => run(async () => { await api.prefsSave({ uiLanguage: lang, defaultTemplate: tpl, modules: tradeModules(trade, state.prefs.modules) }); await api.companySave(c) })
   const shown = useDebounced(c, 350), doc = useMemo(() => ({ ...sampleDoc(shown.smallBusiness), templateId: tpl }), [shown.smallBusiness, tpl])
   const { data: pdf } = useLoad(() => api.docPreview(doc, undefined, { ...shown, name: shown.name || 'Ihre Firma' }), [shown, doc])
   const p = { c, set, strict }

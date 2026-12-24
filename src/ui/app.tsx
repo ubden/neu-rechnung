@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { BadgeCheck, BellRing, Building2, ChartColumn, FileOutput, FileText, House, Inbox, Landmark, LayoutTemplate, Package, Plus, Receipt, Repeat, Ruler, ScanBarcode, ScrollText, Settings as Cog, Tag, Timer as Clock, Users, Warehouse, type LucideIcon } from 'lucide-react'
+import { BadgeCheck, Banknote, BellRing, Building2, ChartColumn, FileOutput, FileText, House, Inbox, Landmark, LayoutTemplate, Package, Plus, Receipt, Repeat, Ruler, ScanBarcode, ScrollText, Settings as Cog, Tag, Timer as Clock, Users, Warehouse, type LucideIcon } from 'lucide-react'
 import type { DocKind } from '../core/types.ts'
 import type { ModuleId } from '../core/modules.ts'
 import type { AppState } from '../service/types.ts'
@@ -22,13 +22,14 @@ import { RecurringPage } from './pages/recurring.tsx'
 import { Templates } from './pages/templates.tsx'
 import { LabelsPage } from './pages/labels.tsx'
 import { SalePage } from './pages/sale.tsx'
+import { TillPage } from './pages/till.tsx'
 import { StockPage } from './pages/stock.tsx'
 import { ExportPage } from './pages/export.tsx'
 import { MeasurePage } from './pages/measure.tsx'
 import { TimerBar, TimesPage } from './pages/times.tsx'
 import { SettingsPage } from './pages/settings.tsx'
 
-export type Route = { page: 'home' | 'docs' | 'quotes' | 'doc' | 'inbox' | 'check' | 'bank' | 'expenses' | 'profit' | 'contacts' | 'products' | 'stock' | 'labels' | 'sale' | 'time' | 'measure' | 'open' | 'recurring' | 'templates' | 'export' | 'settings'; id?: number; tab?: string }
+export type Route = { page: 'home' | 'docs' | 'quotes' | 'doc' | 'inbox' | 'check' | 'bank' | 'expenses' | 'profit' | 'contacts' | 'products' | 'stock' | 'labels' | 'sale' | 'till' | 'time' | 'measure' | 'open' | 'recurring' | 'templates' | 'export' | 'settings'; id?: number; tab?: string }
 export type Go = (r: Route) => void
 const parse = (): Route => { const [page, id] = location.hash.slice(2).split('/'); return { page: (page || 'home') as Route['page'], ...(id ? (/^\d+$/.test(id) ? { id: Number(id) } : { tab: id }) : {}) } }
 
@@ -53,7 +54,7 @@ function Shell({ state, reload }: { state: AppState; reload: () => void }) {
   }, [])
   const on = (m: ModuleId) => state.prefs.modules.includes(m), offers = on('quotes') ? (on('orders') ? 'nav_quotes_orders' : 'nav_quotes') : 'nav_orders'
   const nav: { h: Key; items: { page: Route['page']; label: Key; icon: LucideIcon; count?: number; bad?: boolean }[] }[] = [
-    { h: 'grp_sell', items: [{ page: 'home', label: 'nav_home', icon: House }, ...(on('quick_sale') ? [{ page: 'sale' as const, label: 'nav_sale' as const, icon: ScanBarcode }] : []), { page: 'docs', label: 'nav_docs', icon: FileText }, ...(on('quotes') || on('orders') ? [{ page: 'quotes' as const, label: offers as Key, icon: ScrollText }] : []), ...(on('time') ? [{ page: 'time' as const, label: 'nav_time' as const, icon: Clock }] : []), ...(on('measure') ? [{ page: 'measure' as const, label: 'nav_measure' as const, icon: Ruler }] : []), ...(on('recurring') ? [{ page: 'recurring' as const, label: 'nav_recurring' as const, icon: Repeat }] : []), { page: 'open', label: 'nav_dunning', icon: BellRing, count: state.overdueCount, bad: true }] },
+    { h: 'grp_sell', items: [{ page: 'home', label: 'nav_home', icon: House }, ...(on('quick_sale') ? [{ page: 'sale' as const, label: 'nav_sale' as const, icon: ScanBarcode }] : []), ...(on('till') ? [{ page: 'till' as const, label: 'nav_till' as const, icon: Banknote }] : []), { page: 'docs', label: 'nav_docs', icon: FileText }, ...(on('quotes') || on('orders') ? [{ page: 'quotes' as const, label: offers as Key, icon: ScrollText }] : []), ...(on('time') ? [{ page: 'time' as const, label: 'nav_time' as const, icon: Clock }] : []), ...(on('measure') ? [{ page: 'measure' as const, label: 'nav_measure' as const, icon: Ruler }] : []), ...(on('recurring') ? [{ page: 'recurring' as const, label: 'nav_recurring' as const, icon: Repeat }] : []), { page: 'open', label: 'nav_dunning', icon: BellRing, count: state.overdueCount, bad: true }] },
     { h: 'grp_receive', items: [{ page: 'inbox', label: 'nav_inbox', icon: Inbox, count: state.incomingNew }, { page: 'check', label: 'nav_check', icon: BadgeCheck }] },
     ...(on('bank') || on('expenses') ? [{ h: 'grp_money' as const, items: [...(on('bank') ? [{ page: 'bank' as const, label: 'nav_bank' as const, icon: Landmark, count: state.bankOpen }] : []), ...(on('expenses') ? [{ page: 'expenses' as const, label: 'nav_expenses' as const, icon: Receipt }, { page: 'profit' as const, label: 'nav_profit' as const, icon: ChartColumn }] : [])] }] : []),
     { h: 'grp_base', items: [{ page: 'contacts', label: 'nav_contacts', icon: Users }, { page: 'products', label: on('stock') || on('labels') || on('quick_sale') ? 'nav_goods' : 'nav_products', icon: Package }, ...(on('stock') ? [{ page: 'stock' as const, label: 'nav_stock' as const, icon: Warehouse, count: state.stockLow }] : []), ...(on('labels') ? [{ page: 'labels' as const, label: 'nav_labels' as const, icon: Tag }] : []), { page: 'templates', label: 'nav_templates', icon: LayoutTemplate }] },
@@ -71,7 +72,7 @@ function Shell({ state, reload }: { state: AppState; reload: () => void }) {
     <main key={`${route.page}/${route.id ?? ''}`}>
       {route.page === 'docs' ? <DocList {...p} mode="invoices" onNew={(k) => void create(k)} /> : route.page === 'quotes' ? <DocList {...p} mode="quotes" onNew={(k) => void create(k)} />
         : route.page === 'doc' && route.id !== undefined ? <DocPage {...p} id={route.id} /> : route.page === 'inbox' ? <InboxPage {...p} id={route.id} /> : route.page === 'check' ? <CheckPage {...p} /> : route.page === 'bank' ? <BankPage {...p} /> : route.page === 'expenses' ? <ExpensesPage tab={route.tab} /> : route.page === 'profit' ? <ProfitPage go={go} /> : route.page === 'contacts' ? <Contacts /> : route.page === 'products' ? <Products state={state} /> : route.page === 'stock' ? <StockPage {...p} /> : route.page === 'labels' ? <LabelsPage state={state} /> : route.page === 'sale' ? <SalePage {...p} tab={route.tab} /> : route.page === 'time' ? <TimesPage {...p} id={route.id} /> : route.page === 'measure' ? <MeasurePage {...p} id={route.id} />
-        : route.page === 'open' ? <OpenItems {...p} /> : route.page === 'recurring' ? <RecurringPage {...p} /> : route.page === 'templates' ? <Templates {...p} /> : route.page === 'export' ? <ExportPage {...p} /> : route.page === 'settings' ? <SettingsPage {...p} tab={route.tab} /> : <Home {...p} onNew={() => void create('invoice')} onOther={() => setPicker(true)} />}
+        : route.page === 'till' ? <TillPage {...p} tab={route.tab} /> : route.page === 'open' ? <OpenItems {...p} /> : route.page === 'recurring' ? <RecurringPage {...p} /> : route.page === 'templates' ? <Templates {...p} /> : route.page === 'export' ? <ExportPage {...p} /> : route.page === 'settings' ? <SettingsPage {...p} tab={route.tab} /> : <Home {...p} onNew={() => void create('invoice')} onOther={() => setPicker(true)} />}
     </main>
     {picker && <KindPicker modules={state.prefs.modules} onClose={() => setPicker(false)} onCreate={(k) => { setPicker(false); void create(k) }} onOpen={(id) => { setPicker(false); go({ page: 'doc', id }) }} />}
   </div>

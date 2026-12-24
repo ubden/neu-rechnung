@@ -14,6 +14,8 @@ const arg = (name: string) => app.commandLine.getSwitchValue(name) || undefined
 // Eigener Datenordner, etwa auf einem verschlüsselten Laufwerk: Neu-Rechnung.exe --daten="E:\Rechnungen"
 const custom = arg('daten')
 if (custom) { mkdirSync(custom, { recursive: true }); app.setPath('userData', join(custom, 'Programm')) }
+// Nachgebaute TSE auf diesem Rechner, nur zum Testen. Ihre Belege tragen immer den Aufdruck „Testbeleg“.
+const tseUrl = /^http:\/\/127\.0\.0\.1:\d+$/.exec(arg('tse') ?? '')?.[0]
 // Datumsfelder zeigen so überall TT.MM.JJJJ. Das passt für Deutsch und Türkisch.
 app.commandLine.appendSwitch('lang', 'de')
 protocol.registerSchemesAsPrivileged([{ scheme: 'neu', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
@@ -181,7 +183,7 @@ else {
     const validator = new ValidatorClient(pathToFileURL(join(here, 'validator.mjs')), { rulesDir: join(resources, 'rules'), sefDir })
     try {
       mkdirSync(dataDir, { recursive: true })
-      service = new Companies({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets, fetch: (u, i) => session.fromPartition('cloud', { cache: false }).fetch(u, i) }, host)
+      service = new Companies({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets, tseUrl, fetch: (u, i) => session.fromPartition('cloud', { cache: false }).fetch(u, i) }, host)
     } catch (e) {
       log(e)
       const newer = e instanceof AppError && e.code === 'db_newer'

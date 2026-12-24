@@ -12,6 +12,7 @@ import { TAX } from '../core/tax.ts'
 import { unitLabel } from '../core/units.ts'
 import { giroForDocument, giroPayload } from '../einvoice/girocode.ts'
 import { laborNote } from '../core/labor.ts'
+import { TEST_NOTE, tillText } from '../core/till.ts'
 import { RETENTION_NOTE, termsText } from '../einvoice/model.ts'
 import type { Block, Template } from './template.ts'
 
@@ -354,6 +355,20 @@ export async function renderPdf(inp: RenderInput): Promise<Uint8Array> {
     closing: () => { if (!dunning) paragraph(d.closing || t.closing) },
   }
   for (const b of t.blocks) blocks[b]()
+  // Kassenangaben sind Pflicht (§ 6 KassenSichV) und stehen deshalb unabhängig von der Vorlage auf dem Beleg.
+  if (d.till && !dunning) {
+    const k = d.till, size = k.qr ? mm(34) : 0, tx = left + (size ? size + mm(5) : 0), tw = width - (tx - left), rows = [...k.pays.map((p) => `${p.name} ${eur(p.amount)}`), ...(k.given ? [`Gegeben ${eur(k.given)}, Rückgeld ${eur(k.change!)}`] : []), ...tillText(k)]
+    space(Math.max(size, rows.length * 12) + (k.test ? 18 : 4) + 8)
+    let ty = y + 4
+    if (k.test) ty += text(TEST_NOTE, tx, ty, { font: 'B', width: tw }) + 3
+    for (const l of rows) ty += text(l, tx, ty, { size: fs - 1, width: tw, num: true }) + 1.5
+    if (k.qr) {
+      const m = QRCode.create(k.qr, { errorCorrectionLevel: 'M' }).modules, s = size / m.size
+      for (let i = 0; i < m.size; i++) for (let q = 0; q < m.size; q++) if (m.get(i, q)) doc.rect(left + q * s, y + 4 + i * s, s + 0.02, s + 0.02)
+      doc.fill('#000000')
+    }
+    y = Math.max(ty, y + 4 + size) + mm(4)
+  }
 
   // ---------- Fuß und Falzmarken auf allen Seiten ----------
   const range = doc.bufferedPageRange()

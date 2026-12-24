@@ -3,7 +3,7 @@ import { Building2, CloudDownload, FolderOpen, HardDriveDownload, Info, PlugZap,
 import type { AppState, MailSettings, Prefs } from '../../service/types.ts'
 import { isEmail } from '../../core/ids.ts'
 import { fillName, validNamePattern } from '../../core/filename.ts'
-import { kindOn, MODULES, TRADES, tradeOf, type Trade } from '../../core/modules.ts'
+import { kindOn, MODULES, toggled, tradeModules, TRADES, tradeOf, type Trade } from '../../core/modules.ts'
 import { api, switchCompany } from '../api.ts'
 import { CompanyAddress, CompanyContact, CompanyTax, ImageField } from '../forms.tsx'
 import { Area, Button, Field, Modal, Num, Page, Segmented, Select, Switch, Text, useBusy, useLoad, useToast } from '../ui.tsx'
@@ -30,8 +30,8 @@ function CompanyTab({ state }: { state: AppState }) {
 function ModulesTab({ state }: { state: AppState }) {
   const { t } = useT(), { run } = useBusy(), on = state.prefs.modules, save = (modules: Prefs['modules']) => void run(() => api.prefsSave({ modules }))
   return <section className="set"><header><h2>{t('se_modules')}</h2><p>{t('mo_h')}</p></header><div>
-    <Field label={t('mo_trade')}>{() => <Segmented<Trade | ''> label={t('mo_trade')} value={tradeOf(on) ?? ''} onChange={(v) => v && save([...TRADES[v]])} options={(Object.keys(TRADES) as Trade[]).map((v) => ({ value: v, label: t(`tr_${v}`) }))} />}</Field>
-    {MODULES.map((m) => <Switch key={m} checked={on.includes(m)} onChange={(v) => save(v ? [...on, m] : on.filter((x) => x !== m))} label={t(`md_${m}`)} hint={t(`mdb_${m}`)} />)}
+    <Field label={t('mo_trade')}>{() => <Segmented<Trade | ''> label={t('mo_trade')} value={tradeOf(on) ?? ''} onChange={(v) => v && save(tradeModules(v, on))} options={(Object.keys(TRADES) as Trade[]).map((v) => ({ value: v, label: t(`tr_${v}`) }))} />}</Field>
+    {MODULES.map((m) => <Switch key={m} checked={on.includes(m)} onChange={(v) => save(toggled(on, m, v))} label={t(`md_${m}`)} hint={t(`mdb_${m}`)} />)}
   </div></section>
 }
 const NAMES = ['{BELEGART}_{NUMMER}', '{NUMMER}_{KUNDE}', '{DATUM}_{NUMMER}_{KUNDE}', '{BELEGART}_{NUMMER}_{KUNDE}']

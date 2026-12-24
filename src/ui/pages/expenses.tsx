@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { FileWarning, Landmark, Plus, Receipt } from 'lucide-react'
+import { Banknote, FileWarning, Landmark, Plus, Receipt } from 'lucide-react'
 import type { EntryRow } from '../../service/types.ts'
 import { category, entryTitle } from '../../core/categories.ts'
 import { localToday } from '../../core/calc.ts'
@@ -41,7 +41,7 @@ export function ExpensesPage({ tab }: { tab?: string }) {
     {none ? <Empty icon={Receipt} title={t('xp_empty_t')} body={t('xp_empty_b')} /> : data && <>
       <div className="toolbar"><Text className="search" type="search" placeholder={t('search')} aria-label={t('search')} value={q} onChange={setQ} /><Select className="auto" aria-label={t('xp_year')} value={year} onChange={setYear} options={[{ value: 'all', label: t('xp_all_years') }, ...years.map((y) => ({ value: y, label: y }))]} /><Segmented<Filter> label={t('status')} value={f} onChange={setF} options={[{ value: 'all', label: t('all') }, { value: 'open', label: t('xp_f_open') }, { value: 'nofile', label: t('xp_f_nofile') }]} /><span className="muted">{t('xp_sum', { n: list.length })}</span></div>
       <div className="table-wrap"><table className="table"><thead><tr><th>{t('xp_from')}</th><th>{t('category')}</th><th>{t('date')}</th><th>{t('status')}</th><th className="num">{t('gross')}</th></tr></thead><tbody>
-        {list.slice(0, max).map((e) => <tr key={e.id} className="go" tabIndex={0} onClick={() => open([{ id: e.id }])} onKeyDown={(k) => { if (k.key === 'Enter') open([{ id: e.id }]) }}><td><b>{entryTitle(e)}</b>{e.number && <small>{e.number}</small>}</td><td>{category(e.category).label[lang]}</td><td className="tight">{fmtDate(e.date)}</td><td className="tight"><span className="marks"><Badge status={e.status} />{e.bank && <Landmark size={15} aria-label={t('bk_from')} />}{lacksFile(e) && <FileWarning size={16} className="warn" aria-label={t('xp_f_nofile')} />}</span></td><td className="num tight">{category(e.category).dir === 'in' && !e.gross.startsWith('-') ? '+' : ''}{fmtEur(e.gross)}</td></tr>)}
+        {list.slice(0, max).map((e) => <tr key={e.id} className="go" tabIndex={0} onClick={() => open([{ id: e.id }])} onKeyDown={(k) => { if (k.key === 'Enter') open([{ id: e.id }]) }}><td><b>{entryTitle(e)}</b>{e.number && <small>{e.number}</small>}</td><td>{category(e.category).label[lang]}</td><td className="tight">{fmtDate(e.date)}</td><td className="tight"><span className="marks"><Badge status={e.status} />{e.bank && <Landmark size={15} aria-label={t('bk_from')} />}{e.till !== null && <Banknote size={15} aria-label={t('ti_slip', { n: e.till })} />}{lacksFile(e) && <FileWarning size={16} className="warn" aria-label={t('xp_f_nofile')} />}</span></td><td className="num tight">{category(e.category).dir === 'in' && !e.gross.startsWith('-') ? '+' : ''}{fmtEur(e.gross)}</td></tr>)}
         {!list.length && <tr><td colSpan={5} className="muted">{t('bk_nothing')}</td></tr>}
       </tbody></table></div>
       {list.length > max && <div><Button onClick={() => setMax(max + 500)}>{t('more_rows', { n: list.length - max })}</Button></div>}
