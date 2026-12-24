@@ -20,7 +20,7 @@ It covers standard, partial, prepayment, final, cancellation, correction, credit
 
 ## Install
 
-Download the file for your system from [Releases](../../releases): Windows `.exe`, macOS `.dmg`, Linux `.AppImage`. Nothing else is needed, no Java, Docker or database. The files are not signed with a purchased certificate yet, so Windows and macOS show a warning. Each release has a `SHA256SUMS.txt`.
+Download the file for your system from [Releases](../../releases): Windows `.exe`, macOS `.dmg`, Linux `.AppImage`. On Windows, a double-click installs the app without questions or administrator rights and then starts it. Nothing else is needed, no Java, Docker or database. Updating or uninstalling keeps your invoices, on Windows in `%APPDATA%\Neu-Rechnung`. The files are not signed with a purchased certificate yet, so Windows and macOS show a warning. Each release has a `SHA256SUMS.txt`.
 
 ## Validation
 

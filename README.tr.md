@@ -21,10 +21,10 @@ Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz
 ## Kurulum
 
 1. [Releases](../../releases) sayfasından sisteminize uygun dosyayı indirin: Windows `.exe`, macOS `.dmg`, Linux `.AppImage`.
-2. Dosyayı açıp adımları izleyin. Windows'ta yönetici yetkisi gerekmez.
+2. Windows'ta dosyaya çift tıklayın: program soru sormadan, yönetici yetkisi istemeden kurulur ve kendiliğinden açılır.
 3. İlk açılışta firma bilgilerinizi, vergi numaranızı ve banka bilgilerinizi girin. Ardından ilk faturanızı kesebilirsiniz.
 
-Java, Docker veya ayrı bir veritabanı kurmanız gerekmez.
+Java, Docker veya ayrı bir veritabanı kurmanız gerekmez. Yeni sürüm için yeni dosyayı açmanız yeterli. Güncellemede ve kaldırmada faturalarınız silinmez; Windows'ta `%APPDATA%\Neu-Rechnung` klasöründe durur.
 
 > Kurulum dosyaları henüz satın alınmış bir sertifikayla imzalı değil. Bu yüzden Windows "Bilgisayarınız Windows tarafından korundu" uyarısı verir (Ek bilgi → Yine de çalıştır). macOS'ta Sistem Ayarları → Gizlilik ve Güvenlik bölümünden izin vermeniz gerekir. Her sürümde, indirdiğiniz dosyayı karşılaştırabileceğiniz bir `SHA256SUMS.txt` bulunur.
 

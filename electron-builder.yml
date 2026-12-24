@@ -31,17 +31,16 @@ win:
   target: [{ target: nsis, arch: [x64] }]
   artifactName: '${productName}-Setup-${version}.${ext}'
 nsis:
-  oneClick: false
+  # Ein Doppelklick: ohne Rückfragen und Administratorrechte installieren, danach startet das Programm.
+  # Anderer Ordner: Setup mit /D=<Pfad> starten.
+  oneClick: true
   perMachine: false
-  allowElevation: false
-  allowToChangeInstallationDirectory: true
+  runAfterFinish: true
   createDesktopShortcut: always
   shortcutName: Neu-Rechnung
   # Rechnungen bleiben beim Deinstallieren erhalten.
   deleteAppDataOnUninstall: false
   installerLanguages: [de_DE, tr_TR, en_US]
-  displayLanguageSelector: false
-  license: LICENSE
 mac:
   category: public.app-category.business
   # Ohne Apple-Zertifikat nur lokal signiert. Mit Zertifikat diese beiden Zeilen entfernen.

@@ -21,10 +21,10 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 ## Installieren
 
 1. Unter [Releases](../../releases) die Datei für das eigene System laden: Windows `.exe`, macOS `.dmg`, Linux `.AppImage`.
-2. Öffnen und den Schritten folgen. Administratorrechte sind unter Windows nicht nötig.
+2. Unter Windows doppelklicken: Das Programm installiert sich ohne Rückfragen und ohne Administratorrechte und startet dann von selbst.
 3. Beim ersten Start Firmendaten, Steuernummer und Bankverbindung eintragen. Danach ist die erste Rechnung schreibbar.
 
-Weitere Programme wie Java, Docker oder eine Datenbank sind nicht nötig.
+Weitere Programme wie Java, Docker oder eine Datenbank sind nicht nötig. Für eine neue Version einfach die neue Datei öffnen. Beim Aktualisieren und beim Deinstallieren bleiben die Rechnungen erhalten, unter Windows im Ordner `%APPDATA%\Neu-Rechnung`.
 
 > Die Installationsdateien sind noch nicht mit einem gekauften Zertifikat signiert. Windows zeigt deshalb „Der Computer wurde durch Windows geschützt“ (Weitere Informationen → Trotzdem ausführen), macOS verlangt eine Freigabe unter Systemeinstellungen → Datenschutz & Sicherheit. Zu jeder Version liegt eine `SHA256SUMS.txt` bei, mit der sich die Datei vergleichen lässt.
 
