@@ -10,7 +10,7 @@
 
 ### [Download Neu-Rechnung for free](https://github.com/ubden/neu-rechnung/releases/latest)
 
-For Windows, macOS and Linux. The app starts in German; you choose English in the settings.
+For Windows, macOS and Linux. The app starts in German; you choose English in the settings. More pictures and the three steps are on the [product page](https://www.ubden.com/services/software-development/products/neu-rechnung).
 
 [Why](#what-makes-neu-rechnung-different) · [Comparison](#how-it-compares) · [Features](#features) · [Install](#install) · [Questions](#frequently-asked-questions) · [Limits](#limits)
 

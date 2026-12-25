@@ -10,7 +10,7 @@
 
 ### [Neu-Rechnung kostenlos herunterladen](https://github.com/ubden/neu-rechnung/releases/latest)
 
-Für Windows, macOS und Linux.
+Für Windows, macOS und Linux. Mehr Bilder und der Ablauf in drei Schritten stehen auf der [Produktseite](https://www.ubden.com/services/software-development/products/neu-rechnung?lang=de).
 
 [Vorteile](#was-neu-rechnung-anders-macht) · [Vergleich](#vergleich-mit-anderen-rechnungsprogrammen) · [Funktionen](#funktionen) · [Installieren](#installieren) · [Fragen](#häufige-fragen) · [Grenzen](#grenzen)
 

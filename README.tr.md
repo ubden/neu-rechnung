@@ -10,7 +10,7 @@
 
 ### [Neu-Rechnung'u ücretsiz indirin](https://github.com/ubden/neu-rechnung/releases/latest)
 
-Windows, macOS ve Linux için. Program Almanca açılır, Türkçeyi ayarlardan seçersiniz.
+Windows, macOS ve Linux için. Program Almanca açılır, Türkçeyi ayarlardan seçersiniz. Diğer görseller ve üç adımlık kullanım [ürün sayfasında](https://www.ubden.com/services/software-development/products/neu-rechnung?lang=tr).
 
 [Farkı ne](#neu-rechnungun-farkı) · [Karşılaştırma](#diğer-fatura-programlarıyla-karşılaştırma) · [Özellikler](#özellikler) · [Kurulum](#kurulum) · [Sorular](#sık-sorulan-sorular) · [Sınırlar](#sınırlar)
 
