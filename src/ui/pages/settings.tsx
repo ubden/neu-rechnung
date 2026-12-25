@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Building2, CloudDownload, Copy, FolderOpen, HardDriveDownload, Info, PlugZap, RotateCcw } from 'lucide-react'
 import type { AppState, MailSettings, Prefs } from '../../service/types.ts'
 import { isEmail } from '../../core/ids.ts'
-import { SUPPORT, supportMail, WEBSITE } from '../../core/about.ts'
+import { COPYRIGHT, SUPPORT, supportMail, WEBSITE } from '../../core/about.ts'
 import { fillName, validNamePattern } from '../../core/filename.ts'
 import { kindOn, MODULES, toggled, tradeModules, TRADES, tradeOf, type Trade } from '../../core/modules.ts'
 import { api, switchCompany } from '../api.ts'
@@ -105,7 +105,7 @@ function AboutTab({ state }: { state: AppState }) {
       <ul className="about-list"><li>{t('ab_l_use')}</li><li>{t('ab_l_share')}</li><li>{t('ab_l_liable')}</li><li>{t('ab_l_brand')}</li><li>{t('ab_l_parts')}</li></ul>
       <p className="muted">{t('ab_l_text')}</p>
       <div className="actions"><Button onClick={() => setRead('licence')}>{t('ab_read')}</Button><Button kind="ghost" onClick={() => setRead('parts')}>{t('ab_parts')}</Button></div>
-      <p className="muted">Copyright 2026 Neu-Rechnung contributors</p>
+      <p className="muted">{COPYRIGHT}</p>
     </div></section>
     <section className="set"><header><h2>{t('ab_data')}</h2></header><div><p>{t('ab_local')}</p><p className="muted">{t('ab_law')}</p></div></section>
     {read && <Legal which={read} onClose={() => setRead(undefined)} />}
