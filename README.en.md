@@ -1,12 +1,69 @@
-# Neu-Rechnung
+# Neu-Rechnung: free, open-source invoicing software for German e-invoices (XRechnung, ZUGFeRD)
 
 [Deutsch](README.md) | [Türkçe](README.tr.md) | **English**
 
-Desktop software for German e-invoices: write, validate, send and receive. Free, open source and local, with no account. The user interface is in German; English and Turkish are available in the settings.
+![Neu-Rechnung: write, validate, send and receive XRechnung and ZUGFeRD, no subscription and no cloud](docs/images/en-hero.png)
 
-![Writing an invoice with a live PDF preview](docs/images/de-editor.png)
+[![Tests](https://github.com/ubden/neu-rechnung/actions/workflows/test.yml/badge.svg)](https://github.com/ubden/neu-rechnung/actions/workflows/test.yml) [![Version](https://img.shields.io/github/v/release/ubden/neu-rechnung?label=Version)](https://github.com/ubden/neu-rechnung/releases/latest) [![Licence](https://img.shields.io/badge/Licence-Apache--2.0-0b6e4f)](LICENSE) ![Windows, macOS, Linux](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-0b6e4f)
 
-## What it does
+**Write, validate, send and receive XRechnung and ZUGFeRD (Factur-X).** Quotes, payment reminders, bank matching, an income and expense overview (EÜR) and DATEV export are included; a cash register, stock and online shops are there if you want them. The app runs on your own computer: no account, no subscription, no invoice limit. Made for freelancers, small businesses, trades and shops in Germany.
+
+### [Download Neu-Rechnung for free](https://github.com/ubden/neu-rechnung/releases/latest)
+
+For Windows, macOS and Linux. The app starts in German; you choose English in the settings.
+
+[Why](#what-makes-neu-rechnung-different) · [Comparison](#how-it-compares) · [Features](#features) · [Install](#install) · [Questions](#frequently-asked-questions) · [Limits](#limits)
+
+> **E-invoicing is mandatory in Germany:** businesses have had to be able to receive e-invoices since 1 January 2025. For invoices issued to other businesses in Germany, the transition period ends on 31 December 2026, or on 31 December 2027 if last year's turnover was no more than €800,000 ([section 27 (38) UStG, in German](https://www.gesetze-im-internet.de/ustg_1980/__27.html)). Small businesses under section 19 (Kleinunternehmer) may keep issuing other kinds of invoices, but they must be able to receive e-invoices too.
+
+## What makes Neu-Rechnung different
+
+- **Faulty e-invoices do not go out.** Every e-invoice runs through the official KoSIT rules before it is finalised. If it fails, the app tells you what is missing. 108 of 108 sample invoices also pass the [official validator](#validation).
+- **Your figures stay with you.** Invoices, customers and receipts are in one folder on your computer. No account, no telemetry. There is a cloud backup only if you switch it on, encrypted with your own key.
+- **Free, with no catch.** Every feature, as many invoices, customers and companies as you like. The source code is under Apache-2.0. Costs only arise with third parties, for example for the security device (TSE) of a cash register.
+- **As little typing as possible.** The app reads supplier, amount and date from PDFs and e-invoices, suggests the matching invoice for bank payments and remembers what comes back regularly.
+- **One app instead of many.** Quotes, invoices, reminders, expenses, bank, EÜR, stock, labels, time, site measurement, cash register and online shops. Switch off what you do not need and it disappears from the menu.
+- **Double-click and go.** No Java, LibreOffice, Docker, database or administrator rights. Updates arrive by themselves.
+
+![Writing an invoice with a live PDF preview](docs/images/en-editor.png)
+
+## How it compares
+
+As of 2026-12-25, based on what the vendors state on their own pages.
+
+| | Neu-Rechnung | Fakturama | Rechly Desktop | Lexware Office | sevdesk |
+|---|---|---|---|---|---|
+| Price | **€0** | €0 | €0 | from €7.90 a month, with e-invoices from €12.90 | 3 invoices a month free, then from €12.90 a month |
+| Open source | **yes, Apache-2.0** | yes | yes, AGPL-3.0 | no | no |
+| Where the data is | **on your computer** | on your computer | on your computer | with the vendor (cloud) | with the vendor (cloud) |
+| Runs on | Windows, macOS, Linux | Windows, macOS, Linux | Windows, macOS | browser, Android, iOS | browser, mobile apps |
+| Also needs | **nothing** | LibreOffice or OpenOffice | nothing | nothing | nothing |
+| XRechnung and ZUGFeRD | yes | yes | yes | yes | yes |
+| Payment reminders | yes, three levels | yes | overview of overdue invoices, levels in the web version | yes | yes, with levels |
+| Online shops | Shopify, Amazon ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce | – | through extensions | – |
+| Cash register with TSE | **Epson, fiskaly** ¹ | – | – | – | – |
+| Bank transactions | statement as a file | – | – | online banking | online banking |
+| VAT advance return | no | through partner software | – | yes, from plan L | yes |
+| Phone app | no | – | web version | yes | yes |
+
+– : not stated on the pages listed. ¹ Tested against simulations only so far, see [Limits](#limits). Prices without VAT and without limited-time discounts.
+
+Sources (in German): Fakturama ([features](https://www.fakturama.info/), [download](https://www.fakturama.info/download/), [version 2.2.0](https://www.fakturama.info/version-2-2-0/)), [Rechly Desktop](https://rechly.de/desktop), [Lexware Office](https://www.lexware.de/preise/), [sevdesk](https://sevdesk.de/preise/). Something out of date? Please open an [issue](../../issues) and we will correct it.
+
+**When another product suits you better:** you want to file the VAT advance return straight from the app, connect your bank account online or work from your phone. Cloud services such as Lexware Office and sevdesk are made for that.
+
+## A look inside
+
+| | |
+|---|---|
+| ![Overview with open items and revenue](docs/images/en-home.png)<br>**Overview:** open items, overdue amounts, revenue | ![Received e-invoice with a content error explained](docs/images/en-pruefung.png)<br>**Incoming:** readable e-invoice, errors explained |
+| ![Income and expenses per month and by line of the official form](docs/images/en-profit.png)<br>**Income and expenses:** in the order of the official form | ![Orders from Shopify and Amazon, ready to invoice](docs/images/de-shops.png)<br>**Online shops:** one click, all invoices (German screen) |
+
+All companies and people in the pictures are invented.
+
+## Features
+
+### Invoices and e-invoices
 
 - **Writes e-invoices** as ZUGFeRD (PDF with embedded data) or XRechnung (CII and UBL). Every e-invoice runs through the official rules before it is finalised. An invalid one cannot be finalised.
 - **Validates e-invoices**: drop an XML or PDF file. The report separates format errors, business rule violations and content errors.
@@ -15,26 +72,42 @@ Desktop software for German e-invoices: write, validate, send and receive. Free,
 - **Templates**: five ready layouts with logo, bank details and GiroCode (EPC QR), plus an editor with live preview.
 - **From quote to invoice**: quotes with optional items, order confirmations, delivery notes (partial deliveries too) and collective invoices. The app keeps track of what is still to be delivered and billed.
 - **Open items, payment reminders and recurring invoices.**
+- **Internal notes and attachments** on every document, CC and BCC, your own file names.
+
+It covers standard, partial, prepayment, final, cancellation, correction, credit and self-billing invoices (BT-3 codes 380, 381, 384, 389, 326, 875, 876, 877) and the common German VAT cases.
+
+### Money and tax
+
 - **Bank**: drop a statement file from your online banking (CAMT, MT940, CSV or Excel). The app suggests the matching invoice for payments, including early-payment discounts, part payments and collective transfers, and remembers recurring ones.
 - **Expenses**: drop a receipt as a photo, PDF or e-invoice. From PDFs and e-invoices the app reads supplier, amount, date and VAT; for photos there are usually three fields to fill in.
 - **Income and expense overview (EÜR)** in the order of the official Anlage EÜR form, with depreciation, 70 % business meals and mileage, as PDF and CSV for your tax adviser.
-- **Quick sale**: scan or tap products, then sell by card, GiroCode or on invoice. Print on A4 or on 80 and 58 mm receipt paper; returns take a few clicks.
-- **Card terminal and cash drawer**: connect them once under Settings, Devices. The amount goes to the terminal by itself and the document appears once the payment went through, also for returns, cancellations and open invoices. If the connection drops, the app asks the terminal whether the payment was made. The drawer opens for cash.
-- **Cash register**, off until you need it: tap the banknote and see the change. Every transaction is signed by a TSE, either the Epson USB stick or microSD card or the fiskaly cloud, and the receipt carries the QR code. Includes float, cash expenses, daily closing, the details for registering with the tax office, the DSFinV-K 2.4 export with the TSE data and a cash book for DATEV. See [Limits](#limits) for the requirements.
-- **Online shops**, off until you need them: orders from Shopify and Amazon arrive by themselves. One click writes all invoices that are ready and e-mails them to the customers or uploads them to the customer’s Amazon account. Refunds become invoice corrections. Anything unclear is shown with the reason instead of being guessed. Sales to other EU countries use the VAT rate of the destination, with the figures for the OSS return. Amazon also works without a registration, using the report from Seller Central.
-- **Stock**: sales and delivery notes reduce stock, and a supplier's e-invoice can add to it. Count with a hand scanner, get a warning when goods run low, export an inventory list with values.
-- **Labels**: price tags with barcode, unit price (Grundpreis) and deposit for common A4 sheets and label printers. The app continues on partly used sheets. Design your own labels with the mouse.
+- **DATEV export** (EXTF 700 posting batches for SKR03 and SKR04) and a ZIP archive of all documents.
+
+### Trades and services
+
 - **Time**: type "8-12, 13-16:30" or let the timer run. Customer, activity and rate are filled in from last time. Open time becomes an invoice with a timesheet attached in a few clicks, or a sheet for the customer to sign first.
 - **Site measurement (Aufmaß)**: measure a room once and the app works out walls, ceiling, floor and perimeter; it also understands calculations such as "3,20 x 2,50 - 0,8". Items and prices come from the quote or order. Bill the measured quantity, also as a progress or final invoice, with the measurement sheet attached.
 - **Labour costs for private customers** (section 35a EStG) appear on the invoice automatically once the share is known.
+
+### Shop and cash register
+
+- **Quick sale**: scan or tap products, then sell by card, GiroCode or on invoice. Print on A4 or on 80 and 58 mm receipt paper; returns take a few clicks.
+- **Card terminal and cash drawer**: connect them once under Settings, Devices. The amount goes to the terminal by itself and the document appears once the payment went through, also for returns, cancellations and open invoices. If the connection drops, the app asks the terminal whether the payment was made. The drawer opens for cash.
+- **Cash register**, off until you need it: tap the banknote and see the change. Every transaction is signed by a TSE, either the Epson USB stick or microSD card or the fiskaly cloud, and the receipt carries the QR code. Includes float, cash expenses, daily closing, the details for registering with the tax office, the DSFinV-K 2.4 export with the TSE data and a cash book for DATEV. See [Limits](#limits) for the requirements.
+- **Stock**: sales and delivery notes reduce stock, and a supplier's e-invoice can add to it. Count with a hand scanner, get a warning when goods run low, export an inventory list with values.
+- **Labels**: price tags with barcode, unit price (Grundpreis) and deposit for common A4 sheets and label printers. The app continues on partly used sheets. Design your own labels with the mouse.
+
+### Online sales
+
+- **Online shops**, off until you need them: orders from Shopify and Amazon arrive by themselves. One click writes all invoices that are ready and e-mails them to the customers or uploads them to the customer’s Amazon account. Refunds become invoice corrections. Anything unclear is shown with the reason instead of being guessed. Sales to other EU countries use the VAT rate of the destination, with the figures for the OSS return. Amazon also works without a registration, using the report from Seller Central.
+
+### Office and safety
+
 - **Several companies** in one app, each with its own database, numbers and backup.
 - **Import from your old software**: customers and products from CSV or Excel, with columns recognised automatically.
 - **Modules**: switch off what you do not need and it disappears from the menu.
-- **Internal notes and attachments** on every document, CC and BCC, your own file names.
 - **Cloud backup**, if you want it: encrypted, daily, with ready entries for Hetzner, IONOS, OVHcloud, AWS and Wasabi, or through an existing OneDrive, Dropbox, Nextcloud or iCloud folder.
-- **DATEV export** (EXTF 700 posting batches for SKR03 and SKR04) and a ZIP archive of all documents.
-
-It covers standard, partial, prepayment, final, cancellation, correction, credit and self-billing invoices (BT-3 codes 380, 381, 384, 389, 326, 875, 876, 877) and the common German VAT cases.
+- **Three languages**: German, English and Turkish, switchable in the settings. Documents for your customers stay in German.
 
 ## Install
 
@@ -42,11 +115,38 @@ Download the file for your system from [Releases](https://github.com/ubden/neu-r
 
 **Updates install themselves.** The app looks for a new version on GitHub, downloads it in the background and installs it when you quit, or right away with “Restart now” at the bottom left. You can switch this off under Settings → About. On macOS the app only tells you about a new version, because Apple requires a purchased certificate for self-installing updates.
 
+## Frequently asked questions
+
+**Is Neu-Rechnung really free?**
+Yes. There is no paid plan, no invoice limit and no locked feature. The source code is available under Apache-2.0.
+
+**Can I create XRechnung and ZUGFeRD invoices for free?**
+Yes, both. XRechnung comes as CII or UBL, for example for public authorities that require a Leitweg-ID. ZUGFeRD is a PDF that anyone can open.
+
+**Can I just open and check an e-invoice?**
+Yes. Drop an XML or PDF file into the window. The app shows the content in readable form and explains the errors it finds.
+
+**Does it work offline?**
+Yes. Writing, validating, printing and saving need no connection. Only e-mail, updates and the services you switch on use the internet.
+
+**Is it an alternative to Lexware Office (formerly lexoffice) or sevdesk?**
+For invoices, quotes, reminders, expenses and preparing the EÜR, yes. VAT advance returns, online banking, payroll and a phone app are not available here.
+
+**Is it suitable for small businesses under section 19 UStG?**
+Yes. Tick one box during setup and the app writes invoices without VAT and adds the required note.
+
+**Is it GoBD-certified?**
+No. Finalised documents are locked against changes and a log makes tampering detectable, but whether your process meets the GoBD also depends on you. A German template for the process documentation is included.
+
+**Can I get my data out again?**
+Yes. All documents as a ZIP archive, postings for DATEV, reports as CSV. The database is an ordinary SQLite file.
+
 ## Validation
 
-The app runs the official KoSIT rules for XRechnung 3.0.2 (2026-08-31), the EN 16931 rules 1.3.16 and the XML schemas, all on your machine. As of 2026-12-24:
+The app runs the official KoSIT rules for XRechnung 3.0.2 (2026-08-31), the EN 16931 rules 1.3.16 and the XML schemas, all on your machine. As of 2026-12-25:
 
 - 108 of 108 generated sample invoices also pass the [official KoSIT validator](https://github.com/itplr-kosit/validator).
+- 8 of 8 e-invoices from simulated shop orders pass the KoSIT validator and veraPDF.
 - The official XRechnung test suite runs without false alarms.
 - 9 of 9 sample PDFs pass veraPDF as PDF/A-3b.
 
@@ -56,18 +156,26 @@ All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Wi
 
 ## Limits
 
+Please read these points before you rely on the app.
+
 - This is not tax advice, and the software is not GoBD-certified.
-- Microsoft 365 and Outlook.com do not allow mailbox access with a password. Import those files by hand.
+- **So far the cash register, TSEs, card terminals and cash drawer have only been tested against simulations, not real devices or accounts.** Try them in a separate test company first, with a fiskaly test key or an Epson developer TSE, and have your tax adviser look at the setup and the export before you record real cash. The DSFinV-K export was checked against the published specification, not with the tax authority’s audit software. Records from 2029 on require a newer version.
+- **Shopify and Amazon have only been tested against simulations, not real accounts.** Start with a few orders and leave “Write invoices automatically” switched off at first.
 - The DATEV export contains outgoing invoices, not self-billing or incoming ones. Do a test import with your tax adviser before you rely on it.
+- One user, one computer.
+- macOS and Linux builds are produced automatically but have had little testing.
+
+<details>
+<summary>All other limits in detail</summary>
+
+- Microsoft 365 and Outlook.com do not allow mailbox access with a password. Import those files by hand.
 - The income and expense overview is not a tax return and does not replace a balance sheet. Line numbers follow the 2025 and 2026 forms. Private use of a company car, reserves and special depreciation are missing.
 - Bank statements come in as files; there is no direct connection to banks. CSV files are recognised by their columns. This was tested with self-made samples, not with a real file from every bank.
 - The app does not read text on photos. Expenses are not part of the DATEV export yet.
 - Taking cash requires a certified security device (TSE) under [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html). The app supports the Epson TSE and the fiskaly cloud TSE; you sign the paid fiskaly contract yourself. The Epson USB stick goes into the computer and needs the Epson driver for Windows. Epson receipt printers with a network connection take the microSD version. Swissbit and Diebold Nixdorf TSEs do not work because their interfaces are not open.
-- **So far the cash register, TSEs, card terminals and cash drawer have only been tested against simulations, not real devices or accounts.** Try them in a separate test company first, with a fiskaly test key or an Epson developer TSE, and have your tax adviser look at the setup and the export before you record real cash. The DSFinV-K export was checked against the published specification, not with the tax authority’s audit software. Records from 2029 on require a newer version.
 - One register per company. Tips, vouchers and several cashiers are missing.
 - Card terminals must be on the network and offer the ZVT cash register interface, which your payment provider enables. The SumUp Solo works too. Terminals with only a serial or USB cable are not supported.
 - The cash drawer must be connected to the receipt printer. Drawers with their own USB port do not work.
-- **Shopify and Amazon have only been tested against simulations, not real accounts.** Start with a few orders and leave “Write invoices automatically” switched off at first.
 - Shopify requires your own app in the Dev Dashboard, the steps are shown in the app. It hands out orders of the last 60 days. A business customer’s VAT ID only comes along if it is stored in the customer record or the company location.
 - Automatic fetching from Amazon needs a Professional seller account and Amazon’s approval for names and addresses. Amazon decides on this itself and [requires](https://developer.amazonservices.com/policy-update-for-sp-api), among other things, an encrypted drive. If Amazon writes the invoices for you (VAT Calculation Service), do not use this module, or there will be two invoices.
 - For refunds Amazon only reports its own bookings. The app suggests the amount and you confirm it. Invoice corrections are not uploaded to Amazon.
@@ -78,8 +186,8 @@ All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Wi
 - Site measurement treats rooms as rectangles; enter slopes and other shapes as a calculation. The rules for not deducting small openings (VOB/C) only apply if VOB was agreed, and they differ by trade. The default deducts everything.
 - Timesheets and measurement sheets are in German and are signed on paper.
 - The cloud backup is tested against a simulated S3 storage and the examples published by AWS, not yet with an account at every provider.
-- One user, one computer.
-- macOS and Linux builds are produced automatically but have had little testing.
+
+</details>
 
 ## Help
 
@@ -89,6 +197,6 @@ Write to [support@ubden.com](mailto:support@ubden.com). Version and operating sy
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Licensed under [Apache-2.0](LICENSE). Validation uses SaxonJS by Saxonica, which is free but not open source. All third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If you redistribute the program, keep the [NOTICE](NOTICE) file.
 
-Amazon, DATEV, Epson, fiskaly, Shopify, SumUp, ZUGFeRD and XRechnung are names of their respective owners. This project is not affiliated with them.
+Amazon, DATEV, Epson, Fakturama, fiskaly, Lexware, Rechly, sevdesk, Shopify, SumUp, ZUGFeRD and XRechnung are names of their respective owners. This project is not affiliated with them.
 
 Powered by [Ubden®](https://www.ubden.com/)

@@ -1,14 +1,71 @@
-# Neu-Rechnung
+# Neu-Rechnung: kostenloses Rechnungsprogramm für E-Rechnungen, Open Source und ohne Cloud
 
 **Deutsch** | [Türkçe](README.tr.md) | [English](README.en.md)
 
-[![Tests](https://github.com/ubden/neu-rechnung/actions/workflows/test.yml/badge.svg)](https://github.com/ubden/neu-rechnung/actions/workflows/test.yml) [![Version](https://img.shields.io/github/v/release/ubden/neu-rechnung)](https://github.com/ubden/neu-rechnung/releases/latest)
+![Neu-Rechnung: XRechnung und ZUGFeRD schreiben, prüfen, senden und empfangen, ohne Abo und ohne Cloud](docs/images/de-hero.png)
 
-E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und auf dem eigenen Rechner, ohne Konto. Oberfläche auf Deutsch, in den Einstellungen auch Englisch und Türkisch.
+[![Tests](https://github.com/ubden/neu-rechnung/actions/workflows/test.yml/badge.svg)](https://github.com/ubden/neu-rechnung/actions/workflows/test.yml) [![Version](https://img.shields.io/github/v/release/ubden/neu-rechnung?label=Version)](https://github.com/ubden/neu-rechnung/releases/latest) [![Lizenz](https://img.shields.io/badge/Lizenz-Apache--2.0-0b6e4f)](LICENSE) ![Windows, macOS, Linux](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-0b6e4f)
+
+**XRechnung und ZUGFeRD schreiben, prüfen, senden und empfangen.** Dazu Angebote, Mahnungen, Bankabgleich, EÜR und DATEV-Export, auf Wunsch auch Kasse, Lager und Onlineshops. Das Programm läuft auf Ihrem eigenen Rechner: ohne Konto, ohne Abo, ohne Mengengrenze. Gemacht für Selbstständige, Kleinunternehmer, Handwerk und Handel in Deutschland.
+
+### [Neu-Rechnung kostenlos herunterladen](https://github.com/ubden/neu-rechnung/releases/latest)
+
+Für Windows, macOS und Linux.
+
+[Vorteile](#was-neu-rechnung-anders-macht) · [Vergleich](#vergleich-mit-anderen-rechnungsprogrammen) · [Funktionen](#funktionen) · [Installieren](#installieren) · [Fragen](#häufige-fragen) · [Grenzen](#grenzen)
+
+> **E-Rechnungspflicht:** Empfangen müssen Unternehmen E-Rechnungen seit dem 1. Januar 2025. Für das Ausstellen an andere Unternehmen im Inland endet die Übergangsfrist am 31. Dezember 2026, bei höchstens 800.000 € Umsatz im Vorjahr am 31. Dezember 2027 ([§ 27 Abs. 38 UStG](https://www.gesetze-im-internet.de/ustg_1980/__27.html)). Kleinunternehmer dürfen weiterhin sonstige Rechnungen ausstellen, empfangen müssen auch sie.
+
+## Was Neu-Rechnung anders macht
+
+- **Fehlerhafte E-Rechnungen gehen nicht raus.** Jede E-Rechnung läuft vor dem Festschreiben durch die amtlichen Prüfregeln der KoSIT. Besteht sie nicht, sagt das Programm, was fehlt. 108 von 108 Beispielrechnungen bestehen auch den [amtlichen Validator](#wie-geprüft-wird).
+- **Ihre Zahlen bleiben bei Ihnen.** Rechnungen, Kunden und Belege liegen in einem Ordner auf Ihrem Rechner. Kein Konto, keine Telemetrie. Eine Sicherung in der Cloud gibt es nur, wenn Sie sie einschalten, und dann mit Ihrem eigenen Schlüssel.
+- **Kostenlos ohne Haken.** Alle Funktionen, beliebig viele Rechnungen, Kunden und Firmen. Der Quelltext steht unter Apache-2.0. Kosten entstehen höchstens bei Dritten, etwa für die TSE einer Kasse.
+- **So wenig tippen wie möglich.** Lieferant, Betrag und Datum liest das Programm aus PDF und E-Rechnung. Zu Bankumsätzen schlägt es die Rechnung vor. Wiederkehrendes merkt es sich.
+- **Ein Programm statt vieler.** Angebot, Rechnung, Mahnung, Ausgaben, Bank, EÜR, Lager, Etiketten, Zeiten, Aufmaß, Kasse und Onlineshop. Was Sie nicht brauchen, schalten Sie aus, und es verschwindet aus dem Menü.
+- **Doppelklick, fertig.** Kein Java, kein LibreOffice, kein Docker, keine Datenbank, keine Administratorrechte. Updates kommen von selbst.
 
 ![Rechnung schreiben, rechts entsteht das PDF](docs/images/de-editor.png)
 
-## Was das Programm kann
+## Vergleich mit anderen Rechnungsprogrammen
+
+Stand 25.12.2026, nach den Angaben der Anbieter auf ihren eigenen Seiten.
+
+| | Neu-Rechnung | Fakturama | Rechly Desktop | Lexware Office | sevdesk |
+|---|---|---|---|---|---|
+| Preis | **0 €** | 0 € | 0 € | ab 7,90 € im Monat, mit E-Rechnungen ab 12,90 € | 3 Rechnungen im Monat kostenlos, sonst ab 12,90 € im Monat |
+| Quelloffen | **ja, Apache-2.0** | ja | ja, AGPL-3.0 | nein | nein |
+| Wo die Daten liegen | **auf Ihrem Rechner** | auf Ihrem Rechner | auf Ihrem Rechner | beim Anbieter (Cloud) | beim Anbieter (Cloud) |
+| Läuft auf | Windows, macOS, Linux | Windows, macOS, Linux | Windows, macOS | Browser, Android, iOS | Browser, mobile Apps |
+| Braucht zusätzlich | **nichts** | LibreOffice oder OpenOffice | nichts | nichts | nichts |
+| XRechnung und ZUGFeRD | ja | ja | ja | ja | ja |
+| Mahnungen | ja, drei Stufen | ja | Übersicht überfälliger Rechnungen, Mahnstufen in der Web-Version | ja | ja, mit Stufen |
+| Onlineshops | Shopify, Amazon ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce | – | über Erweiterungen | – |
+| Kasse mit TSE | **Epson, fiskaly** ¹ | – | – | – | – |
+| Bankumsätze | Kontoauszug als Datei | – | – | Online-Banking | Online-Banking |
+| Umsatzsteuer-Voranmeldung | nein | über Partner-Software | – | ja, ab Tarif L | ja |
+| App fürs Handy | nein | – | Web-Version | ja | ja |
+
+– : auf den genannten Seiten nicht angegeben. ¹ Bisher nur mit Nachbauten geprüft, siehe [Grenzen](#grenzen). Preise ohne Umsatzsteuer und ohne zeitlich begrenzte Rabatte.
+
+Quellen: Fakturama ([Funktionen](https://www.fakturama.info/), [Download](https://www.fakturama.info/download/), [Version 2.2.0](https://www.fakturama.info/version-2-2-0/)), [Rechly Desktop](https://rechly.de/desktop), [Lexware Office](https://www.lexware.de/preise/), [sevdesk](https://sevdesk.de/preise/). Etwas stimmt nicht mehr? Bitte als [Issue](../../issues) melden, wir berichtigen es.
+
+**Wann ein anderes Programm besser passt:** Sie wollen die Umsatzsteuer-Voranmeldung direkt aus dem Programm abgeben, Ihr Bankkonto online verbinden oder vom Handy aus arbeiten. Dafür sind Cloud-Dienste wie Lexware Office und sevdesk gemacht.
+
+## Ein Blick ins Programm
+
+| | |
+|---|---|
+| ![Übersicht mit offenen Posten und Umsatz](docs/images/de-home.png)<br>**Übersicht:** offene Posten, Überfälliges, Umsatz | ![Empfangene E-Rechnung mit gefundenem Inhaltsfehler](docs/images/de-pruefung.png)<br>**Eingang:** E-Rechnung lesbar, Fehler erklärt |
+| ![Einnahmen und Ausgaben je Monat und nach Zeilen der Anlage EÜR](docs/images/de-gewinn.png)<br>**EÜR:** nach den Zeilen der Anlage | ![Aufmaß mit Räumen, Positionen und dem Blatt für den Kunden](docs/images/de-aufmass.png)<br>**Aufmaß:** Räume messen, abrechnen |
+| ![Schnellverkauf mit Warenkorb und Zahlung per Karte oder GiroCode](docs/images/de-verkauf.png)<br>**Schnellverkauf:** scannen, kassieren | ![Bestellungen aus Shopify und Amazon, fertig für die Rechnung](docs/images/de-shops.png)<br>**Onlineshops:** ein Klick, alle Rechnungen |
+| ![Kasse mit Bestand, Belegen und Tagesabschluss](docs/images/de-kasse.png)<br>**Kasse:** Bestand, Belege, Tagesabschluss | ![Kartengerät, Kassenlade, TSE und Drucker an einer Stelle](docs/images/de-geraete.png)<br>**Geräte:** einmal verbinden, fertig |
+
+Alle Firmen und Personen auf den Bildern sind erfunden.
+
+## Funktionen
+
+### Rechnungen und E-Rechnungen
 
 - **E-Rechnungen schreiben** als ZUGFeRD (PDF mit eingebetteten Daten) oder XRechnung (CII und UBL). Vor dem Festschreiben läuft jede E-Rechnung durch die amtlichen Prüfregeln. Eine fehlerhafte lässt sich nicht festschreiben.
 - **E-Rechnungen prüfen**: XML oder PDF ins Fenster ziehen. Der Bericht unterscheidet Formatfehler, Verstöße gegen Geschäftsregeln und Inhaltsfehler, auf Deutsch, Englisch oder Türkisch.
@@ -17,38 +74,40 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 - **Vorlagen**: fünf fertige Layouts mit Logo, Bankverbindung und GiroCode. Eigene Vorlagen entstehen im Editor mit Live-Vorschau.
 - **Vom Angebot zur Rechnung**: Angebot mit Wahlpositionen, Auftragsbestätigung, Lieferscheine auch für Teilmengen, Sammelrechnung. Das Programm rechnet mit, was noch zu liefern und zu berechnen ist.
 - **Offene Posten, Mahnungen, wiederkehrende Rechnungen.**
+- **Interne Notizen und Anhänge** zu jedem Beleg, Kopie und Blindkopie beim Senden, eigene Dateinamen.
+
+### Geld und Steuern
+
 - **Bank**: Kontoauszug aus dem Online-Banking (CAMT, MT940, CSV oder Excel) ins Fenster ziehen. Das Programm schlägt zu Zahlungen die passende Rechnung vor, auch bei Skonto, Teilzahlung und Sammelüberweisung, und merkt sich, was wiederkehrt.
 - **Ausgaben**: Beleg als Foto, PDF oder E-Rechnung ablegen. Aus PDF und E-Rechnung liest das Programm Lieferant, Betrag, Datum und Steuer, bei Fotos bleiben meist drei Felder.
 - **Einnahmen und Ausgaben (EÜR)**: Übersicht nach den Zeilen der Anlage EÜR, mit Abschreibung, Bewirtung zu 70 % und Kilometerpauschale, als PDF und CSV für die Steuerberatung.
-- **Schnellverkauf**: Artikel scannen oder antippen, dann mit Karte, GiroCode oder auf Rechnung verkaufen. Beleg auf A4 oder als Bon mit 80 und 58 mm, Rückgabe mit wenigen Klicks.
-- **Kartengerät und Kassenlade**: einmal unter Einstellungen, Geräte verbunden. Der Betrag geht von selbst ans Kartengerät, nach der Zahlung liegt der Beleg da, auch bei Rückgabe, Storno und offenen Rechnungen. Reißt die Verbindung ab, fragt das Programm das Gerät, ob bezahlt wurde. Die Lade springt bei Bargeld auf.
-- **Kasse mit Bargeld**, ausgeschaltet, bis jemand sie braucht: Schein antippen, das Rückgeld steht da. Jeder Vorgang wird von einer TSE signiert, wahlweise vom USB-Stick oder der microSD-Karte von Epson oder aus der Cloud von fiskaly. Der Bon trägt den QR-Code. Dazu Wechselgeld, Barausgaben, Tagesabschluss, die Angaben für die Meldung beim Finanzamt, der Export nach DSFinV-K 2.4 mit den TSE-Daten und das Kassenbuch für DATEV. Voraussetzungen stehen unter [Grenzen](#grenzen).
-- **Onlineshops**, ausgeschaltet, bis jemand sie braucht: Bestellungen aus Shopify und Amazon kommen von selbst. Ein Klick schreibt alle fertigen Rechnungen, schickt sie per E-Mail an die Kunden oder lädt sie ins Kundenkonto bei Amazon. Aus Erstattungen werden Rechnungskorrekturen. Was unklar ist, legt das Programm mit Begründung vor, statt zu raten. Verkauf in andere EU-Länder mit den Steuersätzen des Bestimmungslandes und den Zahlen für die OSS-Meldung. Für Amazon geht es auch ohne Anmeldung, mit dem Bericht aus Seller Central.
-- **Lager**: Verkauf und Lieferschein buchen den Bestand ab, die E-Rechnung des Lieferanten bucht ihn auf Wunsch zu. Bestand zählen mit dem Handscanner, Meldung bei knapper Ware, Inventarliste mit Warenwert.
-- **Etiketten**: Preisschilder mit Strichcode, Grundpreis und Pfand, für gängige A4-Bogen und Etikettendrucker. Angefangene Bogen druckt das Programm dort weiter, wo noch Platz ist. Eigene Entwürfe entstehen mit der Maus.
+- **DATEV-Export** (Buchungsstapel für SKR03 und SKR04) und ein Archiv aller Belege als ZIP.
+
+### Handwerk und Dienstleistung
+
 - **Zeiten**: „8-12, 13-16:30“ eintippen oder die Uhr mitlaufen lassen. Kunde, Tätigkeit und Stundensatz stehen vom letzten Mal schon da. Aus offenen Zeiten wird mit wenigen Klicks eine Rechnung mit Stundennachweis, auf Wunsch vorher ein Stundenzettel zum Unterschreiben.
 - **Aufmaß**: Räume einmal messen, Wände, Decke, Boden und Umfang rechnet das Programm, freie Rechenwege wie „3,20 x 2,50 - 0,8“ auch. Positionen und Preise kommen aus Angebot oder Auftrag. Abgerechnet wird nach gemessener Menge, auch als Abschlag oder Schlussrechnung, mit dem Aufmaßblatt als Anlage.
 - **Arbeitskosten für Privatkunden** (§ 35a EStG) weist die Rechnung von selbst aus, wenn der Anteil bekannt ist.
+
+### Laden und Kasse
+
+- **Schnellverkauf**: Artikel scannen oder antippen, dann mit Karte, GiroCode oder auf Rechnung verkaufen. Beleg auf A4 oder als Bon mit 80 und 58 mm, Rückgabe mit wenigen Klicks.
+- **Kartengerät und Kassenlade**: einmal unter Einstellungen, Geräte verbunden. Der Betrag geht von selbst ans Kartengerät, nach der Zahlung liegt der Beleg da, auch bei Rückgabe, Storno und offenen Rechnungen. Reißt die Verbindung ab, fragt das Programm das Gerät, ob bezahlt wurde. Die Lade springt bei Bargeld auf.
+- **Kasse mit Bargeld**, ausgeschaltet, bis jemand sie braucht: Schein antippen, das Rückgeld steht da. Jeder Vorgang wird von einer TSE signiert, wahlweise vom USB-Stick oder der microSD-Karte von Epson oder aus der Cloud von fiskaly. Der Bon trägt den QR-Code. Dazu Wechselgeld, Barausgaben, Tagesabschluss, die Angaben für die Meldung beim Finanzamt, der Export nach DSFinV-K 2.4 mit den TSE-Daten und das Kassenbuch für DATEV. Voraussetzungen stehen unter [Grenzen](#grenzen).
+- **Lager**: Verkauf und Lieferschein buchen den Bestand ab, die E-Rechnung des Lieferanten bucht ihn auf Wunsch zu. Bestand zählen mit dem Handscanner, Meldung bei knapper Ware, Inventarliste mit Warenwert.
+- **Etiketten**: Preisschilder mit Strichcode, Grundpreis und Pfand, für gängige A4-Bogen und Etikettendrucker. Angefangene Bogen druckt das Programm dort weiter, wo noch Platz ist. Eigene Entwürfe entstehen mit der Maus.
+
+### Onlinehandel
+
+- **Onlineshops**, ausgeschaltet, bis jemand sie braucht: Bestellungen aus Shopify und Amazon kommen von selbst. Ein Klick schreibt alle fertigen Rechnungen, schickt sie per E-Mail an die Kunden oder lädt sie ins Kundenkonto bei Amazon. Aus Erstattungen werden Rechnungskorrekturen. Was unklar ist, legt das Programm mit Begründung vor, statt zu raten. Verkauf in andere EU-Länder mit den Steuersätzen des Bestimmungslandes und den Zahlen für die OSS-Meldung. Für Amazon geht es auch ohne Anmeldung, mit dem Bericht aus Seller Central.
+
+### Büro und Sicherheit
+
 - **Mehrere Firmen** in einem Programm, jede mit eigener Datenbank, eigenen Nummern und eigener Sicherung.
 - **Übernahme aus dem alten Programm**: Kunden und Artikel aus CSV oder Excel. Die Spalten erkennt das Programm selbst.
 - **Module**: Was ein Betrieb nicht braucht, lässt sich ausschalten und verschwindet aus dem Menü.
-- **Interne Notizen und Anhänge** zu jedem Beleg, Kopie und Blindkopie beim Senden, eigene Dateinamen.
 - **Sicherung in der Cloud**, wenn gewünscht: verschlüsselt, täglich, mit fertigen Einträgen für Hetzner, IONOS, OVHcloud, AWS und Wasabi oder über einen vorhandenen OneDrive-, Dropbox-, Nextcloud- oder iCloud-Ordner.
-- **DATEV-Export** (Buchungsstapel für SKR03 und SKR04) und ein Archiv aller Belege als ZIP.
-
-![Übersicht mit offenen Posten und Umsatz](docs/images/de-home.png)
-
-![Einnahmen und Ausgaben je Monat und nach Zeilen der Anlage EÜR](docs/images/de-gewinn.png)
-
-![Schnellverkauf mit Warenkorb und Zahlung per Karte oder GiroCode](docs/images/de-verkauf.png)
-
-![Kasse mit Bestand, Belegen und Tagesabschluss](docs/images/de-kasse.png)
-
-![Kartengerät, Kassenlade, TSE und Drucker an einer Stelle](docs/images/de-geraete.png)
-
-![Bestellungen aus Shopify und Amazon, fertig für die Rechnung](docs/images/de-shops.png)
-
-![Aufmaß mit Räumen, Positionen und dem Blatt für den Kunden](docs/images/de-aufmass.png)
+- **Drei Sprachen**: Deutsch, Englisch und Türkisch, umschaltbar in den Einstellungen. Die Belege an Ihre Kunden bleiben auf Deutsch.
 
 ## Installieren
 
@@ -61,6 +120,32 @@ Weitere Programme wie Java, Docker oder eine Datenbank sind nicht nötig. Beim A
 **Updates kommen von selbst.** Das Programm sieht bei GitHub nach, lädt eine neue Version im Hintergrund und installiert sie, wenn Sie es beenden. Wer nicht warten will, klickt links unten auf „Jetzt neu starten“. Abschalten lässt sich das unter Einstellungen → Über. Unter macOS weist das Programm nur auf die neue Version hin, weil Apple für die Installation ein gekauftes Zertifikat verlangt.
 
 > Die Installationsdateien sind noch nicht mit einem gekauften Zertifikat signiert. Windows zeigt deshalb „Der Computer wurde durch Windows geschützt“ (Weitere Informationen → Trotzdem ausführen), macOS verlangt eine Freigabe unter Systemeinstellungen → Datenschutz & Sicherheit. Zu jeder Version liegt eine `SHA256SUMS.txt` bei, mit der sich die Datei vergleichen lässt.
+
+## Häufige Fragen
+
+**Ist Neu-Rechnung wirklich kostenlos?**
+Ja. Es gibt keinen Bezahltarif, keine Mengengrenze und keine gesperrten Funktionen. Der Quelltext ist unter Apache-2.0 frei verfügbar.
+
+**Kann ich damit kostenlos XRechnungen und ZUGFeRD-Rechnungen erstellen?**
+Ja, beides. XRechnung als CII oder UBL, etwa für Behörden mit Leitweg-ID, und ZUGFeRD als PDF, das auch ohne Programm lesbar ist.
+
+**Kann ich eine E-Rechnung nur öffnen und prüfen?**
+Ja. XML oder PDF ins Fenster ziehen, das Programm zeigt den Inhalt lesbar an und erklärt gefundene Fehler.
+
+**Funktioniert das Programm ohne Internet?**
+Ja. Schreiben, Prüfen, Drucken und Speichern laufen ohne Verbindung. Internet brauchen nur E-Mail, Updates und die Dienste, die Sie selbst einschalten.
+
+**Ist Neu-Rechnung eine Alternative zu Lexware Office (früher lexoffice) oder sevdesk?**
+Für Rechnungen, Angebote, Mahnungen, Ausgaben und die Vorbereitung der EÜR ja. Umsatzsteuer-Voranmeldung, Online-Banking, Lohnabrechnung und eine Handy-App gibt es hier nicht.
+
+**Eignet es sich für Kleinunternehmer nach § 19 UStG?**
+Ja. Ein Haken bei der Einrichtung genügt, dann schreibt das Programm Rechnungen ohne Umsatzsteuer und setzt den vorgeschriebenen Hinweis.
+
+**Ist das Programm GoBD-zertifiziert?**
+Nein. Festgeschriebene Belege sind gegen Änderungen gesperrt, und ein Protokoll macht Eingriffe erkennbar. Ob Ihr Ablauf die GoBD erfüllt, hängt auch von Ihnen ab. Eine Vorlage für die Verfahrensdokumentation liegt bei.
+
+**Komme ich mit meinen Daten wieder heraus?**
+Ja. Alle Belege gibt es als ZIP-Archiv, Buchungen für DATEV, Auswertungen als CSV. Die Datenbank ist eine gewöhnliche SQLite-Datei.
 
 ## Belegarten
 
@@ -104,25 +189,32 @@ Alles liegt in einem Ordner auf dem eigenen Rechner:
 - Mail-Passwörter und Zugänge zu Diensten verschlüsselt das Betriebssystem. Sie gelten nur auf diesem Rechner und müssen nach einem Umzug neu eingegeben werden.
 - Festgeschriebene Belege, Zahlungen und empfangene Dateien sind gegen Ändern und Löschen gesperrt. Ein verkettetes Protokoll macht Eingriffe in die Datenbank erkennbar.
 - **Die Sicherung ist Ihre Aufgabe.** Unter Einstellungen → Sicherung einen Ordner auf einem zweiten Laufwerk wählen, dann entsteht täglich eine Kopie. Oder dort „In der Cloud sichern“ einrichten: Die Daten werden vor dem Hochladen mit AES-256 verschlüsselt, der Schlüssel bleibt bei Ihnen. Ohne die Rettungsdatei kann niemand die Sicherung öffnen, bewahren Sie sie deshalb getrennt vom Rechner auf.
-
 - Stellt eine neue Version die Datenbank um, bleibt der alte Stand 30 Tage im Ordner `Vor dem Update` liegen.
 
 Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md) liegt bei.
 
 ## Grenzen
 
+Lesen Sie diese Punkte, bevor Sie sich auf das Programm verlassen.
+
 - Das Programm ist keine Steuerberatung und nicht nach GoBD zertifiziert. Die Rechtslage ist mit Stand 25.12.2026 eingearbeitet. Lassen Sie Ihren Ablauf von einer Steuerberatung prüfen.
-- Microsoft 365 und Outlook.com erlauben keinen Abruf mit Passwort. Solche Rechnungen als Datei speichern und in den Eingang ziehen.
+- **Kasse, TSE, Kartengeräte und Kassenlade sind bisher nur mit Nachbauten geprüft, nicht mit echten Geräten oder Zugängen.** Probieren Sie sie zuerst in einer eigenen Testfirma aus, bei fiskaly mit einem Testschlüssel und bei Epson mit einer Entwickler-TSE, und lassen Sie Einrichtung und Export von Ihrer Steuerberatung ansehen, bevor Sie echtes Bargeld buchen. Der DSFinV-K-Export wurde gegen die veröffentlichte Beschreibung geprüft, nicht mit der Prüfsoftware der Finanzverwaltung. Für Aufzeichnungen ab 2029 ist eine neuere Fassung vorgeschrieben.
+- **Shopify und Amazon sind bisher nur mit Nachbauten geprüft, nicht mit echten Konten.** Beginnen Sie mit wenigen Bestellungen und lassen Sie „Rechnungen von selbst schreiben“ zuerst ausgeschaltet.
 - Der DATEV-Export folgt der veröffentlichten Formatbeschreibung (EXTF 700). Er enthält Ausgangsrechnungen, aber keine Gutschriften nach § 14 Abs. 2 UStG und keine Eingangsrechnungen. Machen Sie vor dem ersten echten Einsatz einen Probeimport mit Ihrer Kanzlei.
+- Ein Benutzer, ein Rechner. Mehrplatzbetrieb gibt es nicht.
+- macOS und Linux werden automatisch gebaut, sind aber noch wenig erprobt.
+
+<details>
+<summary>Alle weiteren Grenzen im Einzelnen</summary>
+
+- Microsoft 365 und Outlook.com erlauben keinen Abruf mit Passwort. Solche Rechnungen als Datei speichern und in den Eingang ziehen.
 - Die Übersicht der Einnahmen und Ausgaben ist keine Steuererklärung und ersetzt keine Bilanz. Die Zeilennummern folgen den Vordrucken 2025 und 2026. Die private Nutzung eines Firmenwagens, Rücklagen und Sonderabschreibungen fehlen.
 - Kontoauszüge kommen als Datei, einen direkten Abruf bei der Bank gibt es nicht. CSV-Dateien erkennt das Programm an ihren Spalten. Geprüft ist das mit nachgebauten Beispielen, nicht mit einer echten Datei von jeder Bank.
 - Text auf Fotos liest das Programm nicht. Ausgaben sind noch nicht im DATEV-Export enthalten.
 - Bar kassieren geht nur mit einer zertifizierten technischen Sicherheitseinrichtung (TSE), so verlangt es [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html). Das Programm kennt zwei Wege: die TSE von Epson und die Cloud-TSE von fiskaly, deren kostenpflichtigen Vertrag Sie selbst mit dem Anbieter schließen. Der USB-Stick von Epson steckt am Computer und braucht den Windows-Treiber von Epson. Im Epson-Bondrucker mit Netzwerkanschluss funktioniert die microSD-Ausführung. TSE von Swissbit und Diebold Nixdorf gehen nicht, weil ihre Schnittstellen nicht offen sind.
-- **Kasse, TSE, Kartengeräte und Kassenlade sind bisher nur mit Nachbauten geprüft, nicht mit echten Geräten oder Zugängen.** Probieren Sie sie zuerst in einer eigenen Testfirma aus, bei fiskaly mit einem Testschlüssel und bei Epson mit einer Entwickler-TSE, und lassen Sie Einrichtung und Export von Ihrer Steuerberatung ansehen, bevor Sie echtes Bargeld buchen. Der DSFinV-K-Export wurde gegen die veröffentlichte Beschreibung geprüft, nicht mit der Prüfsoftware der Finanzverwaltung. Für Aufzeichnungen ab 2029 ist eine neuere Fassung vorgeschrieben.
 - Kartengeräte müssen am Netzwerk hängen und die ZVT-Schnittstelle für Kassen anbieten, die Ihr Zahlungsanbieter freischaltet. Außerdem geht der SumUp Solo. Geräte, die nur ein serielles oder USB-Kabel haben, werden nicht unterstützt.
 - Die Kassenlade muss am Bondrucker hängen. Laden mit eigenem USB-Anschluss gehen nicht.
 - Je Firma gibt es eine Kasse. Trinkgeld, Gutscheine und mehrere Kassierer fehlen.
-- **Shopify und Amazon sind bisher nur mit Nachbauten geprüft, nicht mit echten Konten.** Beginnen Sie mit wenigen Bestellungen und lassen Sie „Rechnungen von selbst schreiben“ zuerst ausgeschaltet.
 - Shopify verlangt eine eigene App im Dev Dashboard, die Anleitung steht im Programm. Es gibt Bestellungen der letzten 60 Tage heraus. Die USt-IdNr. eines Geschäftskunden kommt nur mit, wenn sie im Kundenkonto oder beim Firmenstandort hinterlegt ist.
 - Für den automatischen Abruf bei Amazon brauchen Sie ein Verkäuferkonto im Tarif „Professionell“ und die Freigabe von Amazon für Namen und Anschriften. Amazon entscheidet darüber selbst und [verlangt](https://developer.amazonservices.com/policy-update-for-sp-api) unter anderem ein verschlüsseltes Laufwerk. Schreibt Amazon die Rechnungen für Sie (Umsatzsteuerberechnungsservice), gehört dieses Modul nicht eingeschaltet, sonst gibt es zwei Rechnungen.
 - Bei Erstattungen nennt Amazon nur seine Buchungen. Den Betrag schlägt das Programm vor, Sie bestätigen ihn. Rechnungskorrekturen lädt es nicht zu Amazon hoch.
@@ -133,8 +225,8 @@ Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md)
 - Das Aufmaß rechnet Räume als Rechteck. Schrägen und andere Formen gibt man als Rechenweg ein. Die Regeln, nach denen kleine Öffnungen mitgerechnet werden (VOB/C), gelten nur, wenn die VOB vereinbart ist, und unterscheiden sich je Gewerk. Voreingestellt ist der volle Abzug.
 - Stundennachweis und Aufmaßblatt erscheinen auf Deutsch. Unterschrieben wird auf Papier.
 - Die Cloud-Sicherung ist mit einem nachgebauten S3-Speicher und den veröffentlichten Beispielen von AWS geprüft, noch nicht mit einem Konto bei jedem Anbieter.
-- Ein Benutzer, ein Rechner. Mehrplatzbetrieb gibt es nicht.
-- macOS und Linux werden automatisch gebaut, sind aber noch wenig erprobt.
+
+</details>
 
 ## Hilfe
 
@@ -148,6 +240,6 @@ Fehler und Wünsche bitte als [Issue](../../issues), ohne echte Rechnungs- oder 
 
 [Apache-2.0](LICENSE). Zum Prüfen nutzt das Programm SaxonJS von Saxonica, das kostenlos, aber nicht quelloffen ist. Alle Bestandteile Dritter stehen in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Wer das Programm weitergibt, behält die Datei [NOTICE](NOTICE) bei.
 
-Amazon, DATEV, Epson, fiskaly, Shopify, SumUp, ZUGFeRD und XRechnung sind Bezeichnungen ihrer jeweiligen Inhaber. Dieses Projekt ist mit ihnen nicht verbunden.
+Amazon, DATEV, Epson, Fakturama, fiskaly, Lexware, Rechly, sevdesk, Shopify, SumUp, ZUGFeRD und XRechnung sind Bezeichnungen ihrer jeweiligen Inhaber. Dieses Projekt ist mit ihnen nicht verbunden.
 
 Powered by [Ubden®](https://www.ubden.com/)
