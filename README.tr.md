@@ -58,6 +58,7 @@ Kaynaklar: Fakturama ([özellikler](https://www.fakturama.info/), [indirme sayfa
 | | |
 |---|---|
 | ![Açık alacaklar ve ciro özeti](docs/images/tr-home.png)<br>**Genel bakış:** açık ve geciken alacaklar, ciro | ![Gelen e-faturada içerik hatası uyarısı](docs/images/tr-pruefung.png)<br>**Gelen fatura:** okunur hâlde, hatası açıklanmış |
+| ![Banka hesapları, PayPal ve kasa defteri, bakiyeleriyle](docs/images/tr-konten.png)<br>**Banka ve kasa:** bütün hesaplar ve bakiyeleri | ![KDV ön beyanı: tutar, son gün ve ELSTER dosyası](docs/images/tr-ustva.png)<br>**KDV ön beyanı:** tutar, son gün, ELSTER dosyası |
 | ![Hesap hareketleri ve program önerileri](docs/images/tr-banka.png)<br>**Banka:** program eşleşmeyi önerir, siz onaylarsınız | ![Çalışma süreleri, sayaç ve faturalanmamış tutar](docs/images/tr-sure.png)<br>**Çalışma süresi:** sayaçtan faturaya |
 | ![Etiket tasarımı ve A4 kâğıdın önizlemesi](docs/images/tr-etiket.png)<br>**Etiketler:** barkod, fiyat, yarım kâğıda devam | ![Online mağaza siparişleri, fatura için hazır](docs/images/de-shops.png)<br>**Online mağazalar:** tek tıkla bütün faturalar (Almanca ekran) |
 

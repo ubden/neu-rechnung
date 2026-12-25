@@ -58,6 +58,7 @@ Quellen: Fakturama ([Funktionen](https://www.fakturama.info/), [Download](https:
 | | |
 |---|---|
 | ![Übersicht mit offenen Posten und Umsatz](docs/images/de-home.png)<br>**Übersicht:** offene Posten, Überfälliges, Umsatz | ![Empfangene E-Rechnung mit gefundenem Inhaltsfehler](docs/images/de-pruefung.png)<br>**Eingang:** E-Rechnung lesbar, Fehler erklärt |
+| ![Bankkonten, PayPal und Kassenbuch mit Saldo und offenen Umsätzen](docs/images/de-konten.png)<br>**Bank und Kasse:** alle Konten mit Saldo | ![Umsatzsteuer-Voranmeldung mit Betrag, Frist und Datei für ELSTER](docs/images/de-ustva.png)<br>**Umsatzsteuer:** Betrag, Frist, Datei für ELSTER |
 | ![Einnahmen und Ausgaben je Monat und nach Zeilen der Anlage EÜR](docs/images/de-gewinn.png)<br>**EÜR:** nach den Zeilen der Anlage | ![Aufmaß mit Räumen, Positionen und dem Blatt für den Kunden](docs/images/de-aufmass.png)<br>**Aufmaß:** Räume messen, abrechnen |
 | ![Schnellverkauf mit Warenkorb und Zahlung per Karte oder GiroCode](docs/images/de-verkauf.png)<br>**Schnellverkauf:** scannen, kassieren | ![Bestellungen aus den Onlineshops, fertig für die Rechnung](docs/images/de-shops.png)<br>**Onlineshops:** ein Klick, alle Rechnungen |
 | ![Kasse mit Bestand, Belegen und Tagesabschluss](docs/images/de-kasse.png)<br>**Kasse:** Bestand, Belege, Tagesabschluss | ![Kartengerät, Kassenlade, TSE und Drucker an einer Stelle](docs/images/de-geraete.png)<br>**Geräte:** einmal verbinden, fertig |

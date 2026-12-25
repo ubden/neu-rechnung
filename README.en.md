@@ -58,6 +58,7 @@ Sources (in German): Fakturama ([features](https://www.fakturama.info/), [downlo
 | | |
 |---|---|
 | ![Overview with open items and revenue](docs/images/en-home.png)<br>**Overview:** open items, overdue amounts, revenue | ![Received e-invoice with a content error explained](docs/images/en-pruefung.png)<br>**Incoming:** readable e-invoice, errors explained |
+| ![Bank accounts, PayPal and cash book with their balances](docs/images/en-konten.png)<br>**Bank and cash:** all accounts with their balance | ![Advance VAT return with amount, deadline and file for ELSTER](docs/images/en-ustva.png)<br>**VAT return:** amount, deadline, file for ELSTER |
 | ![Income and expenses per month and by line of the official form](docs/images/en-profit.png)<br>**Income and expenses:** in the order of the official form | ![Orders from the online shops, ready to invoice](docs/images/de-shops.png)<br>**Online shops:** one click, all invoices (German screen) |
 
 All companies and people in the pictures are invented.
