@@ -1,0 +1,57 @@
+# Installiert eine veröffentlichte Version auf frischen Rechnern, startet sie und wartet auf das Update von GitHub. Von Hand nach jedem Release starten.
+name: Installierte Fassung
+on:
+  workflow_dispatch:
+    inputs:
+      from: { description: 'Version, die installiert wird, etwa 0.2.0', required: true, type: string }
+permissions: { contents: read }
+jobs:
+  run:
+    name: ${{ matrix.os }} ${{ matrix.how }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, how: restart, file: '*.exe' }
+          - { os: windows-latest, how: quit, file: '*.exe' }
+          - { os: ubuntu-latest, how: restart, file: '*.AppImage' }
+          - { os: macos-latest, how: notify, file: '*-arm64.dmg' }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    defaults: { run: { shell: bash } }
+    env: { GH_TOKEN: '${{ github.token }}', FROM: '${{ inputs.from }}' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24 }
+      - name: Laden und Prüfsumme vergleichen
+        run: |
+          mkdir setup && cd setup
+          gh release download "v$FROM" -p '${{ matrix.file }}' -p SHA256SUMS.txt
+          node -e 'const fs=require("fs"),c=require("crypto");const s=fs.readFileSync("SHA256SUMS.txt","utf8");for(const f of fs.readdirSync(".").filter(x=>x!=="SHA256SUMS.txt")){const h=c.createHash("sha256").update(fs.readFileSync(f)).digest("hex");if(!s.includes(h+"  "+f))throw new Error(f);console.log("stimmt",f)}'
+          echo "TO=$(gh release view --json tagName --jq '.tagName[1:]')" >> "$GITHUB_ENV"
+      - name: Installieren (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Start-Process -Wait -FilePath (Get-Item setup\*.exe).FullName -ArgumentList '/S'
+          $exe = "$env:LOCALAPPDATA\Programs\neu-rechnung\Neu-Rechnung.exe"; (Get-Item $exe).VersionInfo.ProductVersion
+          "EXE=$exe" >> $env:GITHUB_ENV
+      - name: Installieren (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libfuse2t64 > /dev/null
+          mkdir -p "$HOME/programm" && cp setup/*.AppImage "$HOME/programm/" && chmod +x "$HOME"/programm/*.AppImage
+          echo "EXE=$(ls "$HOME"/programm/*.AppImage)" >> "$GITHUB_ENV"
+      - name: Installieren (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -nobrowse -mountpoint /tmp/dmg setup/*.dmg | tail -1
+          cp -R /tmp/dmg/Neu-Rechnung.app /Applications/ && hdiutil detach /tmp/dmg
+          codesign --verify --deep --strict --verbose=2 /Applications/Neu-Rechnung.app
+          echo 'EXE=/Applications/Neu-Rechnung.app/Contents/MacOS/Neu-Rechnung' >> "$GITHUB_ENV"
+      - name: Starten, aktualisieren, vergleichen
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a -s "-screen 0 1360x850x24"' || '' }} node scripts/installed.mjs "$EXE" "$FROM" "$TO" ${{ matrix.how }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'bilder-${{ matrix.os }}-${{ matrix.how }}', path: bilder, if-no-files-found: ignore }
