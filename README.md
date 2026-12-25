@@ -44,6 +44,8 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 
 ![Kartengerät, Kassenlade, TSE und Drucker an einer Stelle](docs/images/de-geraete.png)
 
+![Bestellungen aus Shopify und Amazon, fertig für die Rechnung](docs/images/de-shops.png)
+
 ![Aufmaß mit Räumen, Positionen und dem Blatt für den Kunden](docs/images/de-aufmass.png)
 
 ## Installieren
