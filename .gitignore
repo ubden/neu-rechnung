@@ -5,3 +5,8 @@ build/xsl/
 release/
 .dev-data/
 *.log
+
+# Einstellungen der eigenen Entwicklungsumgebung
+.claude/
+.vscode/
+.idea/
