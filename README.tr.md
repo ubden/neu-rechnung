@@ -201,7 +201,7 @@ Programa güvenmeden önce bu maddeleri okuyun.
 - **Shopify ve Amazon şimdiye kadar yalnızca taklitlerle denendi, gerçek hesapla değil.** Az sayıda siparişle başlayın ve “Faturaları kendiliğinden kes” seçeneğini önce kapalı bırakın.
 - DATEV dosyası, yayımlanmış biçim tanımına (EXTF 700) göre üretilir. Kestiğiniz faturaları içerir; § 14 Abs. 2 UStG Gutschrift belgeleri ve gelen faturalar içinde yoktur. İlk gerçek kullanımdan önce mali müşavirinizle deneme aktarımı yapın.
 - Tek kullanıcı ve tek bilgisayar içindir. Çok kullanıcılı çalışma yoktur.
-- macOS ve Linux sürümleri otomatik üretilir, ama henüz az denendi.
+- Her sürüm macOS ve Linux’ta otomatik olarak kurulur, açılır ve bir e-faturayla denenir. Günlük kullanımda ise oralarda henüz az denendi.
 
 <details>
 <summary>Diğer sınırların tamamı</summary>

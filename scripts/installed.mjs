@@ -20,6 +20,7 @@ const running = () => {
   if (win) return /Neu-Rechnung\.exe/.test(execFileSync('tasklist', ['/FI', 'IMAGENAME eq Neu-Rechnung.exe', '/NH'], { encoding: 'utf8' }))
   try { return execFileSync('pgrep', ['-f', process.platform === 'linux' ? '/tmp/\\.mount_Neu.*neu-rechnung' : 'Neu-Rechnung.app/Contents/MacOS'], { encoding: 'utf8' }).trim().length > 0 } catch { return false }
 }
+// Unter macOS bleibt ein Programm ohne Fenster offen, dort wird es beendet.
 const stop = async () => {
   try { if (win) execFileSync('taskkill', ['/IM', 'Neu-Rechnung.exe']); else execFileSync('pkill', ['-TERM', '-f', process.platform === 'linux' ? '\\.mount_Neu' : 'Neu-Rechnung.app/Contents/MacOS']) } catch { /* schon beendet */ }
   await until(() => !running(), 30, 'Programm beenden')
@@ -67,7 +68,7 @@ const found = await until(async () => {
 }, 300, 'Update laden')
 await a.run("setTimeout(() => { location.hash = '#/settings/about'; location.reload() }, 50)"); await wait(2500); await a.shot('3-update')
 
-if (from === to) { need(found.state === 'current', 'Das Programm hat die neueste Version'); await a.close(); await until(() => !running(), 60, 'Programm beenden'); say('FERTIG'); process.exit(0) }
+if (from === to) { need(found.state === 'current', 'Das Programm hat die neueste Version'); if (process.platform === 'darwin') await stop(); else { await a.close(); await until(() => !running(), 60, 'Programm beenden') } say('FERTIG'); process.exit(0) }
 need(found.version === to, `Version ${to} gefunden`)
 if (how === 'notify') { need(found.mode === 'notify', 'macOS weist nur hin'); await stop(); say('FERTIG'); process.exit(0) }
 

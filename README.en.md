@@ -163,7 +163,7 @@ Please read these points before you rely on the app.
 - **Shopify and Amazon have only been tested against simulations, not real accounts.** Start with a few orders and leave “Write invoices automatically” switched off at first.
 - The DATEV export contains outgoing invoices, not self-billing or incoming ones. Do a test import with your tax adviser before you rely on it.
 - One user, one computer.
-- macOS and Linux builds are produced automatically but have had little testing.
+- On macOS and Linux, every version is installed, started and checked with an e-invoice automatically. It has seen little everyday use there so far.
 
 <details>
 <summary>All other limits in detail</summary>

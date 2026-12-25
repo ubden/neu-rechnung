@@ -202,7 +202,7 @@ Lesen Sie diese Punkte, bevor Sie sich auf das Programm verlassen.
 - **Shopify und Amazon sind bisher nur mit Nachbauten geprüft, nicht mit echten Konten.** Beginnen Sie mit wenigen Bestellungen und lassen Sie „Rechnungen von selbst schreiben“ zuerst ausgeschaltet.
 - Der DATEV-Export folgt der veröffentlichten Formatbeschreibung (EXTF 700). Er enthält Ausgangsrechnungen, aber keine Gutschriften nach § 14 Abs. 2 UStG und keine Eingangsrechnungen. Machen Sie vor dem ersten echten Einsatz einen Probeimport mit Ihrer Kanzlei.
 - Ein Benutzer, ein Rechner. Mehrplatzbetrieb gibt es nicht.
-- macOS und Linux werden automatisch gebaut, sind aber noch wenig erprobt.
+- Unter macOS und Linux wird jede Version automatisch installiert, gestartet und mit einer E-Rechnung geprüft. Im Alltag ist sie dort noch wenig erprobt.
 
 <details>
 <summary>Alle weiteren Grenzen im Einzelnen</summary>

@@ -65,6 +65,7 @@ Put the new KoSIT release in its own folder under `resources/rules`, update the 
 1. Raise the version in `package.json`, `package-lock.json` and `src/service/app.ts`, and describe the changes in `CHANGELOG.md`. Users read this text when they click "What's new".
 2. Push a tag such as `v0.2.0`. GitHub Actions builds the installers and creates a draft release. It stops if the tag and the version differ.
 3. Install the files from the draft and try them, then publish the release. From that moment every installed copy finds the new version within half a day.
+4. Run the workflow “Installierte Fassung” with the previous version. It installs that version on clean Windows, macOS and Linux machines, waits for the update from GitHub and checks that company, settings and invoices are unchanged.
 
 Never replace the files of a published release. The checksums in `latest.yml` belong to exactly these files, so publish a new version instead.
 
