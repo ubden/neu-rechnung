@@ -41,7 +41,7 @@ To try the cash register without a contract, start the simulated TSE with `node 
 | `src/tse` | security module of the cash register (fiskaly, Epson) |
 | `src/shops` | orders from Shopify and Amazon, reading and tax rules (`order.ts`) |
 | `src/devices` | card terminals (ZVT, SumUp), device search, raw data to printers |
-| `src/main`, `src/preload` | Electron |
+| `src/main`, `src/preload` | Electron, updates (`update.ts`) |
 | `src/ui` | React interface, texts in `i18n/messages.ts` and `i18n/en.ts` |
 | `resources/rules` | official KoSIT and CEN files, unchanged |
 
@@ -54,7 +54,7 @@ To try the cash register without a contract, start the simulated TSE with `node 
 - **Shop orders** become an invoice only if nothing is unclear. Every doubt gets a reason in `judge()` (`src/shops/order.ts`) and is shown to the user. One order never leads to two invoices.
 - **Invoice output** must pass the matrix tests. Please also run the samples through the official [KoSIT validator](https://github.com/itplr-kosit/validator): `SAMPLES_DIR=/tmp/samples npm test` writes them.
 - **Finalised documents** must stay unchangeable. Database changes need a migration that keeps old data readable.
-- **No network calls** other than to services and devices the user has connected.
+- **No network calls** other than to services and devices the user has connected. The only exception is the update check in `src/main/update.ts`.
 
 ## New official rules
 
@@ -62,4 +62,10 @@ Put the new KoSIT release in its own folder under `resources/rules`, update the 
 
 ## Releases
 
-Raise the version in `package.json` and push a tag such as `v0.1.0`. GitHub Actions builds the installers and creates a draft release for a person to check and publish.
+1. Raise the version in `package.json`, `package-lock.json` and `src/service/app.ts`, and describe the changes in `CHANGELOG.md`. Users read this text when they click "What's new".
+2. Push a tag such as `v0.2.0`. GitHub Actions builds the installers and creates a draft release. It stops if the tag and the version differ.
+3. Install the files from the draft and try them, then publish the release. From that moment every installed copy finds the new version within half a day.
+
+Never replace the files of a published release. The checksums in `latest.yml` belong to exactly these files, so publish a new version instead.
+
+To try an update without GitHub, serve a folder with `latest.yml` and the new installer on this computer and start the installed app with `--daten=/path/to/folder --update=5189` (the port of that server).

@@ -13,6 +13,7 @@ import type { Go } from '../app.tsx'
 import { CloudRestore, CloudSection } from './cloud.tsx'
 import { DevicesTab } from './devices.tsx'
 import { ShopsTab } from './shops.tsx'
+import { UpdateSection } from '../update.tsx'
 
 const TABS = ['company', 'modules', 'docs', 'mail', 'devices', 'shops', 'look', 'backup', 'about'] as const
 type Tab = (typeof TABS)[number]
@@ -92,6 +93,7 @@ function AboutTab({ state }: { state: AppState }) {
   const info = `Neu-Rechnung ${state.version}\r\n${data?.system ?? ''}\r\n${data?.rules ?? ''}`, copy = (v: string) => void run(async () => { await navigator.clipboard.writeText(v); toast.ok(t('ti_copied')) })
   return <div>
     <div className="about"><Logo size={52} /><div><h2>Neu-Rechnung</h2><p>{t('ab_version')} {state.version}</p><p className="muted"><Powered /></p></div></div>
+    <UpdateSection />
     <section className="set"><header><h2>{t('ab_help')}</h2><p>{t('ab_help_h')}</p></header><div className="contact">
       <div><span>{t('ab_web')}</span><button type="button" className="link" onClick={() => void run(() => api.openExternal(WEBSITE))}>www.ubden.com</button></div>
       <div><span>{t('ab_mail')}</span><button type="button" className="link" onClick={() => void run(() => api.openExternal(supportMail(`Neu-Rechnung ${state.version}`, info)))}>{SUPPORT}</button><IconButton icon={Copy} label={t('ab_copy_mail')} onClick={() => copy(SUPPORT)} /></div>

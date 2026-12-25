@@ -2,6 +2,8 @@
 
 **Deutsch** | [Türkçe](README.tr.md) | [English](README.en.md)
 
+[![Tests](https://github.com/ubden/neu-rechnung/actions/workflows/test.yml/badge.svg)](https://github.com/ubden/neu-rechnung/actions/workflows/test.yml) [![Version](https://img.shields.io/github/v/release/ubden/neu-rechnung)](https://github.com/ubden/neu-rechnung/releases/latest)
+
 E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und auf dem eigenen Rechner, ohne Konto. Oberfläche auf Deutsch, in den Einstellungen auch Englisch und Türkisch.
 
 ![Rechnung schreiben, rechts entsteht das PDF](docs/images/de-editor.png)
@@ -50,11 +52,13 @@ E-Rechnungen schreiben, prüfen, senden und empfangen. Kostenlos, quelloffen und
 
 ## Installieren
 
-1. Unter [Releases](../../releases) die Datei für das eigene System laden: Windows `.exe`, macOS `.dmg`, Linux `.AppImage`.
+1. Unter [Releases](https://github.com/ubden/neu-rechnung/releases/latest) die Datei für das eigene System laden: Windows `.exe`, macOS `.dmg`, Linux `.AppImage`.
 2. Unter Windows doppelklicken: Das Programm installiert sich ohne Rückfragen und ohne Administratorrechte und startet dann von selbst.
 3. Beim ersten Start Firmendaten, Steuernummer und Bankverbindung eintragen. Danach ist die erste Rechnung schreibbar.
 
-Weitere Programme wie Java, Docker oder eine Datenbank sind nicht nötig. Für eine neue Version einfach die neue Datei öffnen. Beim Aktualisieren und beim Deinstallieren bleiben die Rechnungen erhalten, unter Windows im Ordner `%APPDATA%\Neu-Rechnung`.
+Weitere Programme wie Java, Docker oder eine Datenbank sind nicht nötig. Beim Aktualisieren und beim Deinstallieren bleiben die Rechnungen erhalten, unter Windows im Ordner `%APPDATA%\Neu-Rechnung`.
+
+**Updates kommen von selbst.** Das Programm sieht bei GitHub nach, lädt eine neue Version im Hintergrund und installiert sie, wenn Sie es beenden. Wer nicht warten will, klickt links unten auf „Jetzt neu starten“. Abschalten lässt sich das unter Einstellungen → Über. Unter macOS weist das Programm nur auf die neue Version hin, weil Apple für die Installation ein gekauftes Zertifikat verlangt.
 
 > Die Installationsdateien sind noch nicht mit einem gekauften Zertifikat signiert. Windows zeigt deshalb „Der Computer wurde durch Windows geschützt“ (Weitere Informationen → Trotzdem ausführen), macOS verlangt eine Freigabe unter Systemeinstellungen → Datenschutz & Sicherheit. Zu jeder Version liegt eine `SHA256SUMS.txt` bei, mit der sich die Datei vergleichen lässt.
 
@@ -96,10 +100,12 @@ Alles liegt in einem Ordner auf dem eigenen Rechner:
 | macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
 | Linux | `~/.config/Neu-Rechnung/Daten` |
 
-- Keine Telemetrie. Verbindungen gehen nur zum eigenen Mailserver und, falls eingeschaltet, zum eigenen Cloud-Speicher, zur TSE der Kasse, zum Kartengerät und zu Shopify oder Amazon. Geräte im eigenen Netz sucht das Programm nur auf Knopfdruck.
+- Keine Telemetrie. Verbindungen gehen nur zum eigenen Mailserver und, falls eingeschaltet, zum eigenen Cloud-Speicher, zur TSE der Kasse, zum Kartengerät und zu Shopify oder Amazon. Dazu kommt zweimal am Tag die Frage nach einer neuen Version bei GitHub. Sie enthält keine Kennung und keine Ihrer Daten und lässt sich abschalten. Geräte im eigenen Netz sucht das Programm nur auf Knopfdruck.
 - Mail-Passwörter und Zugänge zu Diensten verschlüsselt das Betriebssystem. Sie gelten nur auf diesem Rechner und müssen nach einem Umzug neu eingegeben werden.
 - Festgeschriebene Belege, Zahlungen und empfangene Dateien sind gegen Ändern und Löschen gesperrt. Ein verkettetes Protokoll macht Eingriffe in die Datenbank erkennbar.
 - **Die Sicherung ist Ihre Aufgabe.** Unter Einstellungen → Sicherung einen Ordner auf einem zweiten Laufwerk wählen, dann entsteht täglich eine Kopie. Oder dort „In der Cloud sichern“ einrichten: Die Daten werden vor dem Hochladen mit AES-256 verschlüsselt, der Schlüssel bleibt bei Ihnen. Ohne die Rettungsdatei kann niemand die Sicherung öffnen, bewahren Sie sie deshalb getrennt vom Rechner auf.
+
+- Stellt eine neue Version die Datenbank um, bleibt der alte Stand 30 Tage im Ordner `Vor dem Update` liegen.
 
 Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md) liegt bei.
 

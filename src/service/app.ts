@@ -37,7 +37,7 @@ import { formatNumber, sequenceKey, validFormat } from './numbering.ts'
 import type { AppState, CheckResult, Contact, DocDetail, DocSummary, PayStatus, Prefs, Product } from './types.ts'
 import { safeName } from './zip.ts'
 
-export const VERSION = '0.1.0'
+export const VERSION = '0.2.0'
 export interface Secrets { encrypt(s: string): Promise<string>; decrypt(s: string): Promise<string> }
 export interface AppOptions {
   dataDir: string; fontsDir: string; secrets: Secrets
@@ -68,6 +68,9 @@ export class App {
     this.opt = opt
     mkdirSync(opt.dataDir, { recursive: true })
     this.db = new Db(join(opt.dataDir, 'neu-rechnung.db'))
+    // Updates kommen von selbst. Das Protokoll hält deshalb fest, ab wann welche Version im Einsatz war.
+    const from = this.setting<string>('version') ?? null
+    if (from !== VERSION && this.setting('company')) this.db.tx(() => { this.db.audit('version', 'program', null, { from, to: VERSION }); this.setSetting('version', VERSION) })
   }
   close(): void { tillForget(this); this.db.raw.close() }
 

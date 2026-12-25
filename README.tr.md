@@ -2,6 +2,8 @@
 
 [Deutsch](README.md) | **Türkçe** | [English](README.en.md)
 
+[![Tests](https://github.com/ubden/neu-rechnung/actions/workflows/test.yml/badge.svg)](https://github.com/ubden/neu-rechnung/actions/workflows/test.yml) [![Version](https://img.shields.io/github/v/release/ubden/neu-rechnung)](https://github.com/ubden/neu-rechnung/releases/latest)
+
 Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz, açık kaynak ve kendi bilgisayarınızda çalışır; hesap açmak gerekmez. Arayüz Almanca; ayarlardan İngilizce ve Türkçe seçilebilir.
 
 ![Fatura yazılırken PDF sağda oluşur](docs/images/tr-editor.png)
@@ -44,11 +46,13 @@ Almanya için e-fatura kesme, doğrulama, gönderme ve alma programı. Ücretsiz
 
 ## Kurulum
 
-1. [Releases](../../releases) sayfasından sisteminize uygun dosyayı indirin: Windows `.exe`, macOS `.dmg`, Linux `.AppImage`.
+1. [Releases](https://github.com/ubden/neu-rechnung/releases/latest) sayfasından sisteminize uygun dosyayı indirin: Windows `.exe`, macOS `.dmg`, Linux `.AppImage`.
 2. Windows'ta dosyaya çift tıklayın: program soru sormadan, yönetici yetkisi istemeden kurulur ve kendiliğinden açılır.
 3. İlk açılışta firma bilgilerinizi, vergi numaranızı ve banka bilgilerinizi girin. Ardından ilk faturanızı kesebilirsiniz.
 
-Java, Docker veya ayrı bir veritabanı kurmanız gerekmez. Yeni sürüm için yeni dosyayı açmanız yeterli. Güncellemede ve kaldırmada faturalarınız silinmez; Windows'ta `%APPDATA%\Neu-Rechnung` klasöründe durur.
+Java, Docker veya ayrı bir veritabanı kurmanız gerekmez. Güncellemede ve kaldırmada faturalarınız silinmez; Windows'ta `%APPDATA%\Neu-Rechnung` klasöründe durur.
+
+**Güncellemeler kendiliğinden gelir.** Program GitHub’a bakar, yeni sürümü arka planda indirir ve siz programdan çıkınca kurar. Beklemek istemezseniz sol alttaki “Şimdi yeniden başlat” düğmesine basın. Ayarlar → Hakkında bölümünden kapatabilirsiniz. macOS’ta program yalnızca yeni sürümü haber verir, çünkü Apple kendi kendine kurulum için satın alınmış bir sertifika ister.
 
 > Kurulum dosyaları henüz satın alınmış bir sertifikayla imzalı değil. Bu yüzden Windows "Bilgisayarınız Windows tarafından korundu" uyarısı verir (Ek bilgi → Yine de çalıştır). macOS'ta Sistem Ayarları → Gizlilik ve Güvenlik bölümünden izin vermeniz gerekir. Her sürümde, indirdiğiniz dosyayı karşılaştırabileceğiniz bir `SHA256SUMS.txt` bulunur.
 

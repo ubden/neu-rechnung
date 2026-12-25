@@ -38,7 +38,9 @@ It covers standard, partial, prepayment, final, cancellation, correction, credit
 
 ## Install
 
-Download the file for your system from [Releases](../../releases): Windows `.exe`, macOS `.dmg`, Linux `.AppImage`. On Windows, a double-click installs the app without questions or administrator rights and then starts it. Nothing else is needed, no Java, Docker or database. Updating or uninstalling keeps your invoices, on Windows in `%APPDATA%\Neu-Rechnung`. The files are not signed with a purchased certificate yet, so Windows and macOS show a warning. Each release has a `SHA256SUMS.txt`.
+Download the file for your system from [Releases](https://github.com/ubden/neu-rechnung/releases/latest): Windows `.exe`, macOS `.dmg`, Linux `.AppImage`. On Windows, a double-click installs the app without questions or administrator rights and then starts it. Nothing else is needed, no Java, Docker or database. Updating or uninstalling keeps your invoices, on Windows in `%APPDATA%\Neu-Rechnung`. The files are not signed with a purchased certificate yet, so Windows and macOS show a warning. Each release has a `SHA256SUMS.txt`.
+
+**Updates install themselves.** The app looks for a new version on GitHub, downloads it in the background and installs it when you quit, or right away with “Restart now” at the bottom left. You can switch this off under Settings → About. On macOS the app only tells you about a new version, because Apple requires a purchased certificate for self-installing updates.
 
 ## Validation
 
@@ -50,7 +52,7 @@ The app runs the official KoSIT rules for XRechnung 3.0.2 (2026-08-31), the EN 1
 
 ## Data and privacy
 
-All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Windows). There is no telemetry, and the app connects only to your own mail server and, if you switch them on, to your own cloud storage, the TSE of the cash register, the card terminal, and Shopify or Amazon. It searches your network for devices only when you click the button. The operating system encrypts mail passwords. Finalised documents are locked against changes, and a hash-chained log makes tampering detectable. Backups are up to you: choose a folder under Settings and the app makes a daily copy, or set up the cloud backup there. It is encrypted with AES-256 before upload, and only your recovery file can open it.
+All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Windows). There is no telemetry, and the app connects only to your own mail server and, if you switch them on, to your own cloud storage, the TSE of the cash register, the card terminal, and Shopify or Amazon. Twice a day it asks GitHub for a new version; the request contains no identifier and none of your data, and you can switch it off. It searches your network for devices only when you click the button. The operating system encrypts mail passwords. Finalised documents are locked against changes, and a hash-chained log makes tampering detectable. If a new version converts the database, the old state stays in the folder `Vor dem Update` for 30 days. Backups are up to you: choose a folder under Settings and the app makes a daily copy, or set up the cloud backup there. It is encrypted with AES-256 before upload, and only your recovery file can open it.
 
 ## Limits
 

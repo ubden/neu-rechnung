@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Sicherheitslücke melden / Güvenlik açığı bildir / Report a vulnerability
+    url: https://github.com/ubden/neu-rechnung/security/advisories/new
+    about: Bitte nicht öffentlich. / Lütfen herkese açık yazmayın. / Please not in public.

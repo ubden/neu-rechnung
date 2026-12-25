@@ -131,7 +131,13 @@ Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die
 8. Kundendaten von Bestellungen ohne Rechnung entfernt das Programm nach 30 Tagen. [Verträge zur Auftragsverarbeitung und das Verzeichnis der Verarbeitungstätigkeiten mit der Datenschutzberatung klären.]
 9. Auszahlungen und Gebühren von [Shopify / Amazon] gleicht [Person] [monatlich] mit den Rechnungen und dem Bankkonto ab.
 
-## 15. Änderungen
+## 15. Programmversionen
+
+- Neue Versionen lädt das Programm von der Projektseite bei GitHub und installiert sie beim Beenden. [Falls abgeschaltet: Neue Versionen installiert Person nach Prüfung der Hinweise zur Version.]
+- Das Protokoll hält fest, ab wann welche Version im Einsatz war. Was sich geändert hat, steht bei jeder Version unter https://github.com/ubden/neu-rechnung/releases.
+- Stellt eine neue Version die Datenbank um, legt das Programm vorher eine Kopie an und löscht sie nach 30 Tagen. Sie ersetzt keine Sicherung nach Abschnitt 9.
+
+## 16. Änderungen
 
 | Datum | Version | Änderung | Name |
 |---|---|---|---|

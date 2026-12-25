@@ -1,6 +1,6 @@
 /** Hauptprozess: Fenster, Dialoge, Schlüsselspeicher und die Brücke zum Dienst. */
-import { appendFileSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { extname, join, normalize, sep } from 'node:path'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, extname, join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, screen, session, shell, type FileFilter, type MenuItemConstructorOptions } from 'electron'
 import { AppError } from '../core/errors.ts'
@@ -10,6 +10,7 @@ import { cloudAuto } from '../service/cloud.ts'
 import type { AppOptions } from '../service/app.ts'
 import { Companies } from '../service/companies.ts'
 import { ValidatorClient } from '../validation/client.ts'
+import { cleanUp, Updates, type Engine } from './update.ts'
 
 const ORIGIN = 'neu://app/'
 const arg = (name: string) => app.commandLine.getSwitchValue(name) || undefined
@@ -22,6 +23,8 @@ const tseUrl = /^http:\/\/127\.0\.0\.1:\d+$/.exec(arg('tse') ?? '')?.[0]
 const devices = arg('geraete') ? Object.fromEntries(arg('geraete')!.split(',').flatMap((x): [string, unknown][] => { const m = /^(zvt|epson|sumup):(\d{1,5})$/.exec(x); return m ? [[m[1], m[1] === 'sumup' ? `http://127.0.0.1:${m[2]}` : [Number(m[2])]]] : [] }).concat([['lan', false]])) as AppOptions['devices'] : undefined
 // Nachgebaute Onlineshops auf diesem Rechner, nur zum Testen: --shops=shopify:5190,amazon:5191
 const shops = arg('shops') ? Object.fromEntries(arg('shops')!.split(',').flatMap((x) => { const m = /^(shopify|amazon):(\d{1,5})$/.exec(x); return m ? [[m[1], `http://127.0.0.1:${m[2]}`]] : [] })) as AppOptions['shops'] : undefined
+// Nachgebaute Quelle für Updates auf diesem Rechner, nur zum Testen und nur mit eigenem Datenordner: --update=5189
+const updateUrl = custom && /^\d{1,5}$/.test(arg('update') ?? '') ? `http://127.0.0.1:${arg('update')}/` : undefined
 // Datumsfelder zeigen so überall TT.MM.JJJJ. Das passt für Deutsch und Türkisch.
 app.commandLine.appendSwitch('lang', 'de')
 protocol.registerSchemesAsPrivileged([{ scheme: 'neu', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
@@ -38,7 +41,7 @@ const log = (e: unknown) => {
 process.on('uncaughtException', log)
 process.on('unhandledRejection', log)
 
-let win: BrowserWindow | undefined, service: Companies | undefined
+let win: BrowserWindow | undefined, service: Companies | undefined, updater: Updates | undefined
 const L = (de: string, tr: string, en: string) => { try { const l = service?.app.prefs().uiLanguage; return l === 'tr' ? tr : l === 'en' ? en : de } catch { return de } }
 
 const secrets = {
@@ -91,6 +94,31 @@ const host: Host = {
   pickDir: async () => { const r = await dialog.showOpenDialog(win!, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0] },
   openExternal: (url) => shell.openExternal(url),
   showFolder: async (p) => { await shell.openPath(p) },
+}
+/**
+ * Selbst installieren kann sich nur das eingerichtete Programm unter Windows und das AppImage. Eine entpackte Kopie würde sonst das Programm überschreiben,
+ * das auf dem Rechner installiert ist. macOS verlangt dafür eine gekaufte Signatur. Dort weist das Programm nur auf die neue Version hin.
+ */
+function updates(): Updates {
+  const config = join(process.resourcesPath, 'app-update.yml'), setup = process.platform === 'win32' ? existsSync(join(dirname(process.execPath), `Uninstall ${app.getName()}.exe`)) : process.platform === 'linux' && !!process.env.APPIMAGE
+  if (app.isPackaged && setup) setTimeout(() => {
+    const name = /^updaterCacheDirName:\s*'?([\w-]+)/m.exec(readFileSync(config, 'utf8'))?.[1], base = process.platform === 'win32' ? process.env.LOCALAPPDATA : process.env.XDG_CACHE_HOME ?? join(app.getPath('home'), '.cache')
+    if (name && base) cleanUp(join(base, name), app.getVersion())
+  }, 15_000).unref()
+  return new Updates({
+    mode: !app.isPackaged || !existsSync(config) ? 'none' : setup ? 'auto' : 'notify',
+    // Nach dem Neustart fehlt der eigene Datenordner. Dann startet lieber der Nutzer selbst.
+    restart: !custom, version: app.getVersion(), file: join(app.getPath('userData'), 'update.json'), log,
+    quit: () => app.quit(),
+    engine: async () => {
+      const { default: { autoUpdater: u } } = await import('electron-updater')
+      u.logger = null; u.disableDifferentialDownload = true
+      // electron-updater schickt sonst eine dauerhafte Kennung mit.
+      u.requestHeaders = { 'x-user-staging-id': '' }
+      if (updateUrl) u.setFeedURL({ provider: 'generic', url: updateUrl })
+      return u as unknown as Engine
+    },
+  })
 }
 
 /** Liefert nur Dateien der eigenen Oberfläche aus. */
@@ -184,12 +212,13 @@ else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } })
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
   app.on('activate', () => { if (!win && service) open() })
-  app.on('will-quit', () => { try { service?.close() } catch { /* schon geschlossen */ } service = undefined })
+  app.on('will-quit', () => { try { service?.close() } catch { /* schon geschlossen */ } service = undefined; try { updater?.finish() } catch (e) { log(e) } })
   void app.whenReady().then(() => {
     app.setAppUserModelId('de.neurechnung.app')
     const validator = new ValidatorClient(pathToFileURL(join(here, 'validator.mjs')), { rulesDir: join(resources, 'rules'), sefDir })
     try {
       mkdirSync(dataDir, { recursive: true })
+      host.updates = updater = updates()
       service = new Companies({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets, tseUrl, devices, shops, fetch: (u, i) => session.fromPartition('cloud', { cache: false }).fetch(u, i) }, host)
     } catch (e) {
       log(e)
@@ -202,7 +231,7 @@ else {
     rmSync(printDir(), { recursive: true, force: true })
     menu(); lockDown(); serveUi(); bridge(); open()
     // Die Regeln laden erst, wenn das Fenster steht. So öffnet das Programm schneller.
-    win!.once('show', () => setTimeout(() => { validator.start(); backup(); setTimeout(cloud, 10_000) }, 400))
+    win!.once('show', () => setTimeout(() => { validator.start(); backup(); updater?.start(); setTimeout(cloud, 10_000) }, 400))
     setInterval(() => { backup(); cloud() }, 3 * 3600_000).unref()
   })
 }

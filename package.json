@@ -1,9 +1,15 @@
 {
   "name": "neu-rechnung",
   "productName": "Neu-Rechnung",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Lokale Open-Source-Software für E-Rechnungen in Deutschland (XRechnung, ZUGFeRD) – Deutsch und Türkisch",
   "license": "Apache-2.0",
+  "homepage": "https://github.com/ubden/neu-rechnung#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ubden/neu-rechnung.git"
+  },
+  "bugs": "https://github.com/ubden/neu-rechnung/issues",
   "author": {
     "name": "Ubden®",
     "email": "support@ubden.com",
@@ -30,6 +36,7 @@
   "dependencies": {
     "@cantoo/pdf-lib": "^2.11.1",
     "big.js": "^7.0.1",
+    "electron-updater": "^6.8.11",
     "fontkit": "^3.1.1",
     "imapflow": "^2.15.2",
     "koffi": "^3.5.1",

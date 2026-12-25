@@ -30,6 +30,7 @@ import { MeasurePage } from './pages/measure.tsx'
 import { TimerBar, TimesPage } from './pages/times.tsx'
 import { SettingsPage } from './pages/settings.tsx'
 import { ShopsPage } from './pages/shops.tsx'
+import { UpdateButton } from './update.tsx'
 
 export type Route = { page: 'home' | 'docs' | 'quotes' | 'doc' | 'inbox' | 'check' | 'bank' | 'expenses' | 'profit' | 'contacts' | 'products' | 'stock' | 'labels' | 'sale' | 'till' | 'time' | 'measure' | 'shops' | 'open' | 'recurring' | 'templates' | 'export' | 'settings'; id?: number; tab?: string }
 export type Go = (r: Route) => void
@@ -82,7 +83,7 @@ function Shell({ state, reload }: { state: AppState; reload: () => void }) {
       <div className="new"><Button kind="primary" icon={Plus} onClick={() => void create('invoice')} title="Ctrl+N">{t('new_invoice')}</Button><Button kind="ghost" small onClick={() => setPicker(true)}>{t('other_doc')}</Button></div>
       {state.timer && <TimerBar timer={state.timer} go={go} />}
       <nav>{nav.map((g) => <section key={g.h}><h2>{t(g.h)}</h2>{g.items.map((i) => <button key={i.page} type="button" className={cx(route.page === i.page && 'on')} aria-current={route.page === i.page ? 'page' : undefined} onClick={() => go({ page: i.page })}><i.icon size={17} aria-hidden />{t(i.label)}{!!i.count && <span className={cx('count', i.bad && 'bad')}>{i.count}</span>}</button>)}</section>)}</nav>
-      <button type="button" className="powered" title={t('ab_open')} onClick={() => go({ page: 'settings', tab: 'about' })}><Powered /></button>
+      <div className="side-foot"><UpdateButton version={state.version} onOpen={() => go({ page: 'settings', tab: 'about' })} /><button type="button" className="powered" title={t('ab_open')} onClick={() => go({ page: 'settings', tab: 'about' })}><Powered /></button></div>
     </aside>
     <div className="stage">{state.card && <PendingCard state={state} />}
     <main key={`${route.page}/${route.id ?? ''}`}>

@@ -16,5 +16,5 @@ body:
     validations: { required: true }
   - type: input
     id: version
-    attributes: { label: Version und System / Sürüm ve sistem / Version and system, placeholder: '0.1.0, Windows 11' }
+    attributes: { label: Version und System / Sürüm ve sistem / Version and system, placeholder: '0.2.0, Windows 11' }
     validations: { required: true }

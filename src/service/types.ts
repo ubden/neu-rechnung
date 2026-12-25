@@ -83,6 +83,11 @@ export interface IncomingDetail extends IncomingSummary { parsed: ParsedInvoice 
 export interface Recurring { id: number; name: string; interval: 'monthly' | 'quarterly' | 'halfyearly' | 'yearly'; anchor_day: number; next_date: string; end_date: string | null; active: number; data: DocData }
 /** Eine Firma im Programm. Jede hat ihre eigene Datenbank, eigene Einstellungen und eigene Sicherungen. */
 export interface CompanyInfo { id: string; name: string; active: boolean }
+/** Stand der Suche nach neuen Versionen, siehe main/update.ts */
+export interface UpdateState {
+  mode: 'auto' | 'notify' | 'none'; auto: boolean; /** Startet das Programm nach der Installation von selbst? */ restart: boolean; checked: string | null; /** Gerade aktualisiert, nur einmal gemeldet */ updated: boolean
+  state: 'idle' | 'checking' | 'current' | 'available' | 'loading' | 'ready' | 'error'; version?: string; percent?: number; error?: 'update_offline' | 'update_damaged' | 'update_failed'
+}
 export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; /** Bestellungen aus Onlineshops, bei denen etwas zu tun ist */ shopOpen: number; /** Shop, dessen Zugang erneuert werden muss */ shopFault: ShopId | null; /** Shop, dessen Rechnungen nicht hinausgehen */ shopHold: ShopId | null; timer: Timer | null; /** Kasse eingeschaltet: `setup` ohne TSE, `ready` betriebsbereit */ till: 'setup' | 'ready' | null; /** Angeschlossenes Kartengerät */ card: CardDevice['provider'] | null; companies: CompanyInfo[] }
 
 /** Verbindung zu einem Onlineshop */

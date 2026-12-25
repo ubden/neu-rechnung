@@ -1,0 +1,14 @@
+name: Wunsch / İstek / Feature request
+description: Etwas fehlt oder geht umständlich. / Bir şey eksik ya da zahmetli. / Something is missing or tedious.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: task
+    attributes: { label: Was möchten Sie erledigen? / Ne yapmak istiyorsunuz? / What do you want to get done? }
+    validations: { required: true }
+  - type: textarea
+    id: today
+    attributes: { label: Wie machen Sie es heute? / Bugün nasıl yapıyorsunuz? / How do you do it today? }
+  - type: input
+    id: trade
+    attributes: { label: Branche / Sektör / Trade, placeholder: 'Elektro, Einzelhandel, …' }

@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto'
+import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { AppError } from '../core/errors.ts'
 
@@ -203,6 +205,23 @@ const APP_ID = 0x4e527231 // "NRr1"
 export type Row = Record<string, string | number | null | Uint8Array>
 export const sha256 = (b: Uint8Array | string): string => createHash('sha256').update(b).digest('hex')
 
+const copies = (path: string) => join(dirname(path), 'Vor dem Update')
+/** Scheitert die Kopie, läuft die Umstellung trotzdem: Sie gelingt ganz oder gar nicht. */
+function keepCopy(raw: DatabaseSync, path: string, version: number): void {
+  try {
+    const dir = copies(path), file = join(dir, `neu-rechnung-v${version}-${new Date().toISOString().slice(0, 10)}.db`)
+    mkdirSync(dir, { recursive: true }); rmSync(file, { force: true })
+    raw.prepare('VACUUM INTO ?').run(file)
+  } catch { /* Platz fehlt oder der Ordner ist gesperrt */ }
+}
+/** Nach 30 Tagen braucht die Kopien niemand mehr. Länger dürfen Kundendaten von Amazon auch nicht liegen bleiben. */
+function dropCopies(path: string): void {
+  try {
+    const dir = copies(path); if (!existsSync(dir)) return
+    const limit = new Date(Date.now() - 30 * 86_400_000).toISOString().slice(0, 10)
+    for (const f of readdirSync(dir)) { const day = /^neu-rechnung-v\d+-(\d{4}-\d\d-\d\d)\.db$/.exec(f)?.[1]; if (day && day < limit) rmSync(join(dir, f)) }
+  } catch { /* beim nächsten Start wieder */ }
+}
 export class Db {
   raw: DatabaseSync
   path: string
@@ -212,6 +231,9 @@ export class Db {
     this.raw.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 4000;')
     const version = Number(this.get('PRAGMA user_version')!.user_version)
     if (version > MIGRATIONS.length) { this.raw.close(); throw new AppError('db_newer') }
+    // Vor jeder Umstellung bleibt eine Kopie des alten Stands liegen, falls die neue Version Ärger macht.
+    if (version > 0 && version < MIGRATIONS.length) keepCopy(this.raw, path, version)
+    dropCopies(path)
     for (let v = version; v < MIGRATIONS.length; v++) this.tx(() => { this.raw.exec(MIGRATIONS[v]); this.raw.exec(`PRAGMA user_version = ${v + 1}; PRAGMA application_id = ${APP_ID};`) })
   }
   all<T = Row>(sql: string, ...p: unknown[]): T[] { return this.raw.prepare(sql).all(...(p as never[])) as T[] }

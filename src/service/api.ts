@@ -39,7 +39,7 @@ import type { MeasureData } from '../core/measure.ts'
 import type { LabelDesign } from '../core/labels.ts'
 import { computeTotals } from '../core/calc.ts'
 import type { ShopId } from '../shops/order.ts'
-import type { BankCreate, BankItem, CardInput, EntryInput, MailSettings, Prefs, ProductRow, ShopInput, TillMove, TimeInput, Timer } from './types.ts'
+import type { BankCreate, BankItem, CardInput, EntryInput, MailSettings, Prefs, ProductRow, ShopInput, TillMove, TimeInput, Timer, UpdateState } from './types.ts'
 
 /** Was die Umgebung bereitstellt: Dateidialoge und das Öffnen von Links. */
 export interface Host {
@@ -53,10 +53,13 @@ export interface Host {
   printers(): Promise<PrinterInfo[]>
   /** Druckt ein PDF in Originalgröße. Ohne Drucker fragt das Betriebssystem. `false` heißt: abgebrochen. Maße in Millimetern. */
   print(bytes: Uint8Array, o: { printer?: string; width: number; height: number }): Promise<boolean>
+  /** Neue Versionen. Fehlt beim Entwickeln im Browser. */
+  updates?: { state(): UpdateState; check(): Promise<UpdateState>; load(): Promise<UpdateState>; setAuto(on: boolean): UpdateState; install(): void }
   /** Schickt Bytes ungefiltert an einen Drucker, für die Kassenlade */
   raw(printer: string, bytes: Uint8Array): Promise<void>
 }
 export interface PrinterInfo { name: string; label: string; isDefault: boolean }
+const NO_UPDATES: UpdateState = { mode: 'none', auto: false, restart: false, checked: null, updated: false, state: 'idle' }
 type PrintUse = keyof Prefs['printers']
 /** Seitengröße der ersten Seite in Millimetern */
 const paperOf = (pdf: Uint8Array): { width: number; height: number } => { const x = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(Buffer.from(pdf).toString('latin1')); return x ? { width: Number(x[1]) / 2.834645669, height: Number(x[2]) / 2.834645669 } : { width: 210, height: 297 } }
@@ -79,6 +82,10 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     companyAdd: () => hub?.add(), companySelect: (id: string) => hub?.select(id), companyDiscard: () => hub?.discard(),
     meta: () => ({ rules: RULES_LABEL, presets: MAIL_PRESETS, accounts: ACCOUNTS, today: localToday(), system: systemName() }),
     legal: (which: LegalFile) => legalText(app, which),
+    update: () => host.updates?.state() ?? NO_UPDATES, updateCheck: async () => host.updates?.check() ?? NO_UPDATES, updateLoad: async () => host.updates?.load() ?? NO_UPDATES,
+    updateAuto: (on: boolean) => host.updates?.setAuto(on === true) ?? NO_UPDATES,
+    // Während das Kartengerät arbeitet, darf das Programm nicht neu starten.
+    updateInstall: () => { const op = cardPending(app); if (op && ['run', 'check', 'book'].includes(op.state)) throw new AppError('card_open'); host.updates?.install() },
     companySave: (c: Parameters<App['saveCompany']>[0]) => inTurn(app, () => app.saveCompany(c)),
     prefsSave: (p: Parameters<App['savePrefs']>[0]) => app.savePrefs(p),
     numberPeek: (series: keyof Prefs['numberFormats']) => { const p = app.peekNumber(series, localToday()); return { number: p.number, seq: p.seq } },
