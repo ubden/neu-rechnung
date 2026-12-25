@@ -1,6 +1,6 @@
 # Änderungen / Yenilikler / Changes
 
-## Nächste Version / Sıradaki sürüm / Next version
+## 0.3.0 (2026-12-25)
 
 **Deutsch**
 
@@ -8,6 +8,7 @@
 - **Kassenbuch** für Betriebe, die ab und zu Bargeld annehmen: Bestand, Zahlungen, Ausgaben, Einzahlung bei der Bank, Zählung, PDF. Zuschaltbar.
 - **Umsatzsteuer-Voranmeldung:** Kennzahlen, Frist und die Datei zum Hochladen in Mein ELSTER.
 - **Onlineshops:** Gambio, xt:Commerce, modified und osCommerce.
+- Sicherung in der Cloud: Reißt die Verbindung kurz ab, versucht es das Programm noch einmal, statt einen Fehler zu melden.
 - macOS: ⌘Q beendet das Programm beim ersten Mal.
 
 **Türkçe**
@@ -16,6 +17,7 @@
 - **Kasa defteri:** ara sıra nakit alan işletmeler için bakiye, ödeme, gider, bankaya yatırma, sayım ve PDF. İsteğe bağlı açılır.
 - **KDV ön beyanı:** rakamlar, son gün ve Mein ELSTER’e yüklenecek dosya.
 - **Online mağazalar:** Gambio, xt:Commerce, modified ve osCommerce.
+- Buluta yedekleme: bağlantı kısa süre koparsa program hata vermek yerine bir kez daha dener.
 - macOS: ⌘Q programı ilk basışta kapatır.
 
 **English**
@@ -24,6 +26,7 @@
 - **Cash book** for businesses that take cash now and then: balance, payments, expenses, bank deposits, counting, PDF. Optional.
 - **Advance VAT return:** figures, deadline and the file to upload in Mein ELSTER.
 - **Online shops:** Gambio, xt:Commerce, modified and osCommerce.
+- Cloud backup: if the connection drops for a moment, the app tries again instead of reporting an error.
 - macOS: ⌘Q quits the app the first time.
 
 ## 0.2.1 (2026-12-25)

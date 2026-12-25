@@ -49,6 +49,9 @@ export function readEndpoint(s: string): string {
 /** Bei den meisten Anbietern steht der Standort in der Adresse, etwa s3.eu-central-003.example.com. */
 export const guessRegion = (endpoint: string) => /^s3[.-]([a-z]{2}[a-z0-9]*(?:-[a-z0-9]+)+)\./.exec(new URL(endpoint).hostname)?.[1] ?? 'us-east-1'
 
+/** Der Server hat eine ruhende Verbindung geschlossen, während die Anfrage schon unterwegs war. Mit dem Internet hat das nichts zu tun. */
+const DROPPED = /ECONNRESET|EPIPE|UND_ERR_SOCKET|other side closed|ERR_CONNECTION_(RESET|CLOSED|ABORTED)|ERR_EMPTY_RESPONSE/
+
 export class S3 {
   cfg: S3Config
   private fetch: Fetch
@@ -60,11 +63,13 @@ export class S3 {
     // Leerzeichen müssen als %20 gesendet werden, sonst passt die Unterschrift nicht.
     if (o.query) url.search = Object.entries(o.query).map(([k, v]) => `${enc(k)}=${enc(v)}`).join('&')
     const headers = sign(this.cfg, method, url, {}, o.hash ?? (typeof o.body === 'string' ? hex(o.body) : EMPTY), new Date())
-    const init: RequestInit = { method, headers, body: o.body, redirect: 'manual', signal: AbortSignal.timeout(o.ms ?? 30_000) }
+    const send = () => this.fetch(url.href, { method, headers, body: o.body, redirect: 'manual', signal: AbortSignal.timeout(o.ms ?? 30_000) } as RequestInit)
+    const why = (e: unknown) => { const x = e as Error & { cause?: { code?: string; message?: string } }; return [x.message, x.cause?.code, x.cause?.message].filter(Boolean).join(' ') }
     let r: Response
-    try { r = await this.fetch(url.href, init) }
+    // Lesen, Löschen und das Ablegen einer Datei dürfen doppelt ankommen, das Anlegen eines Speicherbereichs nicht.
+    try { r = await send().catch((e) => { if (DROPPED.test(why(e)) && (method !== 'PUT' || o.body instanceof Blob)) return send(); throw e }) }
     catch (e) {
-      const x = e as Error & { cause?: { code?: string; message?: string } }, text = [x.message, x.cause?.code, x.cause?.message].filter(Boolean).join(' ')
+      const text = why(e)
       throw new AppError(/cert|self.signed|SSL|TLS/i.test(text) ? 'cloud_tls' : 'cloud_connect', new URL(this.cfg.endpoint).host)
     }
     if (r.ok || o.ok?.includes(r.status)) return r

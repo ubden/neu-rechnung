@@ -1,7 +1,7 @@
 {
   "name": "neu-rechnung",
   "productName": "Neu-Rechnung",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Lokale Open-Source-Software für E-Rechnungen in Deutschland (XRechnung, ZUGFeRD) – Deutsch und Türkisch",
   "license": "Apache-2.0",
   "homepage": "https://github.com/ubden/neu-rechnung#readme",

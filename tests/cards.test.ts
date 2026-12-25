@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AppError } from '../src/core/errors.ts'
 import type { App } from '../src/service/app.ts'
 import { createApi, type Host } from '../src/service/api.ts'
@@ -44,7 +44,7 @@ describe('Kartenzahlung', () => {
   })
   it('lässt sich abbrechen und nimmt nur einen Auftrag zur Zeit', async () => {
     const app = await ready(); dev.mode = 'hold'; const o = await cardStart(app, sale('5')); expect(await code(cardStart(app, sale('6')))).toBe('card_open'); expect(await code(() => cardOff(app))).toBe('card_open')
-    await new Promise((ok) => setTimeout(ok, 80)); expect(cardOp(app, o.id)).toMatchObject({ state: 'run', step: 'card', stop: true }); cardStop(app, o.id); await cardIdle(app); expect(cardOp(app, o.id)).toMatchObject({ state: 'failed', reason: 'canceled' })
+    await vi.waitFor(() => expect(cardOp(app, o.id)).toMatchObject({ state: 'run', step: 'card', stop: true }), { timeout: 20_000, interval: 10 }); cardStop(app, o.id); await cardIdle(app); expect(cardOp(app, o.id)).toMatchObject({ state: 'failed', reason: 'canceled' })
   })
   it('klärt einen Abriss selbst und bucht nie doppelt', async () => {
     const app = await ready(); await run(app, sale('1'))

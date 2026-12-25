@@ -156,6 +156,12 @@ describe('Sicherung in einem S3-Speicher', () => {
     const x = JSON.parse(Buffer.from(/NR1:(\S+)/.exec(file)![1], 'base64url').toString()), old = `NR1:${Buffer.from(JSON.stringify({ ...x, provider: 'frueher', region: s.region })).toString('base64url')}`
     expect(await cloudFind(newApp({ setup: false }), { rescue: old })).toHaveLength(1)
   })
+  it('fragt nach einem Abriss der Verbindung einmal nach', async () => {
+    const x = await fakeS3(), app = newApp(), to = { provider: 'other', endpoint: x.url, accessKey: x.accessKey, secret: x.secret }
+    x.drop = 1; expect(await code(cloudConnect(app, to))).toBe('ok'); rescueSaved(app); x.log.length = 0; x.drop = 1; const { key } = await cloudRun(app)
+    expect(x.log.filter((l) => l === 'Abriss')).toHaveLength(1); expect([...x.buckets.values()].some((b) => b.has(key))).toBe(true)
+    x.log.length = 0; x.drop = 9; expect(await code(cloudRun(app))).toBe('cloud_connect'); expect(x.log).toEqual(['Abriss', 'Abriss']); await x.close()
+  })
   it('verlangt nach einem Umzug nur die Rettungsdatei', async () => {
     const app = newApp(); await cloudConnect(app, keys()); const file = await rescue(app); rescueSaved(app); await cloudRun(app)
     const old = app.opt.secrets; app.opt.secrets = { ...old, decrypt: async () => { throw new Error('anderer Rechner') } }

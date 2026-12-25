@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 
 const h = (k: string | Buffer, s: string) => createHmac('sha256', k).update(s).digest()
-export interface FakeS3 { url: string; accessKey: string; secret: string; region: string; buckets: Map<string, Map<string, Buffer>>; log: string[]; fail?: { status: number; code: string }; needsLocation?: boolean; refusesLocation?: boolean; listDenied?: boolean; close(): Promise<void> }
+export interface FakeS3 { url: string; accessKey: string; secret: string; region: string; buckets: Map<string, Map<string, Buffer>>; log: string[]; fail?: { status: number; code: string }; needsLocation?: boolean; refusesLocation?: boolean; listDenied?: boolean; /** So viele Anfragen lang reißt die Verbindung ab. */ drop?: number; close(): Promise<void> }
 export async function fakeS3(region = 'eu-test-1', port = 0): Promise<FakeS3> {
   const s = { url: '', accessKey: randomBytes(10).toString('hex').toUpperCase(), secret: randomBytes(20).toString('hex'), region, buckets: new Map<string, Map<string, Buffer>>(), log: [] as string[] } as FakeS3
   const signed = (q: IncomingMessage, body: Buffer): string | null => {
@@ -20,6 +20,7 @@ export async function fakeS3(region = 'eu-test-1', port = 0): Promise<FakeS3> {
     return want === m[5] ? null : 'SignatureDoesNotMatch'
   }
   const http = createServer(async (q, r) => {
+    if (s.drop) { s.drop--; s.log.push('Abriss'); q.socket.destroy(); return }
     const parts: Buffer[] = []
     for await (const c of q) parts.push(c as Buffer)
     const body = Buffer.concat(parts), u = new URL(q.url!, 'http://x'), [, bucket, ...rest] = decodeURIComponent(u.pathname).split('/'), key = rest.join('/'), b = s.buckets.get(bucket)

@@ -40,7 +40,7 @@ import { formatNumber, sequenceKey, validFormat } from './numbering.ts'
 import type { AppState, CheckResult, Contact, DocDetail, DocSummary, PayStatus, Prefs, Product } from './types.ts'
 import { safeName } from './zip.ts'
 
-export const VERSION = '0.2.1'
+export const VERSION = '0.3.0'
 export interface Secrets { encrypt(s: string): Promise<string>; decrypt(s: string): Promise<string> }
 export interface AppOptions {
   dataDir: string; fontsDir: string; secrets: Secrets
