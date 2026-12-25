@@ -8,10 +8,13 @@ import { MAIL_PRESETS } from '../mail/presets.ts'
 import type { Template } from '../pdf/template.ts'
 import { RULES_LABEL } from '../validation/label.ts'
 import type { App } from './app.ts'
+import { accountBack, accountDrop, accountMain, accountSave, docAccount, type AccountInput } from './accounts.ts'
+import { cashCount, cashMove, cashPay, cashSheet, cashStart, cashState, cashUndo } from './cashbook.ts'
 import { acceptBank, assignBank, bankChoices, bankState, importBank, releaseBank, undoImport } from './bank.ts'
 import type { Companies } from './companies.ts'
 import { bookWaiting, draftFromIncoming, dropFile, entryFile, gaps, getEntry, knownFile, listEntries, saveEntry, suppliers, voidEntry, waiting } from './entries.ts'
 import { profit, profitExport } from './profit.ts'
+import { dropVatOwn, fileVat, saveVatOwn, saveVatRule, saveVatSpecial, unfileVat, vatExport, vatPage } from './vat.ts'
 import { ACCOUNTS } from './defaults.ts'
 import { createDunning, dunningFile, listDunnings, previewDunning, type DunningInput } from './dunning.ts'
 import { archiveExport, datevExport } from './exports.ts'
@@ -25,7 +28,7 @@ import { drawerAfter, drawerOpen } from './drawer.ts'
 import { ossExport, ossReport } from './oss.ts'
 import { legalText, systemName, type LegalFile } from './legal.ts'
 import { SUPPORT_MAIL } from '../core/about.ts'
-import { shopBill, shopConnect, shopDraft, shopFile, shopOff, shopProducts, deliver, shopRefund, shopRefundDraft, shopRefundSkip, shopRows, shopSend, shopSent, shopSet, shopSettled, shopSkip, shopState, shopSync, shopView } from './shops.ts'
+import { shopBill, shopConnect, shopDraft, shopFile, shopLinkFile, shopOff, shopProducts, deliver, shopRefund, shopRefundDraft, shopRefundSkip, shopRows, shopSend, shopSent, shopSet, shopSettled, shopSkip, shopState, shopSync, shopView } from './shops.ts'
 import { cloudConnect, cloudFind, cloudOff, cloudRelink, cloudRestore, cloudRun, cloudState, rescueFile, rescueSaved, type CloudInput } from './cloud.ts'
 import { addFiles, deleteFile, extraFile, getExtras, saveNote, setFileSend } from './extras.ts'
 import { deleteDesign, keepLabelPrefs, labels, listDesigns, saveDesign, type LabelRequest } from './labels.ts'
@@ -38,8 +41,8 @@ import { closingPdf, pinPdf, slipPdf, tillExport, tillNotice } from './tillexpor
 import type { MeasureData } from '../core/measure.ts'
 import type { LabelDesign } from '../core/labels.ts'
 import { computeTotals } from '../core/calc.ts'
-import type { ShopId } from '../shops/order.ts'
-import type { BankCreate, BankItem, CardInput, EntryInput, MailSettings, Prefs, ProductRow, ShopInput, TillMove, TimeInput, Timer, UpdateState } from './types.ts'
+import { byMail, type ShopId } from '../shops/order.ts'
+import type { BankCreate, BankItem, CardInput, CashInput, EntryInput, MailSettings, Prefs, ProductRow, ShopChange, ShopInput, TillMove, TimeInput, Timer, UpdateState } from './types.ts'
 
 /** Was die Umgebung bereitstellt: Dateidialoge und das Öffnen von Links. */
 export interface Host {
@@ -109,7 +112,7 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     docPartials: (contactId: number | undefined, partner: string) => app.partialsFor(contactId, partner),
     docNumberPreview: (kind: DocKind, date: string) => app.peekNumber(DOC_TYPES[kind].series, date).number,
     artifactBytes: (id: number) => app.artifact(id), artifactSave: (id: number) => file(app.artifact(id)),
-    paymentAdd: (p: Parameters<App['addPayment']>[0]) => app.addPayment(p), paymentVoid: (id: number) => app.voidPayment(id),
+    paymentAdd: (p: Parameters<App['addPayment']>[0]) => app.addPayment(p), paymentVoid: (id: number) => app.voidPayment(id), docAccount: (id: number) => { const a = docAccount(app, id); return a && !a.off ? a.id : null },
 
     dunnings: () => listDunnings(app), dunningPreview: (i: DunningInput) => previewDunning(app, i), dunningCreate: (i: DunningInput) => createDunning(app, i),
     dunningBytes: (id: number) => dunningFile(app, id).bytes, dunningSave: (id: number) => file(dunningFile(app, id)),
@@ -125,7 +128,9 @@ export function createApi(app: App, host: Host, hub?: Companies) {
       return { report: r.report, parsed: r.parsed ?? null }
     },
 
-    bank: () => bankState(app), bankChoices: (id: number) => bankChoices(app, id), bankImport: (files: { name: string; bytes: Uint8Array }[]) => importBank(app, files),
+    accountSave: (x: AccountInput, main?: boolean) => accountSave(app, x, main === true), accountMain: (id: string) => accountMain(app, id), accountDrop: (id: string) => accountDrop(app, id), accountBack: (id: string) => accountBack(app, id),
+    cash: (month?: string | null) => cashState(app, month), cashStart: (amount: string, date?: string) => cashStart(app, amount, date ?? undefined), cashPay: (x: Parameters<typeof cashPay>[1]) => cashPay(app, x), cashMove: (x: CashInput) => cashMove(app, x), cashUndo: (id: number) => cashUndo(app, id), cashCount: (counted: string) => cashCount(app, counted), cashSave: async (month: string) => file(await cashSheet(app, month)),
+    bank: () => bankState(app), bankChoices: (id: number) => bankChoices(app, id), bankImport: (files: { name: string; bytes: Uint8Array }[], into?: string | null) => importBank(app, files, into),
     bankAssign: (id: number, items: BankItem[], create?: BankCreate | null, also?: number[] | null) => assignBank(app, id, items, create, also ?? []), bankAccept: (ids?: number[] | null) => acceptBank(app, ids),
     bankRelease: (id: number) => releaseBank(app, id), bankUndo: (id: number) => undoImport(app, id),
 
@@ -133,8 +138,10 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     entryFile: (id: number) => entryFile(app, id), entryFileSave: (id: number) => file(entryFile(app, id)), entryFileVoid: (id: number) => dropFile(app, id), entryKnown: (bytes: Uint8Array) => knownFile(app, bytes),
     suppliers: () => suppliers(app), entryGaps: (x: Parameters<typeof gaps>[1]) => gaps(app, x), entryFrom: (incomingId: number) => draftFromIncoming(app, incomingId), entryWaiting: () => waiting(app).length, entryBook: () => bookWaiting(app),
     profit: (year: number) => profit(app, year), profitExport: async (year: number, as: 'pdf' | 'csv') => file(await profitExport(app, year, as)),
+    vat: (period?: string | null) => vatPage(app, period), vatExport: async (period: string, as: 'xml' | 'pdf' | 'csv') => file(await vatExport(app, period, as)), vatRule: (x: Parameters<typeof saveVatRule>[1]) => saveVatRule(app, x), vatSpecial: (year: number, amount: string) => saveVatSpecial(app, year, amount),
+    vatOwn: (x: Parameters<typeof saveVatOwn>[1]) => saveVatOwn(app, x), vatOwnDrop: (id: number, period: string) => dropVatOwn(app, id, period), vatFile: (period: string) => fileVat(app, period), vatUnfile: (id: number) => unfileVat(app, id),
 
-    mail: () => mailSettings(app), mailSave: async (s: MailSettings, pw?: { smtp?: string; imap?: string }) => { const x = await saveMailSettings(app, s, pw); /* Was auf ein richtiges Passwort gewartet hat, geht jetzt hinaus. */ if (shopState(app).links.some((l) => l.shop === 'shopify' && l.hold)) void deliver(app); return x },
+    mail: () => mailSettings(app), mailSave: async (s: MailSettings, pw?: { smtp?: string; imap?: string }) => { const x = await saveMailSettings(app, s, pw); /* Was auf ein richtiges Passwort gewartet hat, geht jetzt hinaus. */ if (shopState(app).links.some((l) => byMail(l.shop) && l.hold)) void deliver(app); return x },
     mailTestSmtp: (s: MailSettings, pw?: string) => checkSmtp(app, s, pw), mailTestImap: (s: MailSettings, pw?: string) => checkImap(app, s, pw),
     mailDraft: (ref: { docId?: number; dunningId?: number }) => mailDraft(app, ref), mailSend: (m: Parameters<typeof sendDocument>[1]) => sendDocument(app, m), mailFetch: () => fetchMail(app),
 
@@ -176,7 +183,7 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     cardDevice: () => cardDevice(app), cardFind: () => cardFind(app), cardConnect: (x: { host: string; port: number; password?: string }) => cardConnect(app, x), cardConnectSumUp: (key: string, code: string) => cardConnectSumUp(app, key, code), cardSet: (x: { slips?: boolean; close?: boolean }) => cardSet(app, x), cardOff: () => cardOff(app), cardTest: () => cardTest(app), cardClose: (auto?: boolean) => cardClose(app, auto),
     cardStart: (x: CardInput) => cardStart(app, x), cardOp: (id: number) => cardOp(app, id), cardPending: () => cardPending(app), cardStop: (id: number) => cardStop(app, id), cardCheck: (id: number) => cardCheck(app, id), cardAnswer: (id: number, ok: boolean) => cardAnswer(app, id, ok), cardSlipPrint: async (id: number, merchant: boolean, printer?: string | null) => print((await cardSlip(app, id, merchant)).bytes, 'receipts', printer),
 
-    shops: () => shopState(app), shopConnect: (x: ShopInput) => shopConnect(app, x), shopSet: (shop: ShopId, x: { auto?: boolean; send?: boolean }) => shopSet(app, shop, x), shopOff: (shop: ShopId) => shopOff(app, shop), shopSync: () => shopSync(app), shopDeliver: () => deliver(app),
+    shops: () => shopState(app), shopConnect: (x: ShopInput) => shopConnect(app, x), shopSet: (shop: ShopId, x: ShopChange) => shopSet(app, shop, x), shopOff: (shop: ShopId) => shopOff(app, shop), shopLinkFile: async (shop: ShopId) => { const f = await shopLinkFile(app, shop); return { name: f.name, path: await host.saveFile(f.name, f.bytes) } }, shopSync: () => shopSync(app), shopDeliver: () => deliver(app),
     shopRows: (view: 'todo' | 'done', q?: string | null) => shopRows(app, view, q), shopBill: (id: number, early?: boolean) => shopBill(app, id, !!early), shopDraft: (id: number) => shopDraft(app, id), shopView: (id: number) => shopView(app, id), shopSkip: (ids: number[], on: boolean) => shopSkip(app, ids, on), shopSend: (id: number) => shopSend(app, id), shopSent: (id: number, day: string) => shopSent(app, id, day), shopSettled: (id: number) => shopSettled(app, id),
     shopRefund: (id: number, ref: string, gross?: string | null) => shopRefund(app, id, ref, gross), shopRefundDraft: (id: number, ref: string, gross?: string | null) => shopRefundDraft(app, id, ref, gross), shopRefundSkip: (id: number, ref: string) => shopRefundSkip(app, id, ref),
     shopFile: (bytes: Uint8Array) => shopFile(app, bytes), shopProducts: () => shopProducts(app), oss: (year: number, quarter: number) => ossReport(app, year, quarter), ossSave: (year: number, quarter: number) => file(ossExport(app, year, quarter)),

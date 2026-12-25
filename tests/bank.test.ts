@@ -62,7 +62,7 @@ describe('Einlesen ohne Doppelte', () => {
     expect(await load(app, L)).toMatchObject({ added: 3, known: 0 })
     expect(await load(app, L)).toMatchObject({ added: 0, known: 3 })
     for (const [name, bytes] of [['a.sta', mt940(L)], ['b.csv', enc(csvs.volksbank(L))], ['c.csv', enc(csvs.n26(L))], ['d.csv', enc(csvs.commerzbank(L))]] as const) expect((await importBank(app, [{ name, bytes }]))[0]).toMatchObject({ added: 0, known: 3 })
-    expect(bankState(app)).toMatchObject({ open: 3, accounts: [OWN] })
+    expect(bankState(app)).toMatchObject({ open: 3, accounts: [{ iban: OWN, main: true, open: 3 }] })
     expect(bankState(app).imports).toHaveLength(1)
   })
   it('behält gleiche Beträge am selben Tag, wenn sie wirklich verschieden sind', async () => {

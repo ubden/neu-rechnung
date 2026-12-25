@@ -1,9 +1,9 @@
 import type { DocKind } from './types.ts'
 
 /** Zuschaltbare Teile des Programms. Abschalten blendet nur aus, vorhandene Belege bleiben erhalten und erreichbar. */
-export const MODULES = ['quotes', 'orders', 'recurring', 'progress', 'self_billing', 'bank', 'expenses', 'stock', 'labels', 'quick_sale', 'time', 'measure', 'shops', 'till'] as const
-/** Bleibt aus, bis es jemand ausdrücklich einschaltet. Eine Kasse mit Bargeld bringt Pflichten mit sich (TSE, Kassenmeldung), Onlineshops brauchen einen Zugang. */
-export const OPT_IN: readonly ModuleId[] = ['shops', 'till']
+export const MODULES = ['quotes', 'orders', 'recurring', 'progress', 'self_billing', 'bank', 'expenses', 'vat', 'stock', 'labels', 'quick_sale', 'time', 'measure', 'shops', 'cashbook', 'till'] as const
+/** Bleibt aus, bis es jemand ausdrücklich einschaltet. Eine Kasse mit Bargeld bringt Pflichten mit sich (TSE, Kassenmeldung), auch ein Kassenbuch muss man täglich führen, Onlineshops brauchen einen Zugang. */
+export const OPT_IN: readonly ModuleId[] = ['shops', 'cashbook', 'till']
 export const USUAL: readonly ModuleId[] = MODULES.filter((m) => !OPT_IN.includes(m))
 export type ModuleId = (typeof MODULES)[number]
 
@@ -16,9 +16,9 @@ export const kindOn = (k: DocKind, on: readonly ModuleId[]): boolean => { const 
 
 /** Vorschläge für die Einrichtung. Jeder Schalter lässt sich danach einzeln ändern. */
 export const TRADES = {
-  service: ['quotes', 'recurring', 'bank', 'expenses', 'time'],
-  craft: ['quotes', 'orders', 'progress', 'bank', 'expenses', 'time', 'measure'],
-  trade: ['quotes', 'orders', 'bank', 'expenses', 'stock', 'labels', 'quick_sale'],
+  service: ['quotes', 'recurring', 'bank', 'expenses', 'vat', 'time'],
+  craft: ['quotes', 'orders', 'progress', 'bank', 'expenses', 'vat', 'time', 'measure'],
+  trade: ['quotes', 'orders', 'bank', 'expenses', 'vat', 'stock', 'labels', 'quick_sale'],
   all: USUAL,
 } as const satisfies Record<string, readonly ModuleId[]>
 export type Trade = keyof typeof TRADES

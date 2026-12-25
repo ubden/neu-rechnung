@@ -1,3 +1,4 @@
+import { withBankName } from '../core/accounts.ts'
 import { ImagePlus, Trash2 } from 'lucide-react'
 import type { Company, FieldIssue, Party } from '../core/types.ts'
 import { isBic, isEmail, isIban, isLeitwegId, isVatId } from '../core/ids.ts'
@@ -82,13 +83,12 @@ export function CompanyContact(x: CP & { more?: boolean }) {
     <Field label={t('co_contact')} className="span2" error={miss(c.contactName)}>{(id) => <Text id={id} value={c.contactName} onChange={u('contactName')} />}</Field>
     <Field label={t('c_phone')} error={miss(c.phone)}>{(id) => <Text id={id} type="tel" value={c.phone} onChange={u('phone')} />}</Field>
     <Field label={t('c_email')} error={c.email && !isEmail(c.email) ? t('i_email_invalid') : miss(c.email)}>{(id) => <Text id={id} type="email" value={c.email} onChange={u('email')} />}</Field>
-    <Field label={t('c_iban')} className="span2" error={(c.iban || strict) && !isIban(c.iban) ? t('i_iban_invalid') : undefined}>{(id) => <Text id={id} value={c.iban} onChange={u('iban')} placeholder="DE00 0000 0000 0000 0000 00" />}</Field>
+    {!more && <><Field label={t('c_iban')} className="span2" hint={t('ac_first_h')} error={(c.iban || strict) && !isIban(c.iban) ? t('i_iban_invalid') : undefined}>{(id) => <Text id={id} value={c.iban} onChange={(v) => x.set(withBankName(c, v))} placeholder="DE00 0000 0000 0000 0000 00" />}</Field>
     <Field label={t('c_bic')} optional error={c.bic && !isBic(c.bic) ? t('i_bic_invalid') : undefined}>{(id) => <Text id={id} value={c.bic} onChange={u('bic')} />}</Field>
-    <Field label={t('co_bank')} optional>{(id) => <Text id={id} value={c.bankName} onChange={u('bankName')} />}</Field>
+    <Field label={t('co_bank')} optional>{(id) => <Text id={id} value={c.bankName} onChange={u('bankName')} />}</Field></>}
     {more && <>
-      <Field label={t('co_holder')} optional>{(id) => <Text id={id} value={c.accountHolder} onChange={u('accountHolder')} />}</Field>
       <Field label={t('co_creditor')} optional>{(id) => <Text id={id} value={c.creditorId} onChange={u('creditorId')} placeholder="DE98ZZZ09999999999" />}</Field>
-      <Field label={t('co_web')} optional className="span2">{(id) => <Text id={id} value={c.website} onChange={u('website')} />}</Field>
+      <Field label={t('co_web')} optional>{(id) => <Text id={id} value={c.website} onChange={u('website')} />}</Field>
     </>}
   </div>
 }

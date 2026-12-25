@@ -40,24 +40,25 @@ As of 2026-12-25, based on what the vendors state on their own pages.
 | Also needs | **nothing** | LibreOffice or OpenOffice | nothing | nothing | nothing |
 | XRechnung and ZUGFeRD | yes | yes | yes | yes | yes |
 | Payment reminders | yes, three levels | yes | overview of overdue invoices, levels in the web version | yes | yes, with levels |
-| Online shops | Shopify, Amazon ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce | – | through extensions | – |
+| Online shops | Shopify, Amazon, Gambio, xt:Commerce, modified, osCommerce ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce | – | through extensions | – |
 | Cash register with TSE | **Epson, fiskaly** ¹ | – | – | – | – |
-| Bank transactions | statement as a file | – | – | online banking | online banking |
-| VAT advance return | no | through partner software | – | yes, from plan L | yes |
+| Bank transactions | statement as a file, any number of accounts | – | – | online banking | online banking |
+| Cash book (Kassenbuch) | yes | – | – | yes, from plan L | [yes](https://hilfe.sevdesk.de/de/articles/9360787-kassenbuch) |
+| Advance VAT return (Umsatzsteuer-Voranmeldung) | figures and a file to upload in Mein ELSTER ¹ | through partner software | – | yes, from plan L | yes |
 | Phone app | no | – | web version | yes | yes |
 
-– : not stated on the pages listed. ¹ Tested against simulations only so far, see [Limits](#limits). Prices without VAT and without limited-time discounts.
+– : not stated on the pages listed. ¹ Not yet tested with real devices, shops or a real submission, see [Limits](#limits). Prices without VAT and without limited-time discounts.
 
 Sources (in German): Fakturama ([features](https://www.fakturama.info/), [download](https://www.fakturama.info/download/), [version 2.2.0](https://www.fakturama.info/version-2-2-0/)), [Rechly Desktop](https://rechly.de/desktop), [Lexware Office](https://www.lexware.de/preise/), [sevdesk](https://sevdesk.de/preise/). Something out of date? Please open an [issue](../../issues) and we will correct it.
 
-**When another product suits you better:** you want to file the VAT advance return straight from the app, connect your bank account online or work from your phone. Cloud services such as Lexware Office and sevdesk are made for that.
+**When another product suits you better:** you want to file the advance VAT return without the detour through Mein ELSTER, connect your bank account online or work from your phone. Cloud services such as Lexware Office and sevdesk are made for that.
 
 ## A look inside
 
 | | |
 |---|---|
 | ![Overview with open items and revenue](docs/images/en-home.png)<br>**Overview:** open items, overdue amounts, revenue | ![Received e-invoice with a content error explained](docs/images/en-pruefung.png)<br>**Incoming:** readable e-invoice, errors explained |
-| ![Income and expenses per month and by line of the official form](docs/images/en-profit.png)<br>**Income and expenses:** in the order of the official form | ![Orders from Shopify and Amazon, ready to invoice](docs/images/de-shops.png)<br>**Online shops:** one click, all invoices (German screen) |
+| ![Income and expenses per month and by line of the official form](docs/images/en-profit.png)<br>**Income and expenses:** in the order of the official form | ![Orders from the online shops, ready to invoice](docs/images/de-shops.png)<br>**Online shops:** one click, all invoices (German screen) |
 
 All companies and people in the pictures are invented.
 
@@ -78,7 +79,10 @@ It covers standard, partial, prepayment, final, cancellation, correction, credit
 
 ### Money and tax
 
-- **Bank**: drop a statement file from your online banking (CAMT, MT940, CSV or Excel). The app suggests the matching invoice for payments, including early-payment discounts, part payments and collective transfers, and remembers recurring ones.
+- **Bank accounts**: the IBAN from the setup is your default account and appears on every invoice, in the GiroCode and in the e-invoice. Further accounts only need their IBAN. You can choose another one for a single invoice, and every payment shows where the money arrived. PayPal and credit cards fit into the list too.
+- **Statements**: drop a statement file from your online banking (CAMT, MT940, CSV or Excel). The app recognises the account from the file.
+- **Cash book**, off until you need it: for businesses that take cash now and then and write a receipt by hand. Balance, payments for invoices, expenses, bank deposits, counting and a monthly sheet as PDF. Entries can only be reversed with a counter-entry.
+- **Advance VAT return (Umsatzsteuer-Voranmeldung)**: the app works out the figures from invoices and expenses, names the deadline and creates the file to upload in Mein ELSTER. It shows the documents behind every figure. You submit it there yourself. The app suggests the matching invoice for payments, including early-payment discounts, part payments and collective transfers, and remembers recurring ones.
 - **Expenses**: drop a receipt as a photo, PDF or e-invoice. From PDFs and e-invoices the app reads supplier, amount, date and VAT; for photos there are usually three fields to fill in.
 - **Income and expense overview (EÜR)** in the order of the official Anlage EÜR form, with depreciation, 70 % business meals and mileage, as PDF and CSV for your tax adviser.
 - **DATEV export** (EXTF 700 posting batches for SKR03 and SKR04) and a ZIP archive of all documents.
@@ -99,7 +103,7 @@ It covers standard, partial, prepayment, final, cancellation, correction, credit
 
 ### Online sales
 
-- **Online shops**, off until you need them: orders from Shopify and Amazon arrive by themselves. One click writes all invoices that are ready and e-mails them to the customers or uploads them to the customer’s Amazon account. Refunds become invoice corrections. Anything unclear is shown with the reason instead of being guessed. Sales to other EU countries use the VAT rate of the destination, with the figures for the OSS return. Amazon also works without a registration, using the report from Seller Central.
+- **Online shops**, off until you need them: orders from Shopify, Amazon, Gambio, xt:Commerce, modified and osCommerce arrive by themselves. One click writes all invoices that are ready and e-mails them to the customers or uploads them to the customer’s Amazon account. Refunds become invoice corrections. Anything unclear is shown with the reason instead of being guessed. Sales to other EU countries use the VAT rate of the destination, with the figures for the OSS return. Amazon also works without a registration, using the report from Seller Central. For xt:Commerce, modified and osCommerce the app creates a small file that you upload to the shop: it can only read and only answers your app.
 
 ### Office and safety
 
@@ -130,7 +134,10 @@ Yes. Drop an XML or PDF file into the window. The app shows the content in reada
 Yes. Writing, validating, printing and saving need no connection. Only e-mail, updates and the services you switch on use the internet.
 
 **Is it an alternative to Lexware Office (formerly lexoffice) or sevdesk?**
-For invoices, quotes, reminders, expenses and preparing the EÜR, yes. VAT advance returns, online banking, payroll and a phone app are not available here.
+For invoices, quotes, reminders, expenses, preparing the EÜR and the figures of the advance VAT return, yes. Online banking, payroll and a phone app are not available here.
+
+**May I take cash?**
+Yes. If it happens only now and then, you write a receipt by hand and enter it in the app’s cash book. If you sell over the counter and let the app print the receipt, you need the cash register with a TSE. From 2028 an electronic cash register becomes [mandatory](https://www.haufe.de/steuern/gesetzgebung-politik/gesetz-zur-einfuehrung-einer-kassenpflicht_168_691756.html) for many businesses with a total turnover above 100,000 euros a year.
 
 **Is it suitable for small businesses under section 19 UStG?**
 Yes. Tick one box during setup and the app writes invoices without VAT and adds the required note.
@@ -152,7 +159,7 @@ The app runs the official KoSIT rules for XRechnung 3.0.2 (2026-08-31), the EN 1
 
 ## Data and privacy
 
-All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Windows). There is no telemetry, and the app connects only to your own mail server and, if you switch them on, to your own cloud storage, the TSE of the cash register, the card terminal, and Shopify or Amazon. Twice a day it asks GitHub for a new version; the request contains no identifier and none of your data, and you can switch it off. It searches your network for devices only when you click the button. The operating system encrypts mail passwords. Finalised documents are locked against changes, and a hash-chained log makes tampering detectable. If a new version converts the database, the old state stays in the folder `Vor dem Update` for 30 days. Backups are up to you: choose a folder under Settings and the app makes a daily copy, or set up the cloud backup there. It is encrypted with AES-256 before upload, and only your recovery file can open it.
+All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Windows). There is no telemetry, and the app connects only to your own mail server and, if you switch them on, to your own cloud storage, the TSE of the cash register, the card terminal, and your online shops. Twice a day it asks GitHub for a new version; the request contains no identifier and none of your data, and you can switch it off. It searches your network for devices only when you click the button. The operating system encrypts mail passwords. Finalised documents are locked against changes, and a hash-chained log makes tampering detectable. If a new version converts the database, the old state stays in the folder `Vor dem Update` for 30 days. Backups are up to you: choose a folder under Settings and the app makes a daily copy, or set up the cloud backup there. It is encrypted with AES-256 before upload, and only your recovery file can open it.
 
 ## Limits
 
@@ -160,7 +167,9 @@ Please read these points before you rely on the app.
 
 - This is not tax advice, and the software is not GoBD-certified.
 - **So far the cash register, TSEs, card terminals and cash drawer have only been tested against simulations, not real devices or accounts.** Try them in a separate test company first, with a fiskaly test key or an Epson developer TSE, and have your tax adviser look at the setup and the export before you record real cash. The DSFinV-K export was checked against the published specification, not with the tax authority’s audit software. Records from 2029 on require a newer version.
-- **Shopify and Amazon have only been tested against simulations, not real accounts.** Start with a few orders and leave “Write invoices automatically” switched off at first.
+- **The online shop connections have only been tested against simulations, not real shops and accounts.** The file for xt:Commerce, modified and osCommerce did run on real PHP (5.6 to 8.4) with MySQL and MariaDB, but with tables we created ourselves. Start with a few orders and leave “Write invoices automatically” switched off at first.
+- **The app does not submit the advance VAT return itself.** It creates a file that you upload, check and submit in Mein ELSTER. It has not been tried with a real submission yet. Compare every figure the first time.
+- **The cash book does not replace a cash register.** It takes over what you have already recorded on paper and therefore prints no receipt itself. Ask your tax adviser whether it is enough for your business.
 - The DATEV export contains outgoing invoices, not self-billing or incoming ones. Do a test import with your tax adviser before you rely on it.
 - One user, one computer.
 - On macOS and Linux, every version is installed, started and checked with an e-invoice automatically. It has seen little everyday use there so far.
@@ -172,14 +181,15 @@ Please read these points before you rely on the app.
 - The income and expense overview is not a tax return and does not replace a balance sheet. Line numbers follow the 2025 and 2026 forms. Private use of a company car, reserves and special depreciation are missing.
 - Bank statements come in as files; there is no direct connection to banks. CSV files are recognised by their columns. This was tested with self-made samples, not with a real file from every bank.
 - The app does not read text on photos. Expenses are not part of the DATEV export yet.
-- Taking cash requires a certified security device (TSE) under [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html). The app supports the Epson TSE and the fiskaly cloud TSE; you sign the paid fiskaly contract yourself. The Epson USB stick goes into the computer and needs the Epson driver for Windows. Epson receipt printers with a network connection take the microSD version. Swissbit and Diebold Nixdorf TSEs do not work because their interfaces are not open.
+- Selling for cash and printing the receipt requires a certified security device (TSE) under [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html). The app supports the Epson TSE and the fiskaly cloud TSE; you sign the paid fiskaly contract yourself. The Epson USB stick goes into the computer and needs the Epson driver for Windows. Epson receipt printers with a network connection take the microSD version. Swissbit and Diebold Nixdorf TSEs do not work because their interfaces are not open.
 - One register per company. Tips, vouchers and several cashiers are missing.
 - Card terminals must be on the network and offer the ZVT cash register interface, which your payment provider enables. The SumUp Solo works too. Terminals with only a serial or USB cable are not supported.
 - The cash drawer must be connected to the receipt printer. Drawers with their own USB port do not work.
 - Shopify requires your own app in the Dev Dashboard, the steps are shown in the app. It hands out orders of the last 60 days. A business customer’s VAT ID only comes along if it is stored in the customer record or the company location.
 - Automatic fetching from Amazon needs a Professional seller account and Amazon’s approval for names and addresses. Amazon decides on this itself and [requires](https://developer.amazonservices.com/policy-update-for-sp-api), among other things, an encrypted drive. If Amazon writes the invoices for you (VAT Calculation Service), do not use this module, or there will be two invoices.
 - For refunds Amazon only reports its own bookings. The app suggests the amount and you confirm it. Invoice corrections are not uploaded to Amazon.
-- Payouts and fees are not matched to the bank account, and no stock is reported back to Shopify. Orders are fetched while the app is open with that company.
+- Gambio needs an API token from the Gambio admin area. For xt:Commerce, modified and osCommerce the shop needs HTTPS and you need access to its files. These shops do not report refunds one by one: if an order gets smaller, the app proposes an invoice correction. Orders paid in cash or picked up are only shown.
+- Payouts and fees are not matched to the bank account, and no stock is reported back to the shops. Orders are fetched while the app is open with that company.
 - Goods stored abroad, for example shipped by Amazon from Poland, are only presented for review. You file the OSS return yourself.
 - Labels and receipts are checked for size as PDF, but not on every label or receipt printer. Print a single label first. The old price and the lowest price of the last 30 days (§ 11 PAngV) come from the prices saved in the app.
 - Time entries are for billing customers. They do not replace the statutory record of employees' working hours.
@@ -197,6 +207,6 @@ Write to [support@ubden.com](mailto:support@ubden.com). Version and operating sy
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Licensed under [Apache-2.0](LICENSE). Validation uses SaxonJS by Saxonica, which is free but not open source. All third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If you redistribute the program, keep the [NOTICE](NOTICE) file.
 
-Amazon, DATEV, Epson, Fakturama, fiskaly, Lexware, Rechly, sevdesk, Shopify, SumUp, ZUGFeRD and XRechnung are names of their respective owners. This project is not affiliated with them.
+Amazon, DATEV, Epson, Fakturama, fiskaly, Gambio, Lexware, modified, osCommerce, PayPal, Rechly, sevdesk, Shopify, SumUp, xt:Commerce, ELSTER, ZUGFeRD and XRechnung are names of their respective owners. This project is not affiliated with them.
 
 Powered by [Ubden®](https://www.ubden.com/)

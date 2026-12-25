@@ -6,7 +6,10 @@ import { AppError } from '../core/errors.ts'
 import { bookingBatch, belegfeld, type Booking } from '../export/datev.ts'
 import { ossOf, taxOf } from '../core/tax.ts'
 import { cleanVatId } from '../core/ids.ts'
+import { KIND_LABEL, type VatKind } from '../core/vat.ts'
 import type { App } from './app.ts'
+import { accountNames } from './accounts.ts'
+import { cashBookBookings, cashRows } from './cashbook.ts'
 import { ACCOUNTS, accountKey, type AccountKey } from './defaults.ts'
 import { measureRows } from './measures.ts'
 import { cashBookings, dsfinvkFiles } from './tillexport.ts'
@@ -62,7 +65,7 @@ export function datevExport(app: App, from: string, to: string, withDocuments: b
     months.set(x.date.slice(0, 7), list); count++
     if (withDocuments) for (const a of app.getDoc(x.id).artifacts) files.push({ name: `Belege/${belegfeld(x.number!).replaceAll('/', '-')}/${a.name}`, data: app.artifact(a.id).bytes })
   }
-  const now = new Date(), till = new Map<string, Booking[]>(), cash = cashBookings(app, from, to, account, debtorOf)
+  const now = new Date(), till = new Map<string, Booking[]>(), cash = [...cashBookings(app, from, to, account, debtorOf), ...cashBookBookings(app, from, to, account, debtorOf)]
   for (const b of cash) { const m = b.date.slice(0, 7), l = till.get(m); if (l) l.push(b); else till.set(m, [b]) }
   for (const [kind, stacks] of [['Kasse', till], ['', months]] as const) for (const [m, list] of stacks) {
     const [y, mo] = m.split('-').map(Number), last = `${m}-${String(new Date(Date.UTC(y, mo, 0)).getUTCDate()).padStart(2, '0')}`
@@ -83,15 +86,17 @@ export function archiveExport(app: App, from: string, to: string): { zip: Uint8A
   for (const d of docs) for (const f of app.db.all<{ id: number; name: string; bytes: Uint8Array }>('SELECT id, name, bytes FROM doc_files WHERE doc_id = ? AND sent_at IS NOT NULL', d.id)) files.push({ name: `Anlagen/${safeName(d.number!)}/${f.id}_${f.name}`, data: f.bytes })
   const inc = app.db.all<{ id: number; name: string; supplier: string | null; number: string | null; date: string | null; gross: string | null; status: string; sha256: string; received_at: string; bytes: Uint8Array }>("SELECT id, name, supplier, number, date, gross, status, sha256, received_at, bytes FROM incoming WHERE coalesce(date, substr(received_at, 1, 10)) BETWEEN ? AND ?", from, to)
   for (const i of inc) files.push({ name: `Eingang/${i.id}_${i.name}`, data: i.bytes })
-  const pays = app.db.all<{ number: string; date: string; amount: string; type: string; note: string | null; voided: number }>('SELECT d.number, p.date, p.amount, p.type, p.note, p.voided FROM payments p JOIN documents d ON d.id = p.doc_id WHERE p.date BETWEEN ? AND ? ORDER BY p.date', from, to)
+  const names = accountNames(app), book = cashRows(app, from, to)
+  const pays = app.db.all<{ number: string; date: string; amount: string; type: string; note: string | null; voided: number; cash: number; account: string | null; tx: string | null }>('SELECT d.number, p.date, p.amount, p.type, p.note, p.voided, p.cash, p.account, t.account tx FROM payments p JOIN documents d ON d.id = p.doc_id LEFT JOIN bank_tx t ON t.id = p.bank_tx WHERE p.date BETWEEN ? AND ? ORDER BY p.date', from, to)
   files.push({ name: 'ausgangsbelege.csv', data: csv([['Nummer', 'Belegart', 'Datum', 'Faellig', 'Partner', 'Netto', 'Brutto', 'Offen', 'Status'], ...docs.map((d) => [d.number, DOC_TYPES[d.kind].titleDe, d.date, d.dueDate, d.partner, d.net, d.gross, d.open, d.payStatus])]) })
   files.push({ name: 'eingangsbelege.csv', data: csv([['Lieferant', 'Nummer', 'Datum', 'Brutto', 'Status', 'Empfangen', 'SHA-256', 'Datei'], ...inc.map((i) => [i.supplier, i.number, i.date, i.gross, i.status, i.received_at, i.sha256, `${i.id}_${i.name}`])]) })
-  files.push({ name: 'zahlungen.csv', data: csv([['Rechnung', 'Datum', 'Betrag', 'Art', 'Notiz', 'Storniert'], ...pays.map((p) => [p.number, p.date, p.amount, p.type, p.note, p.voided])]) })
+  files.push({ name: 'zahlungen.csv', data: csv([['Rechnung', 'Datum', 'Betrag', 'Art', 'Notiz', 'Storniert', 'Konto'], ...pays.map((p) => [p.number, p.date, p.amount, p.type, p.note, p.voided, p.cash ? 'Kasse' : names(p)?.label ?? ''])]) })
+  if (book.length) files.push({ name: 'kassenbuch.csv', data: csv([['Nr', 'Datum', 'Beleg', 'Vorgang', 'Einnahme', 'Ausgabe', 'Bestand', 'Storno zu', 'Erfasst'], ...book]) })
   // Ausgaben mit Belegen und Kontoumsätzen. Eine Ausgabe zählt mit, wenn der Beleg oder seine Zahlung in den Zeitraum fällt.
-  const ent = app.db.all<{ id: number; supplier: string; number: string; date: string; category: CategoryId; gross: string; taxes: string; paid: string | null; note: string; voided: number; incoming_id: number | null }>("SELECT e.id, e.supplier, e.number, e.date, e.category, e.gross, e.taxes, e.note, e.voided, e.incoming_id, (SELECT group_concat(p.date, ' ') FROM payments p WHERE p.entry_id = e.id AND p.voided = 0) paid FROM entries e WHERE e.date BETWEEN ?1 AND ?2 OR EXISTS (SELECT 1 FROM payments p WHERE p.entry_id = e.id AND p.voided = 0 AND p.date BETWEEN ?1 AND ?2) ORDER BY e.date, e.id", from, to)
-  const names = new Map<number, string>()
-  for (const e of ent) for (const f of app.db.all<{ id: number; name: string; bytes: Uint8Array }>('SELECT id, name, bytes FROM entry_files WHERE entry_id = ?', e.id)) { files.push({ name: `Ausgaben/${e.id}_${f.id}_${f.name}`, data: f.bytes }); names.set(e.id, [names.get(e.id), `${e.id}_${f.id}_${f.name}`].filter(Boolean).join(' | ')) }
-  if (ent.length) files.push({ name: 'ausgaben.csv', data: csv([['ID', 'Lieferant', 'Nummer', 'Datum', 'Kategorie', 'Brutto', 'Steuer', 'Bezahlt am', 'Notiz', 'Entfernt', 'Datei'], ...ent.map((e) => [e.id, e.supplier, e.number, e.date, category(e.category).label.de, e.gross, (JSON.parse(e.taxes) as { rate: string; tax: string }[]).map((t) => `${t.rate} %: ${t.tax}`).join(', '), e.paid, e.note, e.voided, names.get(e.id) ?? (e.incoming_id === null ? '' : `Eingang/${e.incoming_id}`)])]) })
+  const ent = app.db.all<{ id: number; supplier: string; number: string; date: string; category: CategoryId; gross: string; taxes: string; vat: VatKind | ''; paid: string | null; note: string; voided: number; incoming_id: number | null }>("SELECT e.id, e.supplier, e.number, e.date, e.category, e.gross, e.taxes, e.vat, e.note, e.voided, e.incoming_id, (SELECT group_concat(p.date, ' ') FROM payments p WHERE p.entry_id = e.id AND p.voided = 0) paid FROM entries e WHERE e.date BETWEEN ?1 AND ?2 OR EXISTS (SELECT 1 FROM payments p WHERE p.entry_id = e.id AND p.voided = 0 AND p.date BETWEEN ?1 AND ?2) ORDER BY e.date, e.id", from, to)
+  const papers = new Map<number, string>()
+  for (const e of ent) for (const f of app.db.all<{ id: number; name: string; bytes: Uint8Array }>('SELECT id, name, bytes FROM entry_files WHERE entry_id = ?', e.id)) { files.push({ name: `Ausgaben/${e.id}_${f.id}_${f.name}`, data: f.bytes }); papers.set(e.id, [papers.get(e.id), `${e.id}_${f.id}_${f.name}`].filter(Boolean).join(' | ')) }
+  if (ent.length) files.push({ name: 'ausgaben.csv', data: csv([['ID', 'Lieferant', 'Nummer', 'Datum', 'Kategorie', 'Brutto', 'Steuer', 'Bezahlt am', 'Notiz', 'Entfernt', 'Datei'], ...ent.map((e) => [e.id, e.supplier, e.number, e.date, category(e.category).label.de, e.gross, e.vat ? KIND_LABEL[e.vat].de : (JSON.parse(e.taxes) as { rate: string; tax: string }[]).map((t) => `${t.rate === 'import' ? 'Einfuhr' : `${t.rate} %`}: ${t.tax}`).join(', '), e.paid, e.note, e.voided, papers.get(e.id) ?? (e.incoming_id === null ? '' : `Eingang/${e.incoming_id}`)])]) })
   const bank = app.db.all<Record<string, string | number | null>>("SELECT t.id, t.account, t.date, t.amount, t.name, t.iban, t.purpose, t.ref, i.name AS file, i.sha256, (SELECT group_concat(coalesce(d.number, 'Ausgabe ' || p.entry_id), ' ') FROM payments p LEFT JOIN documents d ON d.id = p.doc_id WHERE p.bank_tx = t.id AND p.voided = 0) AS used FROM bank_tx t JOIN bank_imports i ON i.id = t.import_id WHERE t.date BETWEEN ? AND ? ORDER BY t.date, t.id", from, to)
   if (bank.length) files.push({ name: 'kontoumsaetze.csv', data: csv([['ID', 'Konto', 'Datum', 'Betrag', 'Name', 'IBAN', 'Verwendungszweck', 'Referenz', 'Importdatei', 'SHA-256', 'Zugeordnet'], ...bank.map((r) => Object.values(r))]) })
   const moves = app.db.all<Record<string, string | number | null>>(`SELECT m.id, m.date, p.name, json_extract(p.data, '$.gtin') gtin, m.kind, m.qty, m.counted, m.cost, d.number, i.number incoming, m.undo_of, m.note, m.created_at FROM stock_moves m JOIN products p ON p.id = m.product_id LEFT JOIN documents d ON d.id = m.doc_id LEFT JOIN incoming i ON i.id = m.incoming_id WHERE m.date BETWEEN ? AND ? ORDER BY m.id`, from, to)

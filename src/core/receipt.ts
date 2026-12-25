@@ -1,7 +1,9 @@
 import { dec, m2 } from './calc.ts'
+import { EU_RATES } from './eu-rates.ts'
+import { guessVat, type VatKind } from './vat.ts'
 
 /** Was sich aus dem Text eines Belegs lesen lässt. Alles sind Vorschläge, der Nutzer sieht den Beleg daneben. */
-export interface ReceiptGuess { supplier?: string; number?: string; date?: string; dueDate?: string; gross?: string; taxes?: { rate: string; tax: string }[]; iban?: string }
+export interface ReceiptGuess { supplier?: string; number?: string; date?: string; dueDate?: string; gross?: string; taxes?: { rate: string; tax: string }[]; iban?: string; /** Keine Steuer ausgewiesen, weil der Käufer sie schuldet */ vat?: VatKind }
 
 const AMOUNT = /(?<![\d.,])-?\d{1,3}(?:[. ]\d{3})*,\d{2}(?!\d)|(?<![\d.,])-?\d{1,3}(?:,\d{3})+\.\d{2}(?!\d)|(?<![\d.,])-?\d+[.,]\d{2}(?![\d.,]*\d)/g
 const value = (s: string): string => m2(dec(/,\d{2}$/.test(s) ? s.replace(/[. ]/g, '').replace(',', '.') : s.replace(/[, ](?=\d{3})/g, '')))
@@ -17,6 +19,8 @@ export function findDate(s: string): string | undefined {
 }
 const TOTAL: RegExp[] = [/zahlbetrag|zu zahlen(?:der betrag)?|rechnungsendbetrag|endbetrag|gesamtbetrag|rechnungsbetrag|bruttobetrag|gesamtsumme|amount due|grand total/i, /summe brutto|gesamt brutto|brutto gesamt|total|gesamt|summe|betrag eur/i]
 const NOT_TOTAL = /netto|zwischen|mwst|ust\b|steuer|rabatt|skonto|subtotal|gegeben|rückgeld|rueckgeld/i
+const OWED = /reverse.?charge|steuerschuldnerschaft des leistungsempfängers|steuerschuldner(?: ist)? der leistungsempfänger|§\s?13b|vat (?:to be )?(?:paid|accounted for) by the (?:recipient|customer)|btw verlegd|autoliquidation|inversione contabile/i
+const GOODS = /innergemeinschaftliche(?:r|n)? (?:waren)?lieferung|intra.?(?:eu|community|communautaire) (?:supply|delivery|livraison)|livraison intracommunautaire/i
 const LEGAL = /\b(gmbh|mbh|ag|kg|ug|ohg|gbr|e\.\s?k\.|e\.\s?v\.|eg|se|ltd|limited|inc|s\.?à\.?r\.?l|b\.?v\.?|kgaa|partg)\b/i
 
 /** Liest Betrag, Steuer, Datum und Nummer aus den Textzeilen eines Belegs. `own` ist der eigene Firmenname, der nie Lieferant ist. */
@@ -51,5 +55,10 @@ export function readReceipt(lines: string[], own = '', today = '9999'): ReceiptG
   const iban = /\b([A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?)\b/.exec(text.join('\n').toUpperCase())?.[1]?.replace(/\s/g, ''); if (iban) out.iban = iban
   const me = own.toLowerCase().replace(/[^a-z0-9äöüß]/g, ''), name = text.slice(0, 25).concat(text.slice(-12)).find((x) => LEGAL.test(x) && x.length < 120 && !(me && x.toLowerCase().replace(/[^a-z0-9äöüß]/g, '').includes(me)))
   if (name) { const m = LEGAL.exec(name)!, end = m.index + m[0].length; out.supplier = name.slice(0, end).split(/[|•·]| {2,}| - /).pop()!.replace(/^[^\p{L}\d]+/u, '').trim().slice(0, 80) }
+  // Die eigene USt-IdNr. beginnt mit DE. Steht eine andere auf dem Beleg, gehört sie dem Verkäufer.
+  if (!out.taxes) {
+    const eu = text.some((x) => [...x.matchAll(/\b([A-Z]{2})[A-Z0-9+*]{8,12}\b/g)].some((m) => m[1] !== 'DE' && /\d{5}/.test(m[0]) && Object.hasOwn(EU_RATES, m[1] === 'EL' ? 'GR' : m[1])))
+    if (text.some((x) => GOODS.test(x))) out.vat = 'eu_goods'; else if (text.some((x) => OWED.test(x))) out.vat = eu ? 'eu_service' : guessVat(out.supplier ?? '') || 'rc'
+  }
   return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as ReceiptGuess
 }

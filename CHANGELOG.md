@@ -1,5 +1,31 @@
 # Änderungen / Yenilikler / Changes
 
+## Nächste Version / Sıradaki sürüm / Next version
+
+**Deutsch**
+
+- **Bankkonten:** beliebig viele Konten, das aus der Einrichtung ist der Standard. Auf jeder Rechnung wählbar, auf welches Konto der Kunde zahlt, bei jeder Zahlung steht, wo sie einging. Auch PayPal und Kreditkarte.
+- **Kassenbuch** für Betriebe, die ab und zu Bargeld annehmen: Bestand, Zahlungen, Ausgaben, Einzahlung bei der Bank, Zählung, PDF. Zuschaltbar.
+- **Umsatzsteuer-Voranmeldung:** Kennzahlen, Frist und die Datei zum Hochladen in Mein ELSTER.
+- **Onlineshops:** Gambio, xt:Commerce, modified und osCommerce.
+- macOS: ⌘Q beendet das Programm beim ersten Mal.
+
+**Türkçe**
+
+- **Banka hesapları:** istediğiniz kadar hesap; ilk kurulumda yazdığınız hesap varsayılandır. Müşterinin hangi hesaba ödeyeceğini her faturada seçebilirsiniz, her ödemede paranın nereye geldiği yazar. PayPal ve kredi kartı da eklenir.
+- **Kasa defteri:** ara sıra nakit alan işletmeler için bakiye, ödeme, gider, bankaya yatırma, sayım ve PDF. İsteğe bağlı açılır.
+- **KDV ön beyanı:** rakamlar, son gün ve Mein ELSTER’e yüklenecek dosya.
+- **Online mağazalar:** Gambio, xt:Commerce, modified ve osCommerce.
+- macOS: ⌘Q programı ilk basışta kapatır.
+
+**English**
+
+- **Bank accounts:** any number of accounts, the one from the setup is the default. Choose on every invoice which account the customer pays to; every payment shows where it arrived. PayPal and credit cards too.
+- **Cash book** for businesses that take cash now and then: balance, payments, expenses, bank deposits, counting, PDF. Optional.
+- **Advance VAT return:** figures, deadline and the file to upload in Mein ELSTER.
+- **Online shops:** Gambio, xt:Commerce, modified and osCommerce.
+- macOS: ⌘Q quits the app the first time.
+
 ## 0.2.1 (2026-12-25)
 
 **Deutsch**

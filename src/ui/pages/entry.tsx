@@ -4,6 +4,9 @@ import type { EntryDetail, EntryInput, EntryTax, IncomingDetail } from '../../se
 import { bareName, CATEGORIES, category, GROUPS, guessCategory, nearTurn, type CategoryId } from '../../core/categories.ts'
 import { dec, localToday, m2, taxIn } from '../../core/calc.ts'
 import { readReceipt } from '../../core/receipt.ts'
+import { guessVat, KIND_LABEL, VAT_KINDS, type VatKind } from '../../core/vat.ts'
+import { PRIVATE } from '../../core/accounts.ts'
+import { AccountSelect } from '../accounts.tsx'
 import { api } from '../api.ts'
 import { Button, Combo, cx, DateInput, Drop, Field, fmtDate, fmtEur, fmtNum, IconButton, Modal, Num, Segmented, Select, Switch, Text, useBusy, useDebounced, useLoad, useToast } from '../ui.tsx'
 import { isPdfName, isPhotoName, photo, type FileIn } from '../files.ts'
@@ -25,22 +28,27 @@ export function YearsField({ value, onChange }: { value: number | null; onChange
 export const noteKey = (c: CategoryId): Key | null => (c === 'meals' ? 'xp_meals' : c === 'mileage' || c === 'perdiem' ? 'xp_trip' : null)
 export const noteHint = (c: CategoryId): Key | null => (c === 'meals' ? 'xp_meals_h' : c === 'gifts' || c === 'gifts_over' ? 'xp_gift_h' : c === 'income' ? 'xp_income_h' : null)
 
+/** Schuldet der Käufer die Steuer, gehört der Einkauf trotzdem in die Voranmeldung. Gefragt wird nur, wo sonst Steuer üblich wäre. */
+export function NoVatField({ value, onChange, small }: { value: VatKind | ''; onChange: (v: VatKind | '') => void; small: boolean }) {
+  const { t, lang } = useT()
+  return <Field label={t('vt_why')} hint={value ? t(small ? 'vt_why_small' : 'vt_why_h') : undefined}>{(id) => <Select<VatKind | ''> id={id} value={value} onChange={onChange} options={[{ value: '', label: t('vt_why_none') }, ...VAT_KINDS.map((k) => ({ value: k, label: KIND_LABEL[k][lang] }))]} />}</Field>
+}
 /** Regelmäßige Zahlungen, bei denen die Zehn-Tage-Regel am Jahreswechsel eine Rolle spielt */
 const REGULAR = new Set<CategoryId>(['rent', 'telecom', 'premises', 'fees', 'leasing', 'car_lease', 'car_tax', 'it', 'staff', 'interest', 'vat_paid', 'vat_refund'])
 
 export type EntrySource = { id: number } | { file: FileIn } | { incomingId: number } | { blank: true }
 type Mode = '19' | '7' | '0' | 'mix'
-interface Form { supplier: string; number: string; date: string; dueDate: string; category: CategoryId; gross: string; mode: Mode; taxes: EntryTax[]; years: number | null; taxYear: number | null; note: string; iban: string; paid: boolean; paidDate: string; files: FileIn[] }
+interface Form { supplier: string; number: string; date: string; dueDate: string; category: CategoryId; gross: string; mode: Mode; taxes: EntryTax[]; /** Warum keine Steuer auf dem Beleg steht */ vat: VatKind | ''; years: number | null; taxYear: number | null; note: string; iban: string; paid: boolean; paidDate: string; /** Womit bezahlt, leer für unverändert */ way: string; files: FileIn[] }
 const modeOf = (l: EntryTax[]): Mode => (!l.length ? '0' : l.length === 1 && (l[0].rate === '19' || l[0].rate === '7') ? l[0].rate : 'mix')
 const single = (gross: string, mode: Mode): EntryTax[] => (gross && (mode === '19' || mode === '7') ? [{ rate: mode, tax: taxIn(gross, mode) }] : [])
-const blank = (): Form => ({ supplier: '', number: '', date: localToday(), dueDate: '', category: 'other', gross: '', mode: '19', taxes: [], years: null, taxYear: null, note: '', iban: '', paid: true, paidDate: localToday(), files: [] })
-const fromInput = (x: EntryInput): Form => ({ ...blank(), supplier: x.supplier, number: x.number ?? '', date: x.date, dueDate: x.dueDate ?? '', category: x.category, gross: x.gross, mode: modeOf(x.taxes ?? []), taxes: x.taxes ?? [], years: x.years ?? null, taxYear: x.taxYear ?? null, note: x.note ?? '', iban: x.iban ?? '', paid: !!x.paidDate, paidDate: x.paidDate || localToday() })
+const blank = (): Form => ({ supplier: '', number: '', date: localToday(), dueDate: '', category: 'other', gross: '', mode: '19', taxes: [], vat: '', years: null, taxYear: null, note: '', iban: '', paid: true, paidDate: localToday(), way: '', files: [] })
+const fromInput = (x: EntryInput): Form => ({ ...blank(), supplier: x.supplier, number: x.number ?? '', date: x.date, dueDate: x.dueDate ?? '', category: x.category, gross: x.gross, mode: modeOf(x.taxes ?? []), taxes: x.taxes ?? [], vat: x.vat ?? '', years: x.years ?? null, taxYear: x.taxYear ?? null, note: x.note ?? '', iban: x.iban ?? '', paid: !!x.paidDate, paidDate: x.paidDate || localToday() })
 interface Loaded { form: Form; read: boolean; entry?: EntryDetail; incoming?: IncomingDetail; guessed: boolean }
 
 async function load(src: EntrySource, own: string): Promise<Loaded> {
   if ('id' in src) {
     const entry = await api.entry(src.id), incoming = entry.incomingId === null ? undefined : await api.incomingGet(entry.incomingId)
-    return { entry, incoming, read: false, guessed: true, form: { ...fromInput({ ...entry, files: [] }), paid: entry.status === 'paid' } }
+    return { entry, incoming, read: false, guessed: true, form: { ...fromInput({ ...entry, files: [] }), paid: entry.status === 'paid', way: entry.way?.id ?? '' } }
   }
   const incoming = 'incomingId' in src ? await api.incomingGet(src.incomingId) : undefined, input = incoming ? await api.entryFrom(incoming.id) : null
   if (input) return { incoming, read: false, guessed: true, form: fromInput(input) }
@@ -50,7 +58,7 @@ async function load(src: EntrySource, own: string): Promise<Loaded> {
   const g = file && (incoming || isPdfName(file.name)) ? readReceipt(await pdfLines(file.bytes), own, localToday()) : {}, read = !!g.gross
   const hit = guessCategory(g.supplier ?? ''), small = !g.taxes && !!g.gross
   Object.assign(form, { supplier: g.supplier ?? '', number: g.number ?? '', gross: g.gross ?? '', iban: g.iban ?? '', dueDate: g.dueDate ?? '', ...(g.date ? { date: g.date, paidDate: g.date } : {}), ...(hit ? { category: hit.category } : {}), paid: !g.dueDate })
-  form.taxes = g.taxes ?? []; form.mode = g.taxes ? modeOf(g.taxes) : small ? '0' : hit?.tax ?? '19'
+  form.taxes = g.taxes ?? []; form.mode = g.taxes ? modeOf(g.taxes) : small ? '0' : hit?.tax ?? '19'; form.vat = form.taxes.length ? '' : g.vat ?? ''; if (form.vat) form.mode = '0'
   return { incoming, read, guessed: false, form }
 }
 
@@ -63,18 +71,18 @@ export function EntryDialog({ src, at, more, onClose, onDone }: { src: EntrySour
   // Bekannte Lieferanten bringen ihre letzte Einordnung mit.
   const apply = (x: Form, name: string): Form => {
     if (touched.current.cat) return x
-    const s = known?.find((k) => bareName(k.name) === bareName(name) && bareName(name)), g = s ? null : guessCategory(name)
-    if (!s && !g) return x
-    const cat = s?.category ?? g!.category, mode = l?.read ? x.mode : s ? (s.taxRate === 'mix' ? '0' : s.taxRate) : g!.tax
-    return { ...x, category: cat, years: s?.years ?? x.years, ...(l?.read ? {} : { mode, taxes: single(x.gross, mode) }) }
+    const s = known?.find((k) => bareName(k.name) === bareName(name) && bareName(name)), g = s ? null : guessCategory(name), guessed = s ? '' : guessVat(name, g?.category)
+    if (!s && !g && guessed === x.vat) return x
+    const cat = s?.category ?? g?.category ?? x.category, vat = s ? s.vat : guessed, mode = l?.read ? x.mode : s ? (s.taxRate === 'mix' ? '0' : s.taxRate) : vat ? '0' : g?.tax ?? x.mode
+    return { ...x, category: cat, years: s?.years ?? x.years, ...(l?.read ? (x.taxes.length || x.vat ? {} : { vat }) : { mode, vat, taxes: single(x.gross, mode) }) }
   }
   useEffect(() => { if (known && l && !l.guessed) setF((x) => (x ? apply(x, x.supplier) : x)) }, [known, l])
   if (!l || !f) return null
   const chosen = into === undefined ? gaps?.find((g) => g.sure) : gaps?.find((g) => g.id === into)
   const c = category(f.category), entry = l.entry, bank = !!entry?.bank || !!chosen, set = (x: Partial<Form>) => setF({ ...f, ...x }), taxed = c.tax !== undefined && !small, per = c.per, plain = !!per || f.category === 'perdiem'
-  const tax = f.taxes.reduce((s, x) => s.plus(dec(x.tax)), dec(0)), net = dec(f.gross).minus(taxed ? tax : 0), rates = [...new Set(['19', '7', ...f.taxes.map((x) => x.rate)])]
-  const setCat = (v: CategoryId) => { touched.current.cat = true; const n = category(v), mode = f.mode === '0' && n.tax && n.tax !== '0' && !l.read && !entry ? n.tax : f.mode; set({ category: v, ...(n.tax === undefined ? { mode: '0', taxes: [] } : mode !== f.mode ? { mode, taxes: single(f.gross, mode) } : {}), years: v === 'asset' ? f.years : null }) }
-  const setGross = (gross: string) => set({ gross, taxes: f.mode === 'mix' ? f.taxes : single(gross, f.mode) }), setMode = (mode: Mode) => set({ mode, taxes: mode === 'mix' ? f.taxes : single(f.gross, mode) })
+  const tax = f.taxes.reduce((s, x) => s.plus(dec(x.tax)), dec(0)), net = dec(f.gross).minus(taxed ? tax : 0), hasVat = !!co?.prefs.modules.includes('vat'), rates = [...new Set(['19', '7', ...(hasVat && c.dir === 'out' ? ['import'] : []), ...f.taxes.map((x) => x.rate)])]
+  const setCat = (v: CategoryId) => { touched.current.cat = true; const n = category(v), mode = f.mode === '0' && n.tax && n.tax !== '0' && !l.read && !entry ? n.tax : f.mode; set({ category: v, ...(n.tax === undefined ? { mode: '0', taxes: [], vat: '' } : mode !== f.mode ? { mode, taxes: single(f.gross, mode) } : {}), years: v === 'asset' ? f.years : null }) }
+  const setGross = (gross: string) => set({ gross, taxes: f.mode === 'mix' ? f.taxes : single(gross, f.mode) }), setMode = (mode: Mode) => set({ mode, vat: '', taxes: mode === 'mix' ? f.taxes : single(f.gross, mode) })
   const setDate = (date: string) => set({ date, ...(touched.current.paid || entry ? {} : { paidDate: date }) })
   const when = bank ? (entry ?? chosen)!.paidDate ?? '' : f.paid ? f.paidDate : '', own = Number(when.slice(0, 4)), turn = when ? nearTurn(when) : null, vat = f.category === 'vat_paid' || f.category === 'vat_refund'
   // Umsatzsteuer von Anfang Januar gehört im Regelfall noch zum alten Jahr.
@@ -82,11 +90,12 @@ export function EntryDialog({ src, at, more, onClose, onDone }: { src: EntrySour
   const yearField = turn && <Field label={t('xp_year_t')} hint={t('xp_year_h')}>{() => <Segmented label={t('xp_year_t')} value={String(counts)} onChange={(v) => set({ taxYear: Number(v) })} options={[turn.other, own].sort((a, b) => a - b).map((y) => ({ value: String(y), label: String(y) }))} />}</Field>
   // Fehlt noch etwas, zum Beispiel bei einem Foto, kommt es aus der Zahlung.
   const join = (v: string) => { const g = gaps?.find((x) => String(x.id) === v); setInto(g?.id ?? null); if (g) { touched.current.cat = true; set({ supplier: f.supplier || g.supplier, category: g.category, years: g.years, taxYear: g.taxYear, ...(f.gross ? {} : { gross: g.gross, date: g.date, mode: modeOf(g.taxes), taxes: g.taxes }) }) } }
+  const way = f.way || co?.accounts.find((a) => !a.off)?.id || PRIVATE
   const ready = (plain || !!f.supplier.trim()) && !!f.date && !!f.gross && !dec(f.gross).eq(0) && (f.category !== 'asset' || !!f.years)
   const save = () => run(async () => {
     const id = await api.entrySave({
-      id: entry?.id ?? chosen?.id, incomingId: l.incoming?.id, supplier: f.supplier.trim() || c.label.de, number: f.number, date: f.date, dueDate: f.dueDate || null, category: f.category, gross: f.gross, taxes: taxed ? f.taxes : [], years: f.years, taxYear: turn ? counts : null, note: f.note, iban: f.iban, files: f.files,
-      ...(bank ? {} : { paidDate: f.paid ? f.paidDate : '' }),
+      id: entry?.id ?? chosen?.id, incomingId: l.incoming?.id, supplier: f.supplier.trim() || c.label.de, number: f.number, date: f.date, dueDate: f.dueDate || null, category: f.category, gross: f.gross, taxes: taxed ? f.taxes : [], vat: f.vat, years: f.years, taxYear: turn ? counts : null, note: f.note, iban: f.iban, files: f.files,
+      ...(bank ? {} : { paidDate: f.paid ? f.paidDate : '', ...(f.paid && !entry?.till && !plain ? { paidWith: way } : {}) }),
     })
     if (!entry && l.incoming?.status === 'new') await api.incomingStatus(l.incoming.id, 'checked')
     toast.ok(t('saved')); (onDone ?? onClose)(id)
@@ -106,11 +115,12 @@ export function EntryDialog({ src, at, more, onClose, onDone }: { src: EntrySour
         <Field label={t(plain ? 'date' : 'xp_date')}>{(id) => <DateInput id={id} value={f.date} onChange={setDate} />}</Field>
       </div>
       {taxed && <Field label={t('xp_tax')}>{() => <Segmented<Mode> label={t('xp_tax')} value={f.mode} onChange={setMode} options={[{ value: '19', label: '19 %' }, { value: '7', label: '7 %' }, { value: '0', label: t('xp_t0') }, { value: 'mix', label: t('xp_mix') }]} />}</Field>}
-      {taxed && f.mode === 'mix' && <div className="grid g2">{rates.map((r) => <Field key={r} label={`${t('tax')} ${fmtNum(r, 0, 2)} %`}>{(id) => <Num id={id} min={2} max={2} value={f.taxes.find((x) => x.rate === r)?.tax} onChange={(v) => set({ taxes: [...f.taxes.filter((x) => x.rate !== r), ...(v ? [{ rate: r, tax: v }] : [])] })} />}</Field>)}</div>}
+      {taxed && f.mode === 'mix' && <div className="grid g2">{rates.map((r) => <Field key={r} label={r === 'import' ? t('vt_import') : `${t('tax')} ${fmtNum(r, 0, 2)} %`}>{(id) => <Num id={id} min={2} max={2} value={f.taxes.find((x) => x.rate === r)?.tax} onChange={(v) => set({ taxes: [...f.taxes.filter((x) => x.rate !== r), ...(v ? [{ rate: r, tax: v }] : [])] })} />}</Field>)}</div>}
+      {hasVat && c.dir === 'out' && c.tax !== undefined && (f.vat || (taxed && f.mode === '0' && c.tax !== '0')) && <NoVatField small={small} value={f.vat} onChange={(vat) => { touched.current.cat = true; set({ vat }) }} />}
       {f.category === 'gwg' && big && <div className="note warn"><span>{t('xp_to_asset')} <button type="button" className="link" onClick={() => setCat('asset')}>{t('xp_switch')}</button></span></div>}
       {f.category === 'asset' && <YearsField value={f.years} onChange={(years) => set({ years })} />}
       {f.category === 'asset' && !!f.gross && !big && <div className="note"><span>{t('xp_to_gwg')} <button type="button" className="link" onClick={() => setCat('gwg')}>{t('xp_switch')}</button></span></div>}
-      {bank ? <p className="muted">{t((entry ?? chosen)!.bank ? 'xp_paid_bank' : 'xp_paid_at', { d: fmtDate((entry ?? chosen)!.paidDate ?? '') })}</p> : !plain && <><Switch checked={f.paid} onChange={(paid) => { touched.current.paid = true; set({ paid, ...(paid && entry && !entry.paidDate ? { paidDate: localToday() } : {}) }) }} label={t('xp_paid')} hint={f.paid ? undefined : t('xp_paid_h')} />{f.paid && <Field label={t('xp_paid_on')}>{(id) => <DateInput id={id} value={f.paidDate} onChange={(paidDate) => { touched.current.paid = true; set({ paidDate }) }} />}</Field>}</>}
+      {bank ? <p className="muted">{t((entry ?? chosen)!.bank ? 'xp_paid_bank' : 'xp_paid_at', { d: fmtDate((entry ?? chosen)!.paidDate ?? '') })}</p> : !plain && <><Switch checked={f.paid} onChange={(paid) => { touched.current.paid = true; set({ paid, ...(paid && entry && !entry.paidDate ? { paidDate: localToday() } : {}) }) }} label={t('xp_paid')} hint={f.paid ? undefined : t('xp_paid_h')} />{f.paid && <div className="grid g2"><Field label={t('xp_paid_on')}>{(id) => <DateInput id={id} value={f.paidDate} onChange={(paidDate) => { touched.current.paid = true; set({ paidDate }) }} />}</Field>{co && !entry?.till && <Field label={t('ac_paid_with')} hint={way === PRIVATE ? t('ac_private_h') : undefined}>{(id) => <AccountSelect id={id} state={co} pays keep={entry?.way?.id} value={way} onChange={(v) => set({ way: v })} />}</Field>}</div>}</>}
       {!plain && REGULAR.has(f.category) && yearField}
       {!plain && <details className="more"><summary>{t('ed_more')}</summary><div className="grid g2">{!REGULAR.has(f.category) && yearField}<Field label={t('xp_number')} optional>{(id) => <Text id={id} value={f.number} onChange={(number) => set({ number })} />}</Field><Field label={t('due')} optional>{(id) => <DateInput id={id} value={f.dueDate} onChange={(dueDate) => set({ dueDate })} />}</Field>{!nk && <Field label={t('note')} optional className="span2">{(id) => <Text id={id} value={f.note} onChange={(note) => set({ note })} />}</Field>}</div></details>}
     </div>

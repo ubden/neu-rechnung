@@ -6,11 +6,15 @@ import type { Goods } from '../core/goods.ts'
 import type { CloudNotice } from './cloud.ts'
 import type { SaleInput } from './sale.ts'
 import type { CardStep } from '../devices/card.ts'
+import type { ShopPay, ShopStatus, StatusRole } from '../shops/classic.ts'
 import type { ShopId, ShopIssue } from '../shops/order.ts'
 import type { LabelPrefs } from '../core/labels.ts'
 import type { TimeEntry, TimeGroup } from '../core/worktime.ts'
 import type { MeasureData, OpeningRule } from '../core/measure.ts'
 import type { BonKind, MoveKind } from '../core/till.ts'
+import type { Land } from '../core/taxno.ts'
+import type { VatKind, VatRule } from '../core/vat.ts'
+import type { Account } from '../core/accounts.ts'
 
 export interface Prefs {
   uiLanguage: 'de' | 'en' | 'tr'
@@ -56,7 +60,7 @@ export interface DocDetail extends DocSummary {
   /** An der Kasse entstanden. Storno und Rückgabe laufen dann über sie. */ till: boolean
   data: DocData; totals: Totals; report: ValidationReport | null
   artifacts: { id: number; role: string; name: string; mime: string; sha256: string; size: number }[]
-  payments: { id: number; date: string; amount: string; type: string; note: string | null; voided: number; bank: number; cash: number; /** Nummer des Kassenbelegs */ till: number | null }[]
+  payments: { id: number; date: string; amount: string; type: string; note: string | null; voided: number; bank: number; cash: number; /** Nummer des Kassenbelegs */ till: number | null; /** Konto, auf dem das Geld einging */ account: string | null; /** Zeile im Kassenbuch */ cashNo: number | null }[]
   links: { id: number; number: string; kind: DocKind; direction: 'from' | 'to' }[]
   mails: { to_addr: string; cc: string | null; subject: string; files: string | null; sent_at: string }[]
 }
@@ -88,13 +92,16 @@ export interface UpdateState {
   mode: 'auto' | 'notify' | 'none'; auto: boolean; /** Startet das Programm nach der Installation von selbst? */ restart: boolean; checked: string | null; /** Gerade aktualisiert, nur einmal gemeldet */ updated: boolean
   state: 'idle' | 'checking' | 'current' | 'available' | 'loading' | 'ready' | 'error'; version?: string; percent?: number; error?: 'update_offline' | 'update_damaged' | 'update_failed'
 }
-export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; /** Bestellungen aus Onlineshops, bei denen etwas zu tun ist */ shopOpen: number; /** Shop, dessen Zugang erneuert werden muss */ shopFault: ShopId | null; /** Shop, dessen Rechnungen nicht hinausgehen */ shopHold: ShopId | null; timer: Timer | null; /** Kasse eingeschaltet: `setup` ohne TSE, `ready` betriebsbereit */ till: 'setup' | 'ready' | null; /** Angeschlossenes Kartengerät */ card: CardDevice['provider'] | null; companies: CompanyInfo[] }
+export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; /** Eigene Konten, das Standardkonto zuerst */ accounts: Account[]; /** Kassenbuch eingeschaltet und zuständig */ cashbook: boolean; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; /** Bestellungen aus Onlineshops, bei denen etwas zu tun ist */ shopOpen: number; /** Shop, dessen Zugang erneuert werden muss */ shopFault: ShopId | null; /** Shop, dessen Rechnungen nicht hinausgehen */ shopHold: ShopId | null; /** Umsatzsteuer-Voranmeldung: im Menü zu sehen und der nächste offene Zeitraum */ vat: { shown: boolean; due: VatDue | null }; timer: Timer | null; /** Kasse eingeschaltet: `setup` ohne TSE, `ready` betriebsbereit */ till: 'setup' | 'ready' | null; /** Angeschlossenes Kartengerät */ card: CardDevice['provider'] | null; companies: CompanyInfo[] }
 
 /** Verbindung zu einem Onlineshop */
 export interface ShopLink {
   shop: ShopId; name: string; /** Adresse des Shops und Client ID, damit beim Erneuern nur das Geheimnis fehlt */ address?: string; client?: string; /** Bestellungen ab diesem Tag */ from: string; lastOk: string | null; error: { code: string; detail?: string } | null; /** Warum geschriebene Rechnungen gerade nicht hinausgehen */ hold: { code: string; detail?: string } | null; /** Fehlende Berechtigungen */ missing: string[]; /** Der Anbieter gibt Namen und Anschriften nicht frei */ blind: boolean
-  /** Rechnungen von selbst schreiben */ auto: boolean; /** Gleich an den Kunden schicken: bei Shopify per E-Mail, bei Amazon in das Kundenkonto */ send: boolean
+  /** Rechnungen von selbst schreiben */ auto: boolean; /** Gleich an den Kunden schicken: bei Amazon in das Kundenkonto, sonst per E-Mail */ send: boolean
+  /** Bedeutung der Bestellstatus und Zahlungsarten, bei Shops, die nur darüber Auskunft geben */ statuses?: ShopStatus[]; pays?: ShopPay[]
 }
+/** Was sich an einer Verbindung einstellen lässt. `roles` nach Status, `later` nach Zahlungsart: Der Kunde zahlt erst nach der Lieferung. */
+export interface ShopChange { auto?: boolean; send?: boolean; roles?: Record<string, StatusRole>; later?: Record<string, boolean> }
 export interface ShopState { links: ShopLink[]; /** Gibt es schon Bestellungen? */ any: boolean; /** E-Mail-Versand ist eingerichtet */ mail: boolean }
 export type ShopStart = 'today' | 'month' | 'days60'
 export interface ShopInput { shop: ShopId; address?: string; id: string; secret: string; refresh?: string; start: ShopStart }
@@ -160,33 +167,66 @@ export interface TillMove { kind: MoveKind; amount: string; text?: string; categ
 /** Eine Zahlung in der Einnahmen-Überschuss-Übersicht */
 export interface ProfitItem { date: string; party: string; number: string; amount: string; docId?: number; entryId?: number }
 export interface ProfitRow { /** Zeile im Vordruck des Jahres */ row: number | null; label: Lang3; amount: string; items: ProfitItem[] }
+// ---- Umsatzsteuer-Voranmeldung ----
+export interface VatDue { period: string; due: string; /** Tage bis zur Frist, negativ nach Ablauf */ days: number }
+export interface VatItem { date: string; party: string; number: string; amount: string; docId?: number; entryId?: number; /** Eigener Betrag, siehe VatOwn */ own?: number }
+/** Zeile des Vordrucks. `value` ist die Bemessungsgrundlage in vollen Euro oder die Steuer in Cent, `tax` die Steuer zu einer Bemessungsgrundlage. */
+export interface VatLine { kz: string; line: number | null; label: Lang3; unit: 'net' | 'tax'; sign: 1 | -1 | 0; value: string; taxKz: string | null; tax: string | null; items: VatItem[] }
+/** Betrag, den kein Beleg hergibt. `each` wiederholt ihn in jedem Zeitraum bis `to`. */
+export interface VatOwn { id: number; kz: string; amount: string; note: string; from: string; each: boolean; to?: string }
+/** `changed`: Nach dem Senden hat sich noch etwas geändert. */
+export interface VatPeriod { period: string; due: string; state: 'filed' | 'changed' | 'late' | 'open' | 'running' }
+export interface VatChange { kz: string; party: string; number: string; was: string | null; now: string | null; docId?: number; entryId?: number }
+export interface VatSetup { ready: boolean; since: string; land: Land | null; special: Record<string, string>; own: VatOwn[]; /** Kleinunternehmer */ small: boolean }
+export interface VatReport {
+  period: string; from: string; to: string; due: string; year: number; state: VatPeriod['state']; lines: VatLine[]; /** Werte je Kennzahl für Mein ELSTER */ kz: Record<string, string>; /** Positiv ist zu zahlen, negativ kommt zurück */ result: string
+  filed: { id: number; at: string; corrected: boolean; result: string }[]; changes: VatChange[]; /** Steuernummer im ELSTER-Format */ taxNo: string | null; land: Land | null; /** Datei für Mein ELSTER möglich */ xml: boolean; /** Dateiformat dieses Jahres noch nicht bestätigt */ fresh: boolean
+  hints: { noTaxNo: boolean; badTaxNo: boolean; waiting: number; bankOpen: number; drafts: number; noFile: { count: number; tax: string }; margin: string; untaxed: { count: number; sum: string }; /** Zusammenfassende Meldung nötig */ recap: boolean; mixed: boolean; /** Vorschlag für die Sondervorauszahlung */ special: string | null }
+}
+export interface VatPage { setup: VatSetup; rule: VatRule; periods: VatPeriod[]; report: VatReport | null; years: number[] }
+
 export interface Profit {
   year: number; /** Jahr des Vordrucks, dessen Zeilen gezeigt werden */ form: number; exactForm: boolean; income: ProfitRow[]; expense: ProfitRow[]; incomeTotal: string; expenseTotal: string; profit: string; notDeductible: ProfitRow[]
   months: { in: string; out: string }[]; years: number[]
   hints: { noFile: ProfitItem[]; unpaid: number; margin: boolean; waiting: number; bankOpen: number; corporate: boolean; homeoffice: boolean }
 }
 
+/** `rate` ist der Satz oder `import` für Einfuhrumsatzsteuer, die der Zoll oder das Versandunternehmen berechnet. */
 export interface EntryTax { rate: string; tax: string }
 export interface EntryInput {
   id?: number | null; incomingId?: number | null; supplier: string; number?: string; date: string; dueDate?: string | null; category: CategoryId
   /** Brutto. Erstattungen und Gutschriften sind negativ. */
   gross: string; taxes?: EntryTax[]; /** Nutzungsdauer in Jahren für die Abschreibung */ years?: number | null; /** abweichendes Jahr nach der Zehn-Tage-Regel */ taxYear?: number | null
   note?: string; iban?: string; files?: { name: string; bytes: Uint8Array }[]
+  /** Einkauf ohne ausgewiesene Steuer, für den wir sie schulden. Ohne Angabe bleibt alles wie es ist. */ vat?: VatKind | ''
   /** Datum der Zahlung, leer für noch offen, ohne Angabe bleibt alles wie es ist */ paidDate?: string | null
+  /** Womit bezahlt: Kennung des Kontos, `cash` aus dem Kassenbuch oder `private` */ paidWith?: string
 }
-export interface EntryRow { id: number; supplier: string; number: string; date: string; dueDate: string | null; category: CategoryId; gross: string; tax: string; taxes: EntryTax[]; open: string; status: 'open' | 'overdue' | 'partial' | 'paid'; hasFile: boolean; incomingId: number | null; bank: boolean; /** Kassenbeleg, wenn bar aus der Kasse bezahlt */ till: number | null; paidDate: string | null; years: number | null; taxYear: number | null; note: string; iban: string }
+/** Weg einer Zahlung. Der Name fehlt bei `cash` und `private`, die heißen in jeder Sprache anders. */
+export interface PayWay { id: string; label: string }
+export interface EntryRow { id: number; supplier: string; number: string; date: string; dueDate: string | null; category: CategoryId; gross: string; tax: string; taxes: EntryTax[]; open: string; status: 'open' | 'overdue' | 'partial' | 'paid'; hasFile: boolean; incomingId: number | null; bank: boolean; /** Kassenbeleg, wenn bar aus der Kasse bezahlt */ till: number | null; paidDate: string | null; years: number | null; taxYear: number | null; note: string; iban: string; vat: VatKind | ''; /** Womit zuletzt bezahlt */ way: PayWay | null; /** Zeile im Kassenbuch */ cashNo: number | null }
 /** Eintrag, dem der Beleg fehlt. `sure`: Betrag und Name passen zum neuen Beleg. */
 export interface EntryGap extends EntryRow { sure: boolean }
-export interface EntryDetail extends EntryRow { files: { id: number; name: string; mime: string; size: number }[]; payments: { id: number; date: string; amount: string; type: string; bank: boolean }[] }
+export interface EntryDetail extends EntryRow { files: { id: number; name: string; mime: string; size: number }[]; payments: { id: number; date: string; amount: string; type: string; bank: boolean; way: PayWay | null; cashNo: number | null }[] }
 /** Was der letzte Beleg eines Lieferanten über den nächsten verrät */
-export interface Supplier { name: string; category: CategoryId; taxRate: '19' | '7' | '0' | 'mix'; years: number | null; iban: string; count: number }
+export interface Supplier { name: string; category: CategoryId; taxRate: '19' | '7' | '0' | 'mix'; vat: VatKind | ''; years: number | null; iban: string; count: number }
 
 /** Offener Posten, zu dem ein Kontoumsatz passen kann. `amount` hat das Vorzeichen des Kontos. */
 export interface BankTarget { docId?: number; entryId?: number; paymentId?: number; kind: 'invoice' | 'refund' | 'entry' | 'payment'; number: string; party: string; date: string; dueDate: string | null; amount: string; /** Betrag nach Skonto */ skonto?: string; iban?: string }
 export interface BankItem { docId?: number; entryId?: number; paymentId?: number; amount: string; /** Was mit dem Fehlbetrag geschieht. Ohne Angabe bleibt er offen. */ rest?: 'skonto' | 'writeoff'; number?: string; party?: string; kind?: BankTarget['kind']; /** Was danach noch offen ist, nur zur Anzeige */ stays?: string }
-export interface BankCreate { category: CategoryId; taxRate: '19' | '7' | '0'; supplier?: string; years?: number; note?: string; files?: { name: string; bytes: Uint8Array }[] }
-export interface BankSuggestion { level: 'sure' | 'likely'; why: 'number' | 'name' | 'amount' | 'skonto' | 'sum' | 'linked' | 'learned' | 'word' | 'own' | 'cards'; items: BankItem[]; create?: BankCreate }
+export interface BankCreate { category: CategoryId; taxRate: '19' | '7' | '0'; vat?: VatKind | ''; supplier?: string; years?: number; note?: string; files?: { name: string; bytes: Uint8Array }[] }
+export interface BankSuggestion { level: 'sure' | 'likely'; why: 'number' | 'name' | 'amount' | 'skonto' | 'sum' | 'linked' | 'learned' | 'word' | 'own' | 'cards' | 'cash'; items: BankItem[]; create?: BankCreate }
 export interface BankRow { id: number; account: string; date: string; amount: string; name: string; iban: string; purpose: string; rest: string; suggestion: BankSuggestion | null; items: { docId?: number; entryId?: number; number: string; party: string; category?: CategoryId; amount: string; type: string; paid: string; noFile: boolean }[] }
-export interface BankState { rows: BankRow[]; open: number; sure: number; accounts: string[]; imports: { id: number; name: string; at: string; count: number; from: string; to: string }[] }
+/** Konto auf der Seite „Bank und Kasse“ */
+export interface AccountCard extends Account { /** So heißt es bei den Umsätzen */ key: string; main: boolean; /** Stand laut letztem Auszug */ balance: { date: string; amount: string } | null; /** Umsätze ohne Zuordnung */ open: number; count: number; /** Letzter eingelesener Tag */ last: string | null }
+export interface BankState { rows: BankRow[]; open: number; sure: number; accounts: AccountCard[]; imports: { id: number; name: string; at: string; count: number; from: string; to: string }[] }
 export interface BankChoices { targets: BankTarget[]; /** weitere offene Umsätze desselben Partners */ alike: number[]; create: BankCreate }
-export interface BankImportResult { name: string; added: number; known: number; pending: number; foreign: number; error?: string }
+export interface BankImportResult { name: string; added: number; known: number; pending: number; foreign: number; error?: string; /** Konten, in die eingelesen wurde */ into?: string[]; /** Darunter eines, das bisher fehlte */ created?: boolean }
+
+export type CashKind = 'opening' | 'settle' | 'expense' | 'income' | 'bank_out' | 'bank_in' | 'private_out' | 'private_in' | 'count'
+export interface CashInput { kind: MoveKind; date: string; amount: string; text?: string; receipt?: string; category?: CategoryId; rate?: '19' | '7' | '0'; files?: { name: string; bytes: Uint8Array }[] }
+export interface CashRow { id: number; date: string; kind: CashKind; amount: string; text: string; /** Text ist nur die feste Bezeichnung der Art */ plain: boolean; receipt: string; /** Bestand danach */ balance: string; docId: number | null; number: string | null; entryId: number | null; storno: boolean; undone: boolean; bank: boolean; /** Tag der Eingabe, wenn er später liegt */ late: string | null }
+export interface CashState {
+  on: boolean; started: boolean; since: string | null; balance: string; month: string; months: string[]; /** Bestand zu Monatsbeginn */ carried: string; rows: CashRow[]; closing: string
+  personal: boolean; vatFree: boolean; expenses: boolean; /** Vorschlag für die nächste Quittungsnummer */ receipt: string; /** Zuletzt gezählt */ counted: string | null
+}

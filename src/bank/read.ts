@@ -1,3 +1,4 @@
+import type Big from 'big.js'
 import type { XmlElement } from 'libxml2-wasm'
 import { dec, m2 } from '../core/calc.ts'
 import { decodeText, norm, parseNumbers, scan } from '../core/csv.ts'
@@ -8,7 +9,11 @@ import { readXlsx } from '../service/xlsx.ts'
 
 /** Ein gebuchter Umsatz. `amount` trägt das Vorzeichen aus Sicht des Kontos, `account` ist leer, wenn die Datei das Konto nicht nennt. */
 export interface RawTx { account: string; date: string; amount: string; name: string; iban: string; purpose: string; ref: string }
-export interface BankFile { format: 'camt' | 'mt940' | 'csv'; tx: RawTx[]; /** vorgemerkt, noch nicht gebucht */ pending: number; /** andere Währung als Euro */ foreign: number }
+/** Stand eines Kontos am Ende eines Tages */
+export interface RawBalance { account: string; date: string; amount: string }
+/** Was der Auszug über das Konto selbst verrät */
+export interface RawAccount { key: string; bic?: string; bankName?: string; holder?: string }
+export interface BankFile { format: 'camt' | 'mt940' | 'csv'; tx: RawTx[]; balances?: RawBalance[]; accounts?: RawAccount[]; /** vorgemerkt, noch nicht gebucht */ pending: number; /** andere Währung als Euro */ foreign: number }
 
 const tidy = (s: string | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
 const noRef = (s: string) => (/^(notprovided|nonref|not provided)$/i.test(s) ? '' : s)
@@ -21,7 +26,7 @@ export async function readBankFile(bytes: Uint8Array): Promise<BankFile> {
     const parts: BankFile[] = []
     for (const n of z.names.filter((x) => /\.(xml|c5[0-9]|sta|mt940|txt|csv)$/i.test(x)).slice(0, 2000)) parts.push(await readBankFile(z.read(n)!))
     if (!parts.length) throw new AppError('bank_format')
-    return { format: parts[0].format, tx: parts.flatMap((p) => p.tx), pending: parts.reduce((s, p) => s + p.pending, 0), foreign: parts.reduce((s, p) => s + p.foreign, 0) }
+    return { format: parts[0].format, tx: parts.flatMap((p) => p.tx), balances: parts.flatMap((p) => p.balances ?? []), accounts: parts.flatMap((p) => p.accounts ?? []), pending: parts.reduce((s, p) => s + p.pending, 0), foreign: parts.reduce((s, p) => s + p.foreign, 0) }
   }
   const text = decodeText(bytes).replace(/^\ufeff/, '')
   if (/^\s*</.test(text)) { if (!/BkToCstmr|BkToCstmrStmt|BankToCustomer/.test(text)) throw new AppError('bank_format'); return camt(bytes) }
@@ -42,13 +47,15 @@ async function camt(bytes: Uint8Array): Promise<BankFile> {
     const all = (e: XmlElement, p: string) => e.find(path(p)) as XmlElement[]
     const val = (e: XmlElement | undefined, ...ps: string[]) => { for (const p of ps) { const v = e && tidy((e.get(path(p)) as XmlElement | null)?.content); if (v) return v } return '' }
     const day = (e: XmlElement, p: string) => val(e, `${p}/Dt`, `${p}/DtTm`).slice(0, 10)
-    const out: BankFile = { format: 'camt', tx: [], pending: 0, foreign: 0 }
+    const out: BankFile = { format: 'camt', tx: [], pending: 0, foreign: 0, balances: [], accounts: [] }, ccyOf = (e: XmlElement | null) => (e?.get('@Ccy') as { content: string } | null)?.content ?? 'EUR'
     for (const st of doc.find(`//*[local-name()='Stmt' or local-name()='Rpt' or local-name()='Ntfctn']`) as XmlElement[]) {
       const account = cleanIban(val(st, 'Acct/Id/IBAN', 'Acct/Id/Othr/Id'))
+      if (account) out.accounts!.push({ key: account, bic: val(st, 'Acct/Svcr/FinInstnId/BICFI', 'Acct/Svcr/FinInstnId/BIC') || undefined, bankName: val(st, 'Acct/Svcr/FinInstnId/Nm') || undefined, holder: val(st, 'Acct/Ownr/Nm') || undefined })
+      for (const b of all(st, 'Bal')) if (val(b, 'Tp/CdOrPrtry/Cd') === 'CLBD') { const a = b.get(path('Amt')) as XmlElement | null, date = day(b, 'Dt'), v = tidy(a?.content); if (date && v && ccyOf(a) === 'EUR') out.balances!.push({ account, date, amount: m2(val(b, 'CdtDbtInd') === 'DBIT' ? dec(v).neg() : dec(v)) }) }
       for (const n of all(st, 'Ntry')) {
         const status = val(n, 'Sts/Cd', 'Sts')
         if (status && status !== 'BOOK') { out.pending++; continue }
-        const amt = n.get(path('Amt')) as XmlElement | null, ccy = (e: XmlElement | null) => (e?.get('@Ccy') as { content: string } | null)?.content ?? 'EUR'
+        const amt = n.get(path('Amt')) as XmlElement | null, ccy = ccyOf
         if (ccy(amt) !== 'EUR') { out.foreign++; continue }
         const credit = val(n, 'CdtDbtInd') === 'CRDT', total = dec(tidy(amt?.content)), date = day(n, 'BookgDt') || day(n, 'ValDt'), parts = all(n, 'NtryDtls/TxDtls')
         const own = (d: XmlElement) => { const a = (d.get(path('Amt')) ?? d.get(path('AmtDtls/TxAmt/Amt'))) as XmlElement | null; return a && ccy(a) === 'EUR' ? dec(tidy(a.content)) : null }
@@ -77,7 +84,7 @@ function germanIban(account: string): string {
   return `DE${String(check).padStart(2, '0')}${bban}`
 }
 function mt940(text: string): BankFile {
-  const out: BankFile = { format: 'mt940', tx: [], pending: 0, foreign: 0 }, fields: { tag: string; value: string }[] = []
+  const out: BankFile = { format: 'mt940', tx: [], pending: 0, foreign: 0, balances: [] }, fields: { tag: string; value: string }[] = []
   for (const line of text.split(/\r?\n/)) {
     const m = /^:(\d{2}[A-Z]?):(.*)$/.exec(line)
     if (m) fields.push({ tag: m[1], value: m[2] }); else if (fields.length && line !== '-' && !line.startsWith('{') && !line.startsWith('-}')) fields[fields.length - 1].value += `\n${line}`
@@ -86,6 +93,7 @@ function mt940(text: string): BankFile {
   for (const [i, f] of fields.entries()) {
     if (f.tag === '25') account = germanIban(f.value)
     if (f.tag === '60F' || f.tag === '60M') currency = /^[CD]\d{6}([A-Z]{3})/.exec(f.value)?.[1] ?? 'EUR'
+    if (f.tag === '62F') { const b = /^([CD])(\d{2})(\d{2})(\d{2})EUR(\d+,\d*)/.exec(f.value); if (b) out.balances!.push({ account, date: `20${b[2]}-${b[3]}-${b[4]}`, amount: m2(dec(b[5].replace(/,$/, '')).times(b[1] === 'C' ? 1 : -1)) }) }
     if (f.tag !== '61') continue
     const m = /^(\d{2})(\d{2})(\d{2})(\d{4})?(R?[CD])([A-Z])?(\d+,\d*)/.exec(f.value)
     if (!m) continue
@@ -115,7 +123,7 @@ const WORDS = {
   amount: 'betrag betrageur umsatz umsatzineur amount amounteur betragineur tutar', debit: 'soll sollbetrag belastung debit', credit: 'haben habenbetrag gutschrift credit',
   name: 'namezahlungsbeteiligter beguenstigterzahlungspflichtiger auftraggeberempfaenger beguenstigterauftraggeber empfaengerauftraggeber empfaengerzahlungspflichtiger partnername counterpartyname payee empfaenger1 empfaenger name auftraggeber',
   payer: 'zahlungspflichtiger', payee: 'zahlungsempfaengerin zahlungsempfaenger', iban: 'ibanzahlungsbeteiligter kontonummeriban ibankontonummer partneriban gegeniban ibandesbeteiligten iban',
-  purpose: 'verwendungszweck paymentreference reference zweck buchungstext description vorgang aciklama', own: 'auftragskonto ibanauftragskonto ibanauftraggeberkonto kontonummer', ref: 'kundenreferenzendtoend kundenreferenz endtoendreferenz', status: 'status info', currency: 'waehrung currency',
+  purpose: 'verwendungszweck paymentreference reference zweck buchungstext description vorgang aciklama', own: 'auftragskonto ibanauftragskonto ibanauftraggeberkonto kontonummer', ref: 'kundenreferenzendtoend kundenreferenz endtoendreferenz', status: 'status info', currency: 'waehrung currency', balance: 'saldo saldonachbuchung saldonachumsatz kontostand saldoineur saldoeur balance runningbalance',
 } as const
 type Col = keyof typeof WORDS
 const isoDate = (s: string): string => {
@@ -135,7 +143,7 @@ function table(rows: string[][]): BankFile {
   if (head < 0) { col = byContent(rows); if (col.date === undefined || col.amount === undefined) throw new AppError('bank_format') }
   const pre = rows.slice(0, Math.max(head, 0)).flat().map((x) => /[A-Z]{2}\d{2}[A-Z0-9 ]{11,40}/.exec(x.toUpperCase())?.[0] ?? '').find(isIban)
   const body = rows.slice(head + 1), cell = (r: string[], k: Col) => (col[k] === undefined ? '' : tidy(r[col[k]!]))
-  const amount = money(body.map((r) => cell(r, 'amount'))), debit = money(body.map((r) => cell(r, 'debit'))), credit = money(body.map((r) => cell(r, 'credit'))), out: BankFile = { format: 'csv', tx: [], pending: 0, foreign: 0 }
+  const amount = money(body.map((r) => cell(r, 'amount'))), debit = money(body.map((r) => cell(r, 'debit'))), credit = money(body.map((r) => cell(r, 'credit'))), after = money(body.map((r) => cell(r, 'balance'))), out: BankFile = { format: 'csv', tx: [], pending: 0, foreign: 0, balances: [] }, seen: { at: string; v: Big; bal: Big | null; account: string }[] = []
   for (const [i, r] of body.entries()) {
     const date = isoDate(cell(r, 'date')), a = amount[i] ?? (credit[i] ? m2(dec(credit[i]).abs()) : debit[i] ? m2(dec(debit[i]).abs().neg()) : null)
     if (/vorgemerkt|pending/i.test(cell(r, 'status'))) { out.pending++; continue }
@@ -143,7 +151,10 @@ function table(rows: string[][]): BankFile {
     const cur = cell(r, 'currency').toUpperCase(); if (cur && cur !== 'EUR' && cur !== '€') { out.foreign++; continue }
     const own = cleanIban(cell(r, 'own')), payer = cell(r, 'payer'), payee = cell(r, 'payee'), iban = cleanIban(cell(r, 'iban'))
     out.tx.push({ account: isIban(own) ? own : cleanIban(pre ?? ''), date, amount: m2(dec(a)), name: cell(r, 'name') || (dec(a).gt(0) ? payer : payee) || payee || payer, iban: isIban(iban) && iban !== own ? iban : '', purpose: cell(r, 'purpose'), ref: noRef(cell(r, 'ref')) })
+    seen.push({ at: date, v: dec(a), bal: after[i] ? dec(after[i]) : null, account: out.tx.at(-1)!.account })
   }
+  // Der Saldo steht je Zeile. Ob die neueste oben oder unten steht, zeigt die Rechnung selbst. Geht sie nicht auf, bleibt der Stand offen.
+  for (const [last, prev] of [[seen[0], seen[1]], [seen.at(-1), seen.at(-2)]]) if (last?.bal && (prev ? prev.bal && last.at >= prev.at && last.account === prev.account && last.bal.minus(last.v).eq(prev.bal) : true)) { out.balances!.push({ account: last.account, date: last.at, amount: m2(last.bal) }); break }
   if (!out.tx.length && !out.pending && !out.foreign) throw new AppError('bank_format')
   return out
 }

@@ -26,7 +26,7 @@ To try the cash register without a contract, start the simulated TSE with `node 
 
 `node scripts/dev-devices.ts access.json` starts a simulated card terminal (ZVT), SumUp reader and Epson TSE. `npm run dev` finds them by itself, the desktop app needs `--geraete=zvt:5196,sumup:5195,epson:5194`. The head of the script shows how to make a payment fail or the connection drop. The tests never search a real network and never send anything to a real printer.
 
-`node scripts/dev-shops.ts access.json` starts a simulated Shopify and Amazon with a few invented orders and writes the credentials to that file. `npm run dev` finds them by itself, the desktop app needs `--shops=shopify:5190,amazon:5191`. The head of the script shows how to add refunds, cancel an order or make the services fail. The tests never call the real services.
+`node scripts/dev-shops.ts access.json` starts simulated shops (Shopify, Amazon, Gambio, xt:Commerce, modified, osCommerce) with a few invented orders and writes the credentials to that file. `npm run dev` finds them by itself, the desktop app needs `--shops=shopify:5190,amazon:5191`. The head of the script shows how to add refunds, cancel an order or make the services fail. The tests never call the real services.
 
 ## Layout
 
@@ -39,7 +39,7 @@ To try the cash register without a contract, start the simulated TSE with `node 
 | `src/db`, `src/service` | SQLite, document locking, audit log, business logic |
 | `src/mail`, `src/export` | SMTP, IMAP, DATEV, DSFinV-K, archive |
 | `src/tse` | security module of the cash register (fiskaly, Epson) |
-| `src/shops` | orders from Shopify and Amazon, reading and tax rules (`order.ts`) |
+| `src/shops` | orders from the online shops, reading and tax rules (`order.ts`), the PHP file for shops on their own web space (`connectorfile.ts`) |
 | `src/devices` | card terminals (ZVT, SumUp), device search, raw data to printers |
 | `src/main`, `src/preload` | Electron, updates (`update.ts`) |
 | `src/ui` | React interface, texts in `i18n/messages.ts` and `i18n/en.ts` |

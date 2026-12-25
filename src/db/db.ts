@@ -199,6 +199,34 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX shop_refunds_doc ON shop_refunds(doc_id) WHERE doc_id IS NOT NULL;
   CREATE INDEX shop_refunds_open ON shop_refunds(order_id) WHERE state = 'open';
   `,
+  `
+  -- Gesendete Voranmeldungen mit ihrem Stand. So fällt auf, wenn sich danach noch etwas ändert.
+  CREATE TABLE vat_returns (id INTEGER PRIMARY KEY, period TEXT NOT NULL, at TEXT NOT NULL, corrected INTEGER NOT NULL, data TEXT NOT NULL, voided INTEGER NOT NULL DEFAULT 0) STRICT;
+  CREATE TRIGGER vat_returns_locked_u BEFORE UPDATE ON vat_returns WHEN OLD.voided = 1 OR NEW.id <> OLD.id OR NEW.period <> OLD.period OR NEW.at <> OLD.at OR NEW.corrected <> OLD.corrected OR NEW.data <> OLD.data BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER vat_returns_locked_d BEFORE DELETE ON vat_returns BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  -- Einkauf, für den wir die Steuer schulden: eu_service, eu_goods, eu_goods7, rc
+  ALTER TABLE entries ADD COLUMN vat TEXT NOT NULL DEFAULT '';
+  -- Das neue Modul erscheint auch dort, wo die Auswahl schon gespeichert ist.
+  UPDATE settings SET value = json_insert(value, '$.modules[#]', 'vat') WHERE key = 'prefs' AND json_type(value, '$.modules') = 'array' AND EXISTS (SELECT 1 FROM json_each(settings.value, '$.modules') WHERE value = 'expenses');
+  `,
+  `
+  -- Auf welches Konto eine von Hand eingetragene Zahlung ging: Kennung aus der Einstellung accounts oder private
+  ALTER TABLE payments ADD COLUMN account TEXT;
+  -- Stand des Kontos laut Auszug
+  CREATE TABLE bank_balances (import_id INTEGER NOT NULL REFERENCES bank_imports(id) ON DELETE CASCADE, account TEXT NOT NULL, date TEXT NOT NULL, amount TEXT NOT NULL) STRICT;
+  -- Kassenbuch zu einer offenen Kasse. Zeilen sind sofort fest, nur die Verbindung zum Kontoumsatz darf sich ändern.
+  CREATE TABLE cash_book (
+    id INTEGER PRIMARY KEY, date TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('opening','settle','expense','income','bank_out','bank_in','private_out','private_in','count')), amount TEXT NOT NULL, text TEXT NOT NULL, receipt TEXT NOT NULL,
+    doc_id INTEGER REFERENCES documents(id), entry_id INTEGER REFERENCES entries(id), ref_id INTEGER UNIQUE REFERENCES cash_book(id), bank_tx INTEGER REFERENCES bank_tx(id) ON DELETE SET NULL, bank_made INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+  ) STRICT;
+  CREATE INDEX cash_book_date ON cash_book(date, id);
+  CREATE TRIGGER cash_book_locked_i BEFORE INSERT ON cash_book WHEN NEW.id <> (SELECT coalesce(max(id), 0) + 1 FROM cash_book) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER cash_book_locked_u BEFORE UPDATE OF id, date, kind, amount, text, receipt, doc_id, entry_id, ref_id, bank_made, created_at ON cash_book BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER cash_book_locked_d BEFORE DELETE ON cash_book BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  ALTER TABLE payments ADD COLUMN cash_id INTEGER REFERENCES cash_book(id);
+  CREATE INDEX payments_cash ON payments(cash_id) WHERE cash_id IS NOT NULL;
+  CREATE TRIGGER payments_locked_a BEFORE UPDATE OF account, cash_id ON payments BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  `,
 ]
 const APP_ID = 0x4e527231 // "NRr1"
 
@@ -256,11 +284,12 @@ export class Db {
     const problems: string[] = []
     let prev = '0'.repeat(64)
     const rows = this.all<{ id: number; at: string; action: string; entity: string; entity_id: string | null; detail: string; prev: string; hash: string }>('SELECT * FROM audit ORDER BY id')
-    const finals = new Map<string, string>(), till = new Map<string, string>()
+    const finals = new Map<string, string>(), till = new Map<string, string>(), cash = new Map<string, string>()
     for (const r of rows) {
       if (r.prev !== prev || r.hash !== sha256([r.prev, r.at, r.action, r.entity, r.entity_id ?? '', r.detail].join('\n'))) problems.push(`audit:${r.id}`)
       prev = r.hash
       if (r.action === 'finalize') finals.set(r.entity_id!, (JSON.parse(r.detail) as { hash: string }).hash)
+      if (r.entity === 'cash_book' && r.action === 'book') cash.set(r.entity_id!, (JSON.parse(r.detail) as { hash: string }).hash)
       if (r.entity === 'till_receipt' || r.entity === 'till_closing') till.set(`${r.entity}:${r.entity_id}`, (JSON.parse(r.detail) as { hash: string }).hash)
     }
     const docs = this.all<{ id: number; number: string }>("SELECT id, number FROM documents WHERE status = 'final'")
@@ -273,6 +302,8 @@ export class Db {
     let booked = 0
     for (const t of ['receipt', 'closing'] as const) for (const { id } of this.all<{ id: number }>(`SELECT id FROM till_${t}s`)) { booked++; if (till.get(`till_${t}:${id}`) !== this.tillHash(t, id)) problems.push(`till_${t}:${id}`) }
     if (booked !== till.size) problems.push('till:count')
+    const book = this.all<{ id: number }>('SELECT id FROM cash_book'); for (const { id } of book) if (cash.get(String(id)) !== this.cashHash(id)) problems.push(`cash:${id}`)
+    if (book.length !== cash.size) problems.push('cash:count')
     return { ok: problems.length === 0, entries: rows.length, documents: docs.length, problems }
   }
 
@@ -284,6 +315,9 @@ export class Db {
 
   /** Prüfsumme eines Kassenbelegs oder Tagesabschlusses */
   tillHash(what: 'receipt' | 'closing', id: number): string { return sha256(JSON.stringify(Object.values(this.get(`SELECT * FROM till_${what}s WHERE id = ?`, id) ?? {}))) }
+
+  /** Prüfsumme einer Zeile im Kassenbuch. Die Verbindung zum Kontoumsatz gehört nicht dazu, sie darf sich ändern. */
+  cashHash(id: number): string { return sha256(JSON.stringify(Object.values(this.get('SELECT id, date, kind, amount, text, receipt, doc_id, entry_id, ref_id, bank_made, created_at FROM cash_book WHERE id = ?', id) ?? {}))) }
 
   static check(path: string): void {
     let db: DatabaseSync | undefined

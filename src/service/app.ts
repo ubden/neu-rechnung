@@ -22,7 +22,9 @@ import { BUILTIN_TEMPLATES, sanitizeTemplate, type Template } from '../pdf/templ
 import type { ValidationResult } from '../validation/validator.ts'
 import { exceeded, openLines, orderStatus, readChain } from './chain.ts'
 import { DEFAULT_PREFS } from './defaults.ts'
+import { accountNames, accounts, docAccount, ensureAccounts, knownAccount, payee, syncCompany } from './accounts.ts'
 import { bankOpen } from './bank.ts'
+import { cashOn } from './cashbook.ts'
 import { lowCount, moveForDoc, shortages } from './stock.ts'
 import { dropPayment, putPayment } from './entries.ts'
 import type { Fetch, SyncFolder } from '../cloud/store.ts'
@@ -30,6 +32,7 @@ import { cloudNotice } from './cloud.ts'
 import { cardDevice } from './cards.ts'
 import { followUp, type SourceDoc } from './followup.ts'
 import { shopCount, shopDone, shopFault, shopHold } from './shops.ts'
+import { vatDue, vatShown } from './vat.ts'
 import { beforeCompany, beforePrefs, tillFlag, tillForget, tillReady } from './till.ts'
 import { timer } from './times.ts'
 import { copyWork, releaseLines, worksheets, workState } from './work.ts'
@@ -71,6 +74,7 @@ export class App {
     // Updates kommen von selbst. Das Protokoll hält deshalb fest, ab wann welche Version im Einsatz war.
     const from = this.setting<string>('version') ?? null
     if (from !== VERSION && this.setting('company')) this.db.tx(() => { this.db.audit('version', 'program', null, { from, to: VERSION }); this.setSetting('version', VERSION) })
+    ensureAccounts(this)
   }
   close(): void { tillForget(this); this.db.raw.close() }
 
@@ -92,13 +96,15 @@ export class App {
   state(): AppState {
     const company = this.setting<Company>('company') ?? null
     const n = (s: string) => Number(this.db.get<{ n: number }>(s)!.n), prefs = this.prefs()
-    return { setup: !!company, company, cloud: cloudNotice(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, shopOpen: company && prefs.modules.includes('shops') ? shopCount(this) : 0, shopFault: prefs.modules.includes('shops') ? shopFault(this) : null, shopHold: prefs.modules.includes('shops') ? shopHold(this) : null, timer: timer(this), till: tillFlag(this), card: cardDevice(this)?.provider ?? null, companies: [] }
+    return { setup: !!company, company, accounts: accounts(this), cashbook: cashOn(this), cloud: cloudNotice(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, shopOpen: company && prefs.modules.includes('shops') ? shopCount(this) : 0, shopFault: prefs.modules.includes('shops') ? shopFault(this) : null, shopHold: prefs.modules.includes('shops') ? shopHold(this) : null, vat: { shown: !!company && vatShown(this), due: company ? vatDue(this) : null }, timer: timer(this), till: tillFlag(this), card: cardDevice(this)?.provider ?? null, companies: [] }
   }
-  saveCompany(c: Company): Company {
+  saveCompany(input: Company): Company {
+    let c = input
     if (!c.name?.trim()) throw new AppError('required', 'name')
     const before = this.setting<Company>('company')
     beforeCompany(this, before, c)
     this.db.tx(() => {
+      c = syncCompany(this, before, c)
       this.setSetting('company', c)
       const { logo: _a, ...now } = c
       const { logo: _b, ...old } = before ?? ({} as Company)
@@ -255,12 +261,12 @@ export class App {
   tillDoc(id: number): boolean { return tillReady(this) && !!this.db.get('SELECT 1 FROM till_receipts WHERE doc_id = ?', id) }
   source(id: number): SourceDoc { const r = this.row(id); if (r.status !== 'final') throw new AppError('not_final'); return { id, number: r.number!, date: r.date, data: JSON.parse(r.data) } }
   getDoc(id: number): DocDetail {
-    const r = this.row(id), data = JSON.parse(r.data) as DocData
+    const r = this.row(id), data = JSON.parse(r.data) as DocData, names = accountNames(this)
     const sum = this.listDocs({ status: r.status }).find((d) => d.id === id)!
     return {
       ...sum, data, totals: computeTotals(data), report: r.report ? (JSON.parse(r.report) as ValidationReport) : null,
       artifacts: this.db.all('SELECT id, role, name, mime, sha256, length(bytes) size FROM artifacts WHERE doc_id = ? ORDER BY id', id),
-      till: this.tillDoc(id), payments: this.db.all('SELECT id, date, amount, type, note, voided, bank_tx IS NOT NULL bank, cash, till_receipt till FROM payments WHERE doc_id = ? ORDER BY date, id', id),
+      till: this.tillDoc(id), payments: this.db.all<DocDetail['payments'][number] & { account: string | null; tx: string | null }>('SELECT p.id, p.date, p.amount, p.type, p.note, p.voided, p.bank_tx IS NOT NULL bank, p.cash, p.till_receipt till, p.cash_id cashNo, p.account, t.account tx FROM payments p LEFT JOIN bank_tx t ON t.id = p.bank_tx WHERE p.doc_id = ? ORDER BY p.date, p.id', id).map(({ tx, ...p }) => ({ ...p, account: names({ account: p.account, tx })?.label ?? null })),
       links: [
         ...this.db.all<{ id: number; number: string; kind: DocKind }>('SELECT d.id, d.number, d.kind FROM doc_links l JOIN documents d ON d.id = l.ref_id WHERE l.doc_id = ?', id).map((x) => ({ ...x, direction: 'from' as const })),
         ...this.db.all<{ id: number; number: string; kind: DocKind }>('SELECT d.id, d.number, d.kind FROM doc_links l JOIN documents d ON d.id = l.doc_id WHERE l.ref_id = ?', id).map((x) => ({ ...x, direction: 'to' as const })),
@@ -290,7 +296,7 @@ export class App {
   deleteDraft(id: number): void { if (this.row(id).status !== 'draft') throw new AppError('locked'); this.db.run('DELETE FROM documents WHERE id = ?', id) }
 
   check(d: DocData): CheckResult {
-    const c = this.company(), issues = checkDraft(d, c), totals = computeTotals(d)
+    const c = payee(this, d), issues = checkDraft(d, c), totals = computeTotals(d)
     const cases = d.lines.map((l) => l.taxCase)
     const self = d.kind === 'self_billing'
     const ob = obligation({
@@ -320,7 +326,7 @@ export class App {
 
   async preview(d: DocData, tpl?: Partial<Template>, as?: Company): Promise<Uint8Array> {
     const template = tpl ? { ...sanitizeTemplate(tpl as Partial<Template> & Record<string, unknown>), id: 'preview' } : this.template(d.templateId)
-    const c = as ?? this.setting<Company>('company') ?? { name: 'Ihre Firma', country: 'DE', smallBusiness: false, turnoverAbove800k: false }
+    const own = this.setting<Company>('company'), c = as ?? (own ? payee(this, d, own) : undefined) ?? { name: 'Ihre Firma', country: 'DE', smallBusiness: false, turnoverAbove800k: false }
     const x = { data: d, company: c, number: 'ENTWURF', template, fontsDir: this.opt.fontsDir, draft: true }
     return d.paper && d.eformat === 'pdf' ? renderReceipt(x) : renderPdf(x)
   }
@@ -352,7 +358,7 @@ export class App {
       const row = this.row(id)
       if (row.status !== 'draft') throw new AppError('locked')
       let d = JSON.parse(row.data) as DocData
-      const c = this.company(), series = DOC_TYPES[d.kind].series
+      const c = payee(this, d), series = DOC_TYPES[d.kind].series
       const errors = this.check(d).issues.filter((i: FieldIssue) => i.severity === 'error')
       if (errors.length) throw new AppError('check_failed', errors)
       // Bargeld und Korrekturen von Kassenbelegen gehen nur über die Kasse, sonst fehlte dort die Gegenbuchung.
@@ -437,12 +443,12 @@ export class App {
   artifact(id: number): { name: string; mime: string; bytes: Uint8Array } { const a = this.db.get<{ name: string; mime: string; bytes: Uint8Array }>('SELECT name, mime, bytes FROM artifacts WHERE id = ?', id); if (!a) throw new AppError('not_found'); return a }
 
   // ---- Zahlungen ----
-  addPayment(p: { docId: number; date: string; amount: string; type: 'payment' | 'skonto' | 'writeoff'; note?: string }): number {
+  addPayment(p: { docId: number; date: string; amount: string; type: 'payment' | 'skonto' | 'writeoff'; note?: string; /** Konto, auf dem das Geld einging. Ohne Angabe das Konto der Rechnung. */ account?: string }): number {
     const amount = dec(p.amount)
     if (amount.eq(0)) throw new AppError('amount_zero')
     if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) throw new AppError('required', 'date')
     if (this.row(p.docId).status !== 'final') throw new AppError('not_final')
-    return this.db.tx(() => putPayment(this, { ...p, amount: m2(amount) }))
+    return this.db.tx(() => putPayment(this, { ...p, amount: m2(amount), account: p.type === 'payment' ? knownAccount(this, p.account) ?? docAccount(this, p.docId)?.id : undefined }))
   }
   voidPayment(id: number): void {
     if (this.db.get('SELECT 1 FROM payments WHERE id = ? AND till_receipt IS NOT NULL', id)) throw new AppError('till_only')

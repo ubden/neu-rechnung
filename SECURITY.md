@@ -13,7 +13,7 @@ Only the latest version gets fixes.
 - XML files are read without external entities or network access, and with size limits.
 - Mailbox access is read-only. TLS certificates are always checked.
 - Mail passwords and the keys for connected services (shops, payment, cloud) are encrypted by the operating system (DPAPI, Keychain, Secret Service). Without a keyring on Linux, the app does not store them.
-- Shop access is limited to what invoicing needs. For Shopify it is read-only. Customer data of orders that never become an invoice is removed after 30 days.
+- Shop access is limited to what invoicing needs. For Shopify it is read-only. The file the app creates for xt:Commerce, modified and osCommerce shops only reads orders, answers only requests signed with a key made for that shop, and requires HTTPS. Customer data of orders that never become an invoice is removed after 30 days.
 
 ## Updates
 

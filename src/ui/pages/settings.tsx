@@ -6,6 +6,7 @@ import { COPYRIGHT, SUPPORT, supportMail, WEBSITE } from '../../core/about.ts'
 import { fillName, validNamePattern } from '../../core/filename.ts'
 import { kindOn, MODULES, toggled, tradeModules, TRADES, tradeOf, type Trade } from '../../core/modules.ts'
 import { api, switchCompany } from '../api.ts'
+import { AccountList } from '../accounts.tsx'
 import { CompanyAddress, CompanyContact, CompanyTax, ImageField } from '../forms.tsx'
 import { Area, Button, Field, IconButton, Logo, Modal, Num, Page, Powered, Segmented, Select, Switch, Text, useBusy, useLoad, useToast } from '../ui.tsx'
 import { LANGS, useT, type Key, type Lang } from '../i18n/index.ts'
@@ -15,21 +16,34 @@ import { DevicesTab } from './devices.tsx'
 import { ShopsTab } from './shops.tsx'
 import { UpdateSection } from '../update.tsx'
 
-const TABS = ['company', 'modules', 'docs', 'mail', 'devices', 'shops', 'look', 'backup', 'about'] as const
+const TABS = ['company', 'bank', 'modules', 'docs', 'mail', 'devices', 'shops', 'look', 'backup', 'about'] as const
 type Tab = (typeof TABS)[number]
 export function SettingsPage({ state, go, tab: want }: { state: AppState; go: Go; tab?: string }) {
   const { t } = useT(), tab = (TABS.includes(want as Tab) ? want : 'company') as Tab
   return <Page title={t('nav_settings')}><Segmented<Tab> label={t('nav_settings')} value={tab} onChange={(v) => go({ page: 'settings', tab: v })} options={TABS.filter((v) => v !== 'shops' || v === tab || state.prefs.modules.includes('shops')).map((v) => ({ value: v, label: t(`se_${v}` as Key) }))} />
-    {tab === 'company' ? <CompanyTab state={state} /> : tab === 'modules' ? <ModulesTab state={state} /> : tab === 'docs' ? <DocsTab state={state} /> : tab === 'mail' ? <MailTab /> : tab === 'devices' ? <DevicesTab state={state} go={go} /> : tab === 'shops' ? <ShopsTab state={state} go={go} /> : tab === 'look' ? <LookTab state={state} /> : tab === 'backup' ? <BackupTab state={state} /> : <AboutTab state={state} />}</Page>
+    {tab === 'company' ? <CompanyTab state={state} go={go} /> : tab === 'bank' ? <BankTab state={state} go={go} /> : tab === 'modules' ? <ModulesTab state={state} /> : tab === 'docs' ? <DocsTab state={state} /> : tab === 'mail' ? <MailTab /> : tab === 'devices' ? <DevicesTab state={state} go={go} /> : tab === 'shops' ? <ShopsTab state={state} go={go} /> : tab === 'look' ? <LookTab state={state} /> : tab === 'backup' ? <BackupTab state={state} /> : <AboutTab state={state} />}</Page>
 }
-function CompanyTab({ state }: { state: AppState }) {
+function CompanyTab({ state, go }: { state: AppState; go: Go }) {
   const { t } = useT(), toast = useToast(), { busy, run } = useBusy(), [c, set] = useState(state.company!), p = { c, set }
   return <form onSubmit={(e) => { e.preventDefault(); void run(async () => { await api.companySave(c); toast.ok(t('saved')) }) }}>
     <section className="set"><header><h2>{t('se_company')}</h2><p>{t('wz_company_b')}</p></header><div><CompanyAddress {...p} /><Field label={t('co_logo')} optional hint={t('co_logo_h')}>{() => <ImageField value={c.logo} set={(logo) => set({ ...c, logo })} />}</Field></div></section>
     <section className="set"><header><h2>{t('wz_tax_t')}</h2></header><div><CompanyTax {...p} /></div></section>
-    <section className="set"><header><h2>{t('wz_contact_t')}</h2><p>{t('wz_contact_b')}</p></header><div><CompanyContact {...p} more /></div></section>
+    <section className="set"><header><h2>{t('co_contact_t')}</h2><p>{t('co_contact_b')}</p></header><div><CompanyContact {...p} more /><p className="muted">{t('ac_moved')} <button type="button" className="link" onClick={() => go({ page: 'settings', tab: 'bank' })}>{t('se_bank')}</button></p></div></section>
     <div className="actions" style={{ justifyContent: 'flex-end' }}><Button kind="primary" type="submit" busy={busy}>{t('save')}</Button></div>
     <section className="set"><header><h2>{t('fi_t')}</h2><p>{t('fi_h')}</p></header><div>{state.companies.length > 1 && <div className="rows">{state.companies.map((x) => <div key={x.id}><b>{x.name || t('fi_new')}</b>{x.active ? <span className="muted">{t('fi_active')}</span> : <Button small onClick={() => void run(() => switchCompany(() => api.companySelect(x.id)))}>{t('fi_switch')}</Button>}</div>)}</div>}<div><Button icon={Building2} busy={busy} onClick={() => void run(() => switchCompany(() => api.companyAdd()))}>{t('fi_add')}</Button></div></div></section></form>
+}
+/** Eigene Konten und der Umgang mit Bargeld */
+function BankTab({ state, go }: { state: AppState; go: Go }) {
+  const { t } = useT(), { run } = useBusy(), on = state.prefs.modules, turn = (m: 'cashbook' | 'till', v: boolean) => run(() => api.prefsSave({ modules: toggled(on, m, v) }))
+  return <>
+    <section className="set"><header><h2>{t('ac_t')}</h2><p>{t('ac_b')}</p></header><div><AccountList state={state} /></div></section>
+    <section className="set"><header><h2>{t('cb_t')}</h2><p>{t('cb_rule')}</p></header><div>
+      {state.till === 'ready' ? <div className="note good"><span>{t('cb_by_till')} <button type="button" className="link" onClick={() => go({ page: 'till' })}>{t('ac_open_till')}</button></span></div> : <>
+        <Switch checked={on.includes('cashbook')} onChange={(v) => void turn('cashbook', v)} label={t('cb_way_book')} hint={t('cb_way_book_h')} />
+        <Switch checked={on.includes('till')} onChange={(v) => void turn('till', v)} label={t('cb_way_till')} hint={t('cb_way_till_h')} />
+        <div className="actions">{on.includes('cashbook') && <Button onClick={() => go({ page: 'bank', tab: 'cash' })}>{t('ac_open_book')}</Button>}{on.includes('till') && <Button onClick={() => go({ page: 'till' })}>{t('cb_till_setup')}</Button>}</div></>}
+      <p className="muted">{t('cb_2028')}</p></div></section>
+  </>
 }
 function ModulesTab({ state }: { state: AppState }) {
   const { t } = useT(), { run } = useBusy(), on = state.prefs.modules, save = (modules: Prefs['modules']) => void run(() => api.prefsSave({ modules }))

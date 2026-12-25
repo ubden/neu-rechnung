@@ -40,17 +40,18 @@ Stand 25.12.2026, nach den Angaben der Anbieter auf ihren eigenen Seiten.
 | Braucht zusätzlich | **nichts** | LibreOffice oder OpenOffice | nichts | nichts | nichts |
 | XRechnung und ZUGFeRD | ja | ja | ja | ja | ja |
 | Mahnungen | ja, drei Stufen | ja | Übersicht überfälliger Rechnungen, Mahnstufen in der Web-Version | ja | ja, mit Stufen |
-| Onlineshops | Shopify, Amazon ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce | – | über Erweiterungen | – |
+| Onlineshops | Shopify, Amazon, Gambio, xt:Commerce, modified, osCommerce ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce | – | über Erweiterungen | – |
 | Kasse mit TSE | **Epson, fiskaly** ¹ | – | – | – | – |
-| Bankumsätze | Kontoauszug als Datei | – | – | Online-Banking | Online-Banking |
-| Umsatzsteuer-Voranmeldung | nein | über Partner-Software | – | ja, ab Tarif L | ja |
+| Bankumsätze | Kontoauszug als Datei, beliebig viele Konten | – | – | Online-Banking | Online-Banking |
+| Kassenbuch | ja | – | – | ja, ab Tarif L | [ja](https://hilfe.sevdesk.de/de/articles/9360787-kassenbuch) |
+| Umsatzsteuer-Voranmeldung | Zahlen und Datei zum Hochladen in Mein ELSTER ¹ | über Partner-Software | – | ja, ab Tarif L | ja |
 | App fürs Handy | nein | – | Web-Version | ja | ja |
 
-– : auf den genannten Seiten nicht angegeben. ¹ Bisher nur mit Nachbauten geprüft, siehe [Grenzen](#grenzen). Preise ohne Umsatzsteuer und ohne zeitlich begrenzte Rabatte.
+– : auf den genannten Seiten nicht angegeben. ¹ Noch nicht mit echten Geräten, Shops oder einer echten Übertragung geprüft, siehe [Grenzen](#grenzen). Preise ohne Umsatzsteuer und ohne zeitlich begrenzte Rabatte.
 
 Quellen: Fakturama ([Funktionen](https://www.fakturama.info/), [Download](https://www.fakturama.info/download/), [Version 2.2.0](https://www.fakturama.info/version-2-2-0/)), [Rechly Desktop](https://rechly.de/desktop), [Lexware Office](https://www.lexware.de/preise/), [sevdesk](https://sevdesk.de/preise/). Etwas stimmt nicht mehr? Bitte als [Issue](../../issues) melden, wir berichtigen es.
 
-**Wann ein anderes Programm besser passt:** Sie wollen die Umsatzsteuer-Voranmeldung direkt aus dem Programm abgeben, Ihr Bankkonto online verbinden oder vom Handy aus arbeiten. Dafür sind Cloud-Dienste wie Lexware Office und sevdesk gemacht.
+**Wann ein anderes Programm besser passt:** Sie wollen die Umsatzsteuer-Voranmeldung ohne den Umweg über Mein ELSTER abgeben, Ihr Bankkonto online verbinden oder vom Handy aus arbeiten. Dafür sind Cloud-Dienste wie Lexware Office und sevdesk gemacht.
 
 ## Ein Blick ins Programm
 
@@ -58,7 +59,7 @@ Quellen: Fakturama ([Funktionen](https://www.fakturama.info/), [Download](https:
 |---|---|
 | ![Übersicht mit offenen Posten und Umsatz](docs/images/de-home.png)<br>**Übersicht:** offene Posten, Überfälliges, Umsatz | ![Empfangene E-Rechnung mit gefundenem Inhaltsfehler](docs/images/de-pruefung.png)<br>**Eingang:** E-Rechnung lesbar, Fehler erklärt |
 | ![Einnahmen und Ausgaben je Monat und nach Zeilen der Anlage EÜR](docs/images/de-gewinn.png)<br>**EÜR:** nach den Zeilen der Anlage | ![Aufmaß mit Räumen, Positionen und dem Blatt für den Kunden](docs/images/de-aufmass.png)<br>**Aufmaß:** Räume messen, abrechnen |
-| ![Schnellverkauf mit Warenkorb und Zahlung per Karte oder GiroCode](docs/images/de-verkauf.png)<br>**Schnellverkauf:** scannen, kassieren | ![Bestellungen aus Shopify und Amazon, fertig für die Rechnung](docs/images/de-shops.png)<br>**Onlineshops:** ein Klick, alle Rechnungen |
+| ![Schnellverkauf mit Warenkorb und Zahlung per Karte oder GiroCode](docs/images/de-verkauf.png)<br>**Schnellverkauf:** scannen, kassieren | ![Bestellungen aus den Onlineshops, fertig für die Rechnung](docs/images/de-shops.png)<br>**Onlineshops:** ein Klick, alle Rechnungen |
 | ![Kasse mit Bestand, Belegen und Tagesabschluss](docs/images/de-kasse.png)<br>**Kasse:** Bestand, Belege, Tagesabschluss | ![Kartengerät, Kassenlade, TSE und Drucker an einer Stelle](docs/images/de-geraete.png)<br>**Geräte:** einmal verbinden, fertig |
 
 Alle Firmen und Personen auf den Bildern sind erfunden.
@@ -78,9 +79,12 @@ Alle Firmen und Personen auf den Bildern sind erfunden.
 
 ### Geld und Steuern
 
-- **Bank**: Kontoauszug aus dem Online-Banking (CAMT, MT940, CSV oder Excel) ins Fenster ziehen. Das Programm schlägt zu Zahlungen die passende Rechnung vor, auch bei Skonto, Teilzahlung und Sammelüberweisung, und merkt sich, was wiederkehrt.
+- **Bankkonten**: Die IBAN aus der Einrichtung ist das Standardkonto und steht auf jeder Rechnung, im GiroCode und in der E-Rechnung. Weitere Konten brauchen nur ihre IBAN. Auf einer einzelnen Rechnung wählen Sie ein anderes, und jede Zahlung zeigt, wo das Geld einging. Auch PayPal und Kreditkarte passen in die Liste.
+- **Kontoauszüge**: Auszug aus dem Online-Banking (CAMT, MT940, CSV oder Excel) ins Fenster ziehen. Das Konto erkennt das Programm an der Datei. Das Programm schlägt zu Zahlungen die passende Rechnung vor, auch bei Skonto, Teilzahlung und Sammelüberweisung, und merkt sich, was wiederkehrt.
+- **Kassenbuch**, ausgeschaltet, bis jemand es braucht: für Betriebe, die ab und zu Bargeld annehmen und eine Quittung von Hand schreiben. Bestand, Zahlungen zu Rechnungen, Ausgaben, Einzahlung bei der Bank, Zählung und ein Monatsblatt als PDF. Einträge lassen sich nur mit einer Gegenbuchung aufheben.
 - **Ausgaben**: Beleg als Foto, PDF oder E-Rechnung ablegen. Aus PDF und E-Rechnung liest das Programm Lieferant, Betrag, Datum und Steuer, bei Fotos bleiben meist drei Felder.
 - **Einnahmen und Ausgaben (EÜR)**: Übersicht nach den Zeilen der Anlage EÜR, mit Abschreibung, Bewirtung zu 70 % und Kilometerpauschale, als PDF und CSV für die Steuerberatung.
+- **Umsatzsteuer-Voranmeldung**: Das Programm rechnet die Kennzahlen aus Rechnungen und Ausgaben, nennt die Frist und erzeugt die Datei zum Hochladen in Mein ELSTER. Zu jeder Zahl zeigt es die Belege dahinter. Abgegeben wird erst dort, von Ihnen.
 - **DATEV-Export** (Buchungsstapel für SKR03 und SKR04) und ein Archiv aller Belege als ZIP.
 
 ### Handwerk und Dienstleistung
@@ -99,7 +103,7 @@ Alle Firmen und Personen auf den Bildern sind erfunden.
 
 ### Onlinehandel
 
-- **Onlineshops**, ausgeschaltet, bis jemand sie braucht: Bestellungen aus Shopify und Amazon kommen von selbst. Ein Klick schreibt alle fertigen Rechnungen, schickt sie per E-Mail an die Kunden oder lädt sie ins Kundenkonto bei Amazon. Aus Erstattungen werden Rechnungskorrekturen. Was unklar ist, legt das Programm mit Begründung vor, statt zu raten. Verkauf in andere EU-Länder mit den Steuersätzen des Bestimmungslandes und den Zahlen für die OSS-Meldung. Für Amazon geht es auch ohne Anmeldung, mit dem Bericht aus Seller Central.
+- **Onlineshops**, ausgeschaltet, bis jemand sie braucht: Bestellungen aus Shopify, Amazon, Gambio, xt:Commerce, modified und osCommerce kommen von selbst. Ein Klick schreibt alle fertigen Rechnungen, schickt sie per E-Mail an die Kunden oder lädt sie ins Kundenkonto bei Amazon. Aus Erstattungen werden Rechnungskorrekturen. Was unklar ist, legt das Programm mit Begründung vor, statt zu raten. Verkauf in andere EU-Länder mit den Steuersätzen des Bestimmungslandes und den Zahlen für die OSS-Meldung. Für Amazon geht es auch ohne Anmeldung, mit dem Bericht aus Seller Central. Für xt:Commerce, modified und osCommerce erzeugt das Programm eine kleine Datei, die Sie in den Shop hochladen: Sie kann nur lesen und antwortet nur Ihrem Programm.
 
 ### Büro und Sicherheit
 
@@ -136,7 +140,10 @@ Ja. XML oder PDF ins Fenster ziehen, das Programm zeigt den Inhalt lesbar an und
 Ja. Schreiben, Prüfen, Drucken und Speichern laufen ohne Verbindung. Internet brauchen nur E-Mail, Updates und die Dienste, die Sie selbst einschalten.
 
 **Ist Neu-Rechnung eine Alternative zu Lexware Office (früher lexoffice) oder sevdesk?**
-Für Rechnungen, Angebote, Mahnungen, Ausgaben und die Vorbereitung der EÜR ja. Umsatzsteuer-Voranmeldung, Online-Banking, Lohnabrechnung und eine Handy-App gibt es hier nicht.
+Für Rechnungen, Angebote, Mahnungen, Ausgaben, die Vorbereitung der EÜR und die Zahlen der Umsatzsteuer-Voranmeldung ja. Online-Banking, Lohnabrechnung und eine Handy-App gibt es hier nicht.
+
+**Darf ich Bargeld annehmen?**
+Ja. Wer es nur ab und zu tut, schreibt eine Quittung von Hand und trägt sie ins Kassenbuch des Programms ein. Wer am Tresen verkauft und den Beleg vom Programm drucken lässt, braucht die Kasse mit TSE. Ab 2028 wird eine elektronische Kasse für viele Betriebe [zur Pflicht](https://www.haufe.de/steuern/gesetzgebung-politik/gesetz-zur-einfuehrung-einer-kassenpflicht_168_691756.html), wenn der Gesamtumsatz über 100.000 Euro im Jahr liegt.
 
 **Eignet es sich für Kleinunternehmer nach § 19 UStG?**
 Ja. Ein Haken bei der Einrichtung genügt, dann schreibt das Programm Rechnungen ohne Umsatzsteuer und setzt den vorgeschriebenen Hinweis.
@@ -185,7 +192,7 @@ Alles liegt in einem Ordner auf dem eigenen Rechner:
 | macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
 | Linux | `~/.config/Neu-Rechnung/Daten` |
 
-- Keine Telemetrie. Verbindungen gehen nur zum eigenen Mailserver und, falls eingeschaltet, zum eigenen Cloud-Speicher, zur TSE der Kasse, zum Kartengerät und zu Shopify oder Amazon. Dazu kommt zweimal am Tag die Frage nach einer neuen Version bei GitHub. Sie enthält keine Kennung und keine Ihrer Daten und lässt sich abschalten. Geräte im eigenen Netz sucht das Programm nur auf Knopfdruck.
+- Keine Telemetrie. Verbindungen gehen nur zum eigenen Mailserver und, falls eingeschaltet, zum eigenen Cloud-Speicher, zur TSE der Kasse, zum Kartengerät und zu Ihren Onlineshops. Dazu kommt zweimal am Tag die Frage nach einer neuen Version bei GitHub. Sie enthält keine Kennung und keine Ihrer Daten und lässt sich abschalten. Geräte im eigenen Netz sucht das Programm nur auf Knopfdruck.
 - Mail-Passwörter und Zugänge zu Diensten verschlüsselt das Betriebssystem. Sie gelten nur auf diesem Rechner und müssen nach einem Umzug neu eingegeben werden.
 - Festgeschriebene Belege, Zahlungen und empfangene Dateien sind gegen Ändern und Löschen gesperrt. Ein verkettetes Protokoll macht Eingriffe in die Datenbank erkennbar.
 - **Die Sicherung ist Ihre Aufgabe.** Unter Einstellungen → Sicherung einen Ordner auf einem zweiten Laufwerk wählen, dann entsteht täglich eine Kopie. Oder dort „In der Cloud sichern“ einrichten: Die Daten werden vor dem Hochladen mit AES-256 verschlüsselt, der Schlüssel bleibt bei Ihnen. Ohne die Rettungsdatei kann niemand die Sicherung öffnen, bewahren Sie sie deshalb getrennt vom Rechner auf.
@@ -199,7 +206,9 @@ Lesen Sie diese Punkte, bevor Sie sich auf das Programm verlassen.
 
 - Das Programm ist keine Steuerberatung und nicht nach GoBD zertifiziert. Die Rechtslage ist mit Stand 25.12.2026 eingearbeitet. Lassen Sie Ihren Ablauf von einer Steuerberatung prüfen.
 - **Kasse, TSE, Kartengeräte und Kassenlade sind bisher nur mit Nachbauten geprüft, nicht mit echten Geräten oder Zugängen.** Probieren Sie sie zuerst in einer eigenen Testfirma aus, bei fiskaly mit einem Testschlüssel und bei Epson mit einer Entwickler-TSE, und lassen Sie Einrichtung und Export von Ihrer Steuerberatung ansehen, bevor Sie echtes Bargeld buchen. Der DSFinV-K-Export wurde gegen die veröffentlichte Beschreibung geprüft, nicht mit der Prüfsoftware der Finanzverwaltung. Für Aufzeichnungen ab 2029 ist eine neuere Fassung vorgeschrieben.
-- **Shopify und Amazon sind bisher nur mit Nachbauten geprüft, nicht mit echten Konten.** Beginnen Sie mit wenigen Bestellungen und lassen Sie „Rechnungen von selbst schreiben“ zuerst ausgeschaltet.
+- **Die Anbindung der Onlineshops ist bisher nur mit Nachbauten geprüft, nicht mit echten Shops und Konten.** Die Datei für xt:Commerce, modified und osCommerce lief dazu auf echtem PHP (5.6 bis 8.4) mit MySQL und MariaDB, aber mit selbst angelegten Tabellen. Beginnen Sie mit wenigen Bestellungen und lassen Sie „Rechnungen von selbst schreiben“ zuerst ausgeschaltet.
+- **Die Umsatzsteuer-Voranmeldung sendet das Programm nicht selbst.** Es erzeugt eine Datei, die Sie in Mein ELSTER hochladen, prüfen und dort absenden. Mit einer echten Übertragung ist sie noch nicht erprobt. Vergleichen Sie beim ersten Mal jede Zahl.
+- **Das Kassenbuch ersetzt keine Kasse.** Es übernimmt, was Sie schon auf Papier festgehalten haben, und druckt deshalb selbst keine Quittung. Ob es für Ihren Betrieb reicht, klären Sie mit Ihrer Steuerberatung.
 - Der DATEV-Export folgt der veröffentlichten Formatbeschreibung (EXTF 700). Er enthält Ausgangsrechnungen, aber keine Gutschriften nach § 14 Abs. 2 UStG und keine Eingangsrechnungen. Machen Sie vor dem ersten echten Einsatz einen Probeimport mit Ihrer Kanzlei.
 - Ein Benutzer, ein Rechner. Mehrplatzbetrieb gibt es nicht.
 - Unter macOS und Linux wird jede Version automatisch installiert, gestartet und mit einer E-Rechnung geprüft. Im Alltag ist sie dort noch wenig erprobt.
@@ -211,14 +220,15 @@ Lesen Sie diese Punkte, bevor Sie sich auf das Programm verlassen.
 - Die Übersicht der Einnahmen und Ausgaben ist keine Steuererklärung und ersetzt keine Bilanz. Die Zeilennummern folgen den Vordrucken 2025 und 2026. Die private Nutzung eines Firmenwagens, Rücklagen und Sonderabschreibungen fehlen.
 - Kontoauszüge kommen als Datei, einen direkten Abruf bei der Bank gibt es nicht. CSV-Dateien erkennt das Programm an ihren Spalten. Geprüft ist das mit nachgebauten Beispielen, nicht mit einer echten Datei von jeder Bank.
 - Text auf Fotos liest das Programm nicht. Ausgaben sind noch nicht im DATEV-Export enthalten.
-- Bar kassieren geht nur mit einer zertifizierten technischen Sicherheitseinrichtung (TSE), so verlangt es [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html). Das Programm kennt zwei Wege: die TSE von Epson und die Cloud-TSE von fiskaly, deren kostenpflichtigen Vertrag Sie selbst mit dem Anbieter schließen. Der USB-Stick von Epson steckt am Computer und braucht den Windows-Treiber von Epson. Im Epson-Bondrucker mit Netzwerkanschluss funktioniert die microSD-Ausführung. TSE von Swissbit und Diebold Nixdorf gehen nicht, weil ihre Schnittstellen nicht offen sind.
+- Bar kassieren und den Beleg dazu drucken geht nur mit einer zertifizierten technischen Sicherheitseinrichtung (TSE), so verlangt es [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html). Das Programm kennt zwei Wege: die TSE von Epson und die Cloud-TSE von fiskaly, deren kostenpflichtigen Vertrag Sie selbst mit dem Anbieter schließen. Der USB-Stick von Epson steckt am Computer und braucht den Windows-Treiber von Epson. Im Epson-Bondrucker mit Netzwerkanschluss funktioniert die microSD-Ausführung. TSE von Swissbit und Diebold Nixdorf gehen nicht, weil ihre Schnittstellen nicht offen sind.
 - Kartengeräte müssen am Netzwerk hängen und die ZVT-Schnittstelle für Kassen anbieten, die Ihr Zahlungsanbieter freischaltet. Außerdem geht der SumUp Solo. Geräte, die nur ein serielles oder USB-Kabel haben, werden nicht unterstützt.
 - Die Kassenlade muss am Bondrucker hängen. Laden mit eigenem USB-Anschluss gehen nicht.
 - Je Firma gibt es eine Kasse. Trinkgeld, Gutscheine und mehrere Kassierer fehlen.
 - Shopify verlangt eine eigene App im Dev Dashboard, die Anleitung steht im Programm. Es gibt Bestellungen der letzten 60 Tage heraus. Die USt-IdNr. eines Geschäftskunden kommt nur mit, wenn sie im Kundenkonto oder beim Firmenstandort hinterlegt ist.
 - Für den automatischen Abruf bei Amazon brauchen Sie ein Verkäuferkonto im Tarif „Professionell“ und die Freigabe von Amazon für Namen und Anschriften. Amazon entscheidet darüber selbst und [verlangt](https://developer.amazonservices.com/policy-update-for-sp-api) unter anderem ein verschlüsseltes Laufwerk. Schreibt Amazon die Rechnungen für Sie (Umsatzsteuerberechnungsservice), gehört dieses Modul nicht eingeschaltet, sonst gibt es zwei Rechnungen.
 - Bei Erstattungen nennt Amazon nur seine Buchungen. Den Betrag schlägt das Programm vor, Sie bestätigen ihn. Rechnungskorrekturen lädt es nicht zu Amazon hoch.
-- Auszahlungen und Gebühren der Shops gleicht das Programm nicht mit dem Bankkonto ab, und es meldet keinen Bestand an Shopify. Abgerufen wird, solange das Programm mit dieser Firma offen ist.
+- Gambio braucht einen API-Token aus der Gambio-Verwaltung. Für xt:Commerce, modified und osCommerce braucht der Shop HTTPS, und Sie brauchen Zugriff auf seine Dateien. Diese Shops nennen Erstattungen nicht einzeln: Wird eine Bestellung kleiner, schlägt das Programm eine Rechnungskorrektur vor. Bestellungen mit Barzahlung oder Abholung legt es nur vor.
+- Auszahlungen und Gebühren der Shops gleicht das Programm nicht mit dem Bankkonto ab, und es meldet keinen Bestand an die Shops. Abgerufen wird, solange das Programm mit dieser Firma offen ist.
 - Ware in ausländischen Lagern, etwa beim Versand durch Amazon aus Polen, legt das Programm nur zur Prüfung vor. Die OSS-Meldung selbst geben Sie beim Bundeszentralamt für Steuern ab.
 - Etiketten und Bons sind als PDF maßhaltig geprüft, aber noch nicht auf jedem Etiketten- und Bondrucker. Drucken Sie zuerst ein einzelnes Etikett. Alter Preis und niedrigster Preis der letzten 30 Tage (§ 11 PAngV) beruhen auf den Preisen, die im Programm gespeichert waren.
 - Die Zeiten sind für die Abrechnung mit Kunden gedacht. Sie ersetzen keine Arbeitszeiterfassung für Beschäftigte.
@@ -240,6 +250,6 @@ Fehler und Wünsche bitte als [Issue](../../issues), ohne echte Rechnungs- oder 
 
 [Apache-2.0](LICENSE). Zum Prüfen nutzt das Programm SaxonJS von Saxonica, das kostenlos, aber nicht quelloffen ist. Alle Bestandteile Dritter stehen in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Wer das Programm weitergibt, behält die Datei [NOTICE](NOTICE) bei.
 
-Amazon, DATEV, Epson, Fakturama, fiskaly, Lexware, Rechly, sevdesk, Shopify, SumUp, ZUGFeRD und XRechnung sind Bezeichnungen ihrer jeweiligen Inhaber. Dieses Projekt ist mit ihnen nicht verbunden.
+Amazon, DATEV, Epson, Fakturama, fiskaly, Gambio, Lexware, modified, osCommerce, PayPal, Rechly, sevdesk, Shopify, SumUp, xt:Commerce, ELSTER, ZUGFeRD und XRechnung sind Bezeichnungen ihrer jeweiligen Inhaber. Dieses Projekt ist mit ihnen nicht verbunden.
 
 Powered by [Ubden®](https://www.ubden.com/)

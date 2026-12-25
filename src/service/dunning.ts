@@ -4,6 +4,7 @@ import { AppError } from '../core/errors.ts'
 import { fmtDate } from '../core/format.ts'
 import { sha256 } from '../db/db.ts'
 import { renderPdf, type DunningInfo } from '../pdf/render.ts'
+import { payeeOf } from './accounts.ts'
 import type { App } from './app.ts'
 
 export interface DunningInput { docIds: number[]; level: 1 | 2 | 3; date: string; newDue: string; withInterest: boolean; fee: string; text?: string }
@@ -39,13 +40,13 @@ function prepare(app: App, i: DunningInput): { info: DunningInfo; partner: Party
 }
 export async function previewDunning(app: App, i: DunningInput): Promise<Uint8Array> {
   const { info, data } = prepare(app, i)
-  return renderPdf({ data, company: app.company(), number: 'ENTWURF', template: app.template(app.prefs().defaultTemplate), fontsDir: app.opt.fontsDir, draft: true, dunning: info })
+  return renderPdf({ data, company: payeeOf(app, i.docIds[0]), number: 'ENTWURF', template: app.template(app.prefs().defaultTemplate), fontsDir: app.opt.fontsDir, draft: true, dunning: info })
 }
 export function createDunning(app: App, i: DunningInput): Promise<number> {
   return app.lock(async () => {
     const { info, partner, data } = prepare(app, i)
     const num = app.peekNumber('dunning', i.date)
-    const bytes = await renderPdf({ data, company: app.company(), number: num.number, template: app.template(app.prefs().defaultTemplate), fontsDir: app.opt.fontsDir, dunning: info })
+    const bytes = await renderPdf({ data, company: payeeOf(app, i.docIds[0]), number: num.number, template: app.template(app.prefs().defaultTemplate), fontsDir: app.opt.fontsDir, dunning: info })
     return app.db.tx(() => {
       app.takeNumber(num)
       const id = app.db.run('INSERT INTO dunnings (number, level, date, new_due, partner, doc_ids, total, sha256, bytes, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)', num.number, i.level, i.date, i.newDue, partner.name, JSON.stringify(i.docIds), info.total, sha256(bytes), bytes, new Date().toISOString())

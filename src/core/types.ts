@@ -40,6 +40,7 @@ export interface Party {
 /** Ein kurzer Text in den drei Sprachen der Oberfläche */
 export interface Lang3 { de: string; en: string; tr: string }
 
+/** Die Bankverbindung ist die des Standardkontos. Alle Konten stehen in service/accounts.ts. */
 export interface Company extends Party {
   legalForm?: string
   registerCourt?: string
@@ -124,6 +125,8 @@ export interface DocData {
   closing?: string
   /** `cash` entsteht nur an der eingerichteten Kasse: Wer Barzahlungen erfasst, braucht eine TSE (§ 146a AO, AEAO zu § 146a Nr. 1.2). */
   payment: 'transfer' | 'direct_debit' | 'card' | 'cash'
+  /** Eigenes Konto, auf das der Kunde zahlen soll. Ohne Angabe das Standardkonto. */
+  accountId?: string
   mandateRef?: string
   exemptionText?: string
   /** Hinweis auf zweijährige Aufbewahrungspflicht privater Bauherren */

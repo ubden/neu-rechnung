@@ -6,8 +6,13 @@ import { bareName, category, fold, guessCategory, type CategoryId } from '../cor
 import { DOC_TYPES } from '../core/doctypes.ts'
 import { AppError } from '../core/errors.ts'
 import { cleanIban } from '../core/ids.ts'
+import { accountKey, accountLabel, PRIVATE } from '../core/accounts.ts'
+import { guessVat } from '../core/vat.ts'
 import { sha256 } from '../db/db.ts'
+import { accountFromFile, accounts, activeAccounts, byKey, knownAccount, mainId } from './accounts.ts'
 import type { App } from './app.ts'
+import { cashFromBank, cashOn, cashUnbank, isCashTx } from './cashbook.ts'
+import { tillReady } from './till.ts'
 import { dropPayment, entrySign, lately, learned, listEntries, livePays, putPayment, removeEntry, suppliers, writeEntry, type Pay } from './entries.ts'
 import type { BankChoices, BankCreate, BankImportResult, BankItem, BankRow, BankState, BankSuggestion, BankTarget, Supplier } from './types.ts'
 
@@ -24,19 +29,29 @@ function alike(a: RawTx, b: RawTx): number {
   let same = 0; for (const w of x) if (y.has(w)) same++
   return same / Math.min(x.size, y.size)
 }
-/** Übernimmt Kontoauszüge. Bereits bekannte Umsätze werden übersprungen, auch wenn sich Zeiträume oder Formate überschneiden. */
-export async function importBank(app: App, files: { name: string; bytes: Uint8Array }[]): Promise<BankImportResult[]> {
+/** Nennt die Datei kein Konto, verraten es oft die Umsätze: Sie überschneiden sich mit denen, die von dort schon da sind. */
+function overlaps(app: App, tx: RawTx[]): string[] {
+  const hits = new Map<string, number>()
+  for (const t of tx.slice(0, 200)) for (const o of app.db.all<Tx>("SELECT * FROM bank_tx WHERE date = ? AND amount = ? AND account <> ''", t.date, t.amount)) if (alike(t, o) >= 0.6) hits.set(o.account, (hits.get(o.account) ?? 0) + 1)
+  return [...hits.keys()]
+}
+/** Übernimmt Kontoauszüge. Bereits bekannte Umsätze werden übersprungen, auch wenn sich Zeiträume oder Formate überschneiden. `into` nennt das Konto für Dateien, in denen keines steht. */
+export async function importBank(app: App, files: { name: string; bytes: Uint8Array }[], into?: string | null): Promise<BankImportResult[]> {
   const out: BankImportResult[] = []
   for (const f of files) {
     try {
       const r = await readBankFile(f.bytes)
       out.push(app.db.tx(() => {
-        const known = app.db.all<{ account: string }>('SELECT DISTINCT account FROM bank_tx').map((x) => x.account), fallback = cleanIban(app.company().iban) || (known.length === 1 ? known[0] : '')
+        const own = activeAccounts(app), nameless = r.tx.some((t) => !t.account), same = nameless && own.length > 1 ? overlaps(app, r.tx.filter((t) => !t.account)) : []
+        const pick = own.find((a) => a.id === knownAccount(app, into)) ?? (own.length === 1 ? own[0] : same.length === 1 ? byKey(own, same[0]) : undefined), fallback = pick ? accountKey(pick) : ''
+        if (nameless && !pick && own.length > 1) throw new AppError('bank_which')
+        const keys = [...new Set(r.tx.map((t) => t.account || fallback))].filter(Boolean), before = accounts(app), created = keys.some((k) => !byKey(before, k))
+        for (const k of keys) { const a = r.accounts?.find((x) => x.key === k); accountFromFile(app, { ...a, key: k }) }
         const groups = new Map<string, RawTx[]>()
         for (const t of r.tx) { const x = { ...t, account: t.account || fallback }, k = `${x.account}|${x.date}|${x.amount}`, l = groups.get(k); if (l) l.push(x); else groups.set(k, [x]) }
         const fresh: RawTx[] = []
         for (const [k, list] of groups) {
-          const [account, date, amount] = k.split('|'), old = app.db.all<Tx>('SELECT * FROM bank_tx WHERE account = ? AND date = ? AND amount = ?', account, date, amount), left = [...list]
+          const [account, date, amount] = k.split('|'), old = app.db.all<Tx>("SELECT * FROM bank_tx WHERE account IN (?, '') AND date = ? AND amount = ?", account, date, amount), left = [...list]
           for (const o of old) { const best = left.map((x, i) => ({ i, s: alike(x, o) })).sort((a, b) => b.s - a.s)[0]; if (best && best.s >= 0.6) left.splice(best.i, 1) }
           fresh.push(...left)
         }
@@ -46,7 +61,12 @@ export async function importBank(app: App, files: { name: string; bytes: Uint8Ar
           for (const t of r.tx.length === fresh.length ? r.tx.map((x) => ({ ...x, account: x.account || fallback })) : fresh) app.db.run('INSERT INTO bank_tx (import_id, account, date, amount, name, iban, purpose, ref) VALUES (?,?,?,?,?,?,?,?)', id, t.account, t.date, t.amount, t.name.slice(0, 300), t.iban, t.purpose.slice(0, 2000), t.ref.slice(0, 100))
           app.db.audit('import', 'bank', id, { name: f.name, sha256: sha256(f.bytes), added: fresh.length })
         }
-        return { name: f.name, added: fresh.length, known: r.tx.length - fresh.length, pending: r.pending, foreign: r.foreign }
+        for (const b of r.balances ?? []) {
+          const key = b.account || fallback, last = app.db.get<{ date: string }>('SELECT max(date) date FROM bank_balances WHERE account = ?', key)?.date ?? '', at = app.db.get<{ id: number }>('SELECT max(import_id) id FROM bank_tx WHERE account = ?', key)?.id
+          if (at && (b.date > last || (b.date === last && fresh.length))) app.db.run('INSERT INTO bank_balances (import_id, account, date, amount) VALUES (?,?,?,?)', at, key, b.date, b.amount)
+        }
+        const list = accounts(app)
+        return { name: f.name, added: fresh.length, known: r.tx.length - fresh.length, pending: r.pending, foreign: r.foreign, into: keys.map((k) => accountLabel(byKey(list, k)!)), created }
       }))
     } catch (e) { out.push({ name: f.name, added: 0, known: 0, pending: 0, foreign: 0, error: e instanceof AppError ? e.code : 'bank_format' }) }
   }
@@ -112,7 +132,7 @@ function targets(app: App): Target[] {
 function handPays(app: App): Target[] {
   const docs = new Map(app.listDocs({ status: 'final' }).map((d) => [d.id, d])), entries = new Map(listEntries(app).map((e) => [e.id, e]))
   const cards = new Set(app.db.all<{ id: number }>("SELECT id FROM documents WHERE status = 'final' AND json_extract(data, '$.payment') IN ('card', 'cash')").map((r) => r.id))
-  return livePays(app, "bank_tx IS NULL AND cash = 0 AND type = 'payment'").flatMap((p): Target[] => {
+  return livePays(app, "bank_tx IS NULL AND cash = 0 AND type = 'payment' AND coalesce(account, '') <> ?", PRIVATE).flatMap((p): Target[] => {
     const d = p.doc_id === null ? undefined : docs.get(p.doc_id), e = p.entry_id === null ? undefined : entries.get(p.entry_id)
     if (!d && !e) return []
     const left = dec(p.amount).times(d ? docSign(d.kind) : entrySign(e!.category)), number = d?.number ?? e?.number ?? ''
@@ -121,13 +141,13 @@ function handPays(app: App): Target[] {
 }
 
 // ---- Vorschläge ----
-interface Ctx { targets: Target[]; pays: Target[]; past: Supplier[]; ibans: Map<string, Set<string>>; own: Set<string>; small: boolean }
+interface Ctx { targets: Target[]; pays: Target[]; past: Supplier[]; ibans: Map<string, Set<string>>; own: Set<string>; small: boolean; /** Bargeld wird hier geführt */ cash: boolean }
 function context(app: App): Ctx {
   const ibans = new Map<string, Set<string>>()
   for (const r of app.db.all<{ iban: string; partner: string }>("SELECT DISTINCT t.iban, d.partner FROM payments p JOIN bank_tx t ON t.id = p.bank_tx JOIN documents d ON d.id = p.doc_id WHERE p.voided = 0 AND t.iban <> ''")) { const s = ibans.get(r.iban); if (s) s.add(r.partner); else ibans.set(r.iban, new Set([r.partner])) }
   for (const c of app.listContacts()) if (c.iban) { const k = cleanIban(c.iban), s = ibans.get(k); if (s) s.add(c.name); else ibans.set(k, new Set([c.name])) }
   const c = app.company()
-  return { targets: targets(app), pays: handPays(app), past: suppliers(app), ibans, own: new Set([cleanIban(c.iban), ...app.db.all<{ account: string }>('SELECT DISTINCT account FROM bank_tx').map((r) => r.account)].filter(Boolean)), small: c.smallBusiness }
+  return { targets: targets(app), pays: handPays(app), past: suppliers(app), ibans, own: new Set(accounts(app).map((a) => a.iban ?? '').filter(Boolean)), small: c.smallBusiness, cash: cashOn(app) || tillReady(app) }
 }
 const item = (t: Target, amount: Big, rest?: 'skonto'): BankItem => ({ docId: t.docId, entryId: t.entryId, paymentId: t.paymentId, amount: m2(amount), rest, number: t.number, party: t.party, kind: t.kind, ...(rest || t.left.eq(amount) ? {} : { stays: m2(t.left.minus(amount).abs()) }) })
 /** Findet zwei oder drei offene Posten, die zusammen genau den Betrag ergeben. */
@@ -189,10 +209,14 @@ function suggest(c: Ctx, t: Tx, rest: Big): { s: BankSuggestion; use: [Target, B
   const several = cands.filter((x) => mine(x) && inTime(x))
   if (several.length > 1) { const sum = several.reduce((s, x) => s.plus(x.left), dec(0)), set = sum.eq(rest) ? several : combine(several, rest); if (set) return pick('likely', 'sum', set.map((x) => [x, x.left])) }
 
+  // Bargeld zwischen Bank und Kasse ist weder Einnahme noch Ausgabe. Es kann aber auch privat sein, deshalb nur ein Vorschlag.
+  if (c.cash && isCashTx(t)) return create('likely', 'cash', { category: 'transfer', taxRate: '0', supplier: who.name })
   const past = learned(c.past, who.name, who.iban, inflow) ?? learned(c.past, who.name, who.iban, !inflow)
-  if (past) return create(past.count > 1 && past.taxRate !== 'mix' && past.category !== 'asset' && (category(past.category).group === 'neutral' || (category(past.category).dir === 'in') === inflow) ? 'sure' : 'likely', 'learned', { category: past.category, taxRate: c.small || past.taxRate === 'mix' ? '0' : past.taxRate, supplier: who.name, years: past.years ?? undefined })
+  if (past) return create(past.count > 1 && past.taxRate !== 'mix' && past.category !== 'asset' && (category(past.category).group === 'neutral' || (category(past.category).dir === 'in') === inflow) ? 'sure' : 'likely', 'learned', { category: past.category, taxRate: c.small || past.taxRate === 'mix' ? '0' : past.taxRate, vat: past.vat || undefined, supplier: who.name, years: past.years ?? undefined })
   const g = guessCategory(`${who.name} ${t.purpose}`, inflow)
-  if (g) return create('likely', 'word', { category: g.category, taxRate: c.small ? '0' : g.tax, supplier: who.name })
+  // Google, Meta und andere rechnen aus dem EU-Ausland ab, ohne deutsche Steuer auszuweisen.
+  const vat = g && !inflow ? guessVat(who.name, g.category) : ''
+  if (g) return create('likely', 'word', { category: g.category, taxRate: c.small || vat ? '0' : g.tax, vat: vat || undefined, supplier: who.name })
   if (paid.length === 1) return pick('likely', 'linked', [[paid[0], rest]])
   return exact.length === 1 ? pick('likely', 'amount', [take(exact[0])]) : null
 }
@@ -216,14 +240,17 @@ export function bankState(app: App): BankState {
   const txs = app.db.all<Tx>('SELECT * FROM bank_tx ORDER BY date DESC, id DESC'), pays = assigned(app), sug = suggestions(app, txs, pays)
   const docs = new Map(app.db.all<{ id: number; number: string; partner: string }>("SELECT id, number, partner FROM documents WHERE status = 'final'").map((d) => [d.id, d])), entries = new Map(app.db.all<{ id: number; supplier: string; number: string; category: CategoryId }>('SELECT id, supplier, number, category FROM entries').map((e) => [e.id, e]))
   const files = new Set(app.db.all<{ id: number }>('SELECT entry_id id FROM entry_files WHERE voided = 0 UNION SELECT id FROM entries WHERE incoming_id IS NOT NULL').map((r) => r.id))
+  const list = accounts(app), main = mainId(app), home = list.find((a) => a.id === main)
   const rows = txs.map((t): BankRow => {
     const mine = pays.get(t.id) ?? []
     return {
-      id: t.id, account: t.account, date: t.date, amount: t.amount, name: t.name, iban: t.iban, purpose: t.purpose, rest: m2(restOf(t, mine)), suggestion: sug.get(t.id) ?? null,
+      id: t.id, account: t.account || (home ? accountKey(home) : ''), date: t.date, amount: t.amount, name: t.name, iban: t.iban, purpose: t.purpose, rest: m2(restOf(t, mine)), suggestion: sug.get(t.id) ?? null,
       items: mine.map((p) => { const d = p.doc_id === null ? undefined : docs.get(p.doc_id), e = p.entry_id === null ? undefined : entries.get(p.entry_id); return { docId: d?.id, entryId: e?.id, number: d?.number ?? e?.number ?? '', party: d?.partner ?? e?.supplier ?? '', category: e?.category, amount: p.bank_amount!, type: p.type, paid: p.amount, noFile: !!e && !category(e.category).free && !files.has(e.id) } }),
     }
   })
-  return { rows, open: rows.filter((r) => r.rest !== '0.00').length, sure: rows.filter((r) => r.suggestion?.level === 'sure').length, accounts: [...new Set(txs.map((t) => t.account))], imports: app.db.all('SELECT i.id, i.name, i.created_at at, count(t.id) count, min(t.date) "from", max(t.date) "to" FROM bank_imports i JOIN bank_tx t ON t.import_id = i.id GROUP BY i.id ORDER BY i.id DESC') }
+  const stand = new Map(app.db.all<{ account: string; date: string; amount: string }>('SELECT account, date, amount FROM bank_balances ORDER BY date, rowid').map((b) => [b.account, { date: b.date, amount: b.amount }]))
+  const cards = list.map((a) => { const key = accountKey(a), mine = rows.filter((r) => r.account === key); return { ...a, key, main: a.id === main, balance: stand.get(key) ?? null, open: mine.filter((r) => r.rest !== '0.00').length, count: mine.length, last: mine[0]?.date ?? null } })
+  return { rows, open: rows.filter((r) => r.rest !== '0.00').length, sure: rows.filter((r) => r.suggestion?.level === 'sure').length, accounts: cards.filter((a) => !a.off || a.count), imports: app.db.all('SELECT i.id, i.name, i.created_at at, count(t.id) count, min(t.date) "from", max(t.date) "to" FROM bank_imports i JOIN bank_tx t ON t.import_id = i.id GROUP BY i.id ORDER BY i.id DESC') }
 }
 const txOf = (app: App, id: number): Tx => { const t = app.db.get<Tx & Record<string, never>>('SELECT * FROM bank_tx WHERE id = ?', id); if (!t) throw new AppError('not_found'); return t }
 /** Alles, was sich einem Umsatz zuordnen lässt, das Wahrscheinlichste zuerst. */
@@ -231,9 +258,9 @@ export function bankChoices(app: App, id: number): BankChoices {
   const t = txOf(app, id), c = context(app), rest = restOf(t, livePays(app, 'bank_tx = ?', id)), who = partyOf(t), inflow = rest.gt(0)
   const rank = (x: Target) => (x.match(`${t.purpose} ${t.ref}`) ? 0 : 4) + (x.left.eq(rest) ? 0 : 2) + (sameParty(x.party, who.name) || (!!x.iban && x.iban === t.iban) || !!c.ibans.get(t.iban)?.has(x.party) ? 0 : 1)
   const list = [...c.targets, ...c.pays.filter((x) => x.left.eq(rest) && lately(t.date, x.date, 60))].filter((x) => x.left.gt(0) === inflow).map((x) => ({ x, r: rank(x) })).sort((a, b) => a.r - b.r || b.x.date.localeCompare(a.x.date)).map(({ x }): BankTarget => ({ docId: x.docId, entryId: x.entryId, paymentId: x.paymentId, kind: x.kind, number: x.number, party: x.party, date: x.date, dueDate: x.dueDate, amount: m2(x.left), skonto: x.skonto ? m2(x.skonto.pay) : undefined }))
-  const past = learned(c.past, who.name, who.iban, inflow) ?? learned(c.past, who.name, who.iban, !inflow), g = guessCategory(`${who.name} ${t.purpose}`, inflow)
+  const past = learned(c.past, who.name, who.iban, inflow) ?? learned(c.past, who.name, who.iban, !inflow), g = guessCategory(`${who.name} ${t.purpose}`, inflow), vat = inflow ? '' : guessVat(who.name, g?.category)
   const pays = assigned(app), same = app.db.all<Tx>('SELECT * FROM bank_tx WHERE id <> ?', id).filter((x) => { const p = partyOf(x); return (p.iban ? p.iban === who.iban : bareName(p.name) === bareName(who.name)) && dec(x.amount).gt(0) === inflow && !pays.has(x.id) }).map((x) => x.id)
-  return { targets: list, alike: same, create: past ? { category: past.category, taxRate: past.taxRate === 'mix' ? '0' : past.taxRate, supplier: who.name, years: past.years ?? undefined } : { category: g?.category ?? (inflow ? 'income' : 'other'), taxRate: c.small ? '0' : g?.tax ?? '19', supplier: who.name } }
+  return { targets: list, alike: same, create: past ? { category: past.category, taxRate: past.taxRate === 'mix' ? '0' : past.taxRate, vat: past.vat || undefined, supplier: who.name, years: past.years ?? undefined } : { category: g?.category ?? (inflow ? 'income' : 'other'), taxRate: c.small || vat ? '0' : g?.tax ?? '19', vat: vat || undefined, supplier: who.name } }
 }
 
 // ---- Zuordnen ----
@@ -264,8 +291,9 @@ function apply(app: App, id: number, items: BankItem[], create?: BankCreate | nu
   rest = rest.minus(total)
   if (create && !rest.eq(0)) {
     const gross = rest.times(entrySign(create.category)), taxed = category(create.category).tax !== undefined && create.taxRate !== '0' && !app.company().smallBusiness
-    const e = writeEntry(app, { supplier: create.supplier || t.name || t.purpose.slice(0, 60) || '?', number: '', date: t.date, category: create.category, gross: m2(gross), taxes: taxed ? [{ rate: create.taxRate, tax: taxIn(gross, create.taxRate) }] : [], years: create.years, note: create.note ?? t.purpose.slice(0, 500), iban: partyOf(t).iban, files: create.files }, id)
+    const e = writeEntry(app, { supplier: create.supplier || t.name || t.purpose.slice(0, 60) || '?', number: '', date: t.date, category: create.category, gross: m2(gross), taxes: taxed ? [{ rate: create.taxRate, tax: taxIn(gross, create.taxRate) }] : [], vat: create.vat, years: create.years, note: create.note ?? t.purpose.slice(0, 500), iban: partyOf(t).iban, files: create.files }, id)
     putPayment(app, { entryId: e, date: t.date, amount: m2(gross), type: 'payment', bankTx: id, bankAmount: m2(rest) })
+    if (create.category === 'transfer') cashFromBank(app, t, rest)
   }
 }
 /** Ordnet einen Umsatz zu. Mit `also` bekommen weitere Umsätze desselben Partners dieselbe Kategorie. */
@@ -284,6 +312,7 @@ export function acceptBank(app: App, ids?: number[] | null): number {
 export function releaseBank(app: App, id: number): void {
   txOf(app, id)
   app.db.tx(() => {
+    cashUnbank(app, id)
     for (const p of livePays(app, 'bank_tx = ?', id)) if (p.bank_made) dropPayment(app, p.id); else { app.db.run('UPDATE payments SET bank_tx = NULL, bank_amount = NULL WHERE id = ?', p.id); app.db.audit('bank_unlink', 'payment', p.id, { bank: id }) }
     // Ausgaben, die nur aus diesem Umsatz entstanden sind, verschwinden mit. Hat jemand einen Beleg angehängt, bleiben sie offen stehen.
     for (const e of app.db.all<{ id: number }>('SELECT id FROM entries e WHERE bank_tx = ? AND voided = 0 AND NOT EXISTS (SELECT 1 FROM entry_files f WHERE f.entry_id = e.id AND f.voided = 0)', id)) removeEntry(app, e.id)

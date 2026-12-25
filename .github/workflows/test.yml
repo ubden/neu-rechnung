@@ -19,3 +19,32 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm test
+  # Die Verbindungsdatei für xt:Commerce, modified und osCommerce auf echtem PHP mit echter Datenbank, alt bis neu
+  shopfile:
+    strategy:
+      fail-fast: false
+      matrix: { include: [{ php: '5.6', db: 'mariadb:10.3' }, { php: '7.4', db: 'mysql:5.7' }, { php: '8.4', db: 'mysql:8.4' }] }
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        image: ${{ matrix.db }}
+        # Wegwerf-Datenbank, nur für diesen Lauf
+        env: { MYSQL_ROOT_PASSWORD: test }
+        ports: ['3306:3306']
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -ptest" --health-interval 5s --health-timeout 5s --health-retries 20
+    env: { NR_PHP_DIR: '${{ github.workspace }}/.php-shop' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run rules
+      - name: PHP ${{ matrix.php }} starten
+        run: |
+          printf 'FROM php:${{ matrix.php }}-cli\nRUN docker-php-ext-install mysqli\n' | docker build -t shop-php - 
+          mkdir -p "$NR_PHP_DIR"
+          docker run -d --name shop --network host -u "$(id -u)" -v "$NR_PHP_DIR:/shop" shop-php php -S 127.0.0.1:8099 -t /shop
+      - run: npx vitest run tests/connector-php.test.ts
+      - if: failure()
+        run: docker logs shop

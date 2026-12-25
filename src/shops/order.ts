@@ -8,9 +8,15 @@ import { LEGAL } from '../core/legal-rules.ts'
 import { ossCase, taxOf } from '../core/tax.ts'
 import type { DocData, DocLine, Party, TaxCase } from '../core/types.ts'
 
-export const SHOPS = ['shopify', 'amazon'] as const
+export const SHOPS = ['shopify', 'amazon', 'gambio', 'xtcommerce', 'modified', 'oscommerce'] as const
 export type ShopId = (typeof SHOPS)[number]
-export const SHOP_NAMES: Record<ShopId, string> = { shopify: 'Shopify', amazon: 'Amazon' }
+export const SHOP_NAMES: Record<ShopId, string> = { shopify: 'Shopify', amazon: 'Amazon', gambio: 'Gambio', xtcommerce: 'xt:Commerce', modified: 'modified', oscommerce: 'osCommerce' }
+/** Diese Shops laufen auf dem Webspace des Nutzers. Das Programm liest sie über eine Datei, die er dort ablegt. */
+export const FILE_SHOPS: readonly ShopId[] = ['xtcommerce', 'modified', 'oscommerce']
+/** Nur Amazon stellt Rechnungen selbst zu. Bei allen anderen gehen sie per E-Mail an den Kunden. */
+export const byMail = (shop: ShopId): boolean => shop !== 'amazon'
+/** Diese Shops kennen keine Erstattungen und sagen nur über den Status, was mit einer Bestellung ist. */
+export const STATUS_SHOPS: readonly ShopId[] = ['gambio', ...FILE_SHOPS]
 /** Berechtigungen der Shopify-App. Ohne die letzten beiden fehlen Barcode und USt-IdNr., der Rest geht. */
 export const SHOPIFY_SCOPES = ['read_orders', 'read_products', 'read_customers']
 
@@ -34,10 +40,12 @@ export interface ShopOrder {
   paid?: { on: string; by: string }; /** Betrag in der Währung des Kunden */ paidAs?: string
   cancelled?: boolean; test?: boolean; /** Der Marktplatz schreibt die Rechnung selbst */ billed?: boolean; /** Der Marktplatz führt die Steuer selbst ab */ collected?: boolean
   /** Land des Lagers, wenn nicht Deutschland */ from?: string; /** Versand aus dem Lager des Marktplatzes */ away?: boolean; /** Marktplatz des Anbieters, für das Hochladen der Rechnung */ market?: string
+  /** `tax`: Die ausgewiesene Steuer passt nicht zu den Sätzen. `voucher`: Ein Teil ist mit Gutschein bezahlt, der Rest offen. */ odd?: 'tax' | 'voucher'
+  /** Kennzeichen des Stands, damit nur geholt wird, was sich geändert hat */ mark?: string
   refunds: ShopRefund[]
 }
 /** Warum eine Bestellung einen Blick braucht */
-export type ShopIssue = 'currency' | 'sum' | 'cash' | 'from' | 'collected' | 'ku_tax' | 'oss' | 'rate' | 'zero' | 'vatid' | 'b2b' | 'export' | 'own_vat' | 'address' | 'area'
+export type ShopIssue = 'currency' | 'sum' | 'cash' | 'from' | 'collected' | 'ku_tax' | 'oss' | 'rate' | 'zero' | 'vatid' | 'b2b' | 'export' | 'own_vat' | 'address' | 'area' | 'tax' | 'voucher'
 export interface Verdict { state: 'wait' | 'ready' | 'check'; why?: ShopIssue; detail?: string; /** Steuerfall je Zeile */ cases: TaxCase[] }
 export interface Rules { small: boolean; oss: boolean; ownVat: boolean; /** Steuerfall des Artikels, wenn es ihn hier gibt */ caseOf(l: ShopLine): TaxCase | undefined }
 
@@ -62,6 +70,7 @@ export function judge(o: ShopOrder, r: Rules): Verdict {
   const no = (why: ShopIssue, detail?: string) => { if (!out.why) { out.why = why; if (detail) out.detail = detail } }
   if (o.currency !== 'EUR') no('currency', o.currency)
   if (!sumOf(o.lines).eq(o.gross)) no('sum', m2(dec(o.gross).minus(sumOf(o.lines))))
+  if (o.odd) no(o.odd)
   if (o.from && o.from !== 'DE') no('from', o.from)
   if (o.collected) no('collected')
   if (AREAS[land]?.test((o.ship ?? o.bill)?.zip?.replace(/\s/g, '') ?? '')) no('area')

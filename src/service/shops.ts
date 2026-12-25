@@ -1,4 +1,5 @@
 /** Onlineshops: Bestellungen abholen, daraus Rechnungen und Korrekturen schreiben und sie den Kunden zustellen. */
+import { createHash, randomBytes } from 'node:crypto'
 import { codeKey } from '../core/barcode.ts'
 import { addDays, computeTotals, dec, localToday, m2 } from '../core/calc.ts'
 import { AppError } from '../core/errors.ts'
@@ -6,16 +7,20 @@ import { grossOf, netOf } from '../core/goods.ts'
 import type { DocData } from '../core/types.ts'
 import { Amazon, type AmazonAccess, type AmazonRefund } from '../shops/amazon.ts'
 import { readAmazonFile } from '../shops/amazonfile.ts'
-import { isCash, judge, landOf, orderDoc, refundDoc, SHOPS, SHOP_NAMES, sumOf, type Rules, type ShopId, type ShopLine, type ShopOrder, type ShopRefund, type Verdict } from '../shops/order.ts'
+import { gambioUrl, guessPay, mergeStatuses, readRough, shopUrl, STATUS_ROLES, type Rough, type ShopPay, type ShopStatus } from '../shops/classic.ts'
+import { Connector, type ConnectorAccess } from '../shops/connector.ts'
+import { connectorFile } from '../shops/connectorfile.ts'
+import { Gambio, type GambioAccess } from '../shops/gambio.ts'
+import { byMail, FILE_SHOPS, isCash, judge, landOf, orderDoc, refundDoc, SHOPS, SHOP_NAMES, STATUS_SHOPS, sumOf, type Rules, type ShopId, type ShopLine, type ShopOrder, type ShopRefund, type Verdict } from '../shops/order.ts'
 import { Shopify, shopHandle, type ShopifyAccess } from '../shops/shopify.ts'
 import type { App } from './app.ts'
 import { putPayment } from './entries.ts'
 import { mailDraft, mailSettings, sendDocument } from './mailer.ts'
 import { countRows } from './stock.ts'
-import type { Product, ShopInput, ShopLink, ShopRow, ShopStart, ShopState, ShopSync } from './types.ts'
+import type { Product, ShopChange, ShopInput, ShopLink, ShopRow, ShopStart, ShopState, ShopSync } from './types.ts'
 
 type Fault = { code: string; detail?: string }
-const PASSING = new Set(['shop_offline', 'shop_busy', 'shop_reply', 'unexpected'])
+const PASSING = new Set(['shop_offline', 'shop_busy', 'shop_reply', 'shop_file_db', 'unexpected'])
 interface Config extends Omit<ShopLink, 'shop' | 'error' | 'hold' | 'lastOk'> { /** Bis hierhin sind Änderungen abgeholt */ since: string; /** Seite, bei der Amazon gebremst hat */ page?: string; refundsSince?: string; lastOk?: string; error?: Fault; /** Warum gerade keine Rechnung hinausgeht */ hold?: Fault }
 interface Raw { id: number; shop: ShopId; ref: string; number: string; date: string; gross: string; state: 'open' | 'billed' | 'skipped' | 'cancelled'; data: string; doc_id: number | null; error: string | null; sent_state: ShopRow['delivery']; sent_ref: string | null; sent_error: string | null }
 /** So liegt eine Bestellung in der Datenbank. */
@@ -37,39 +42,70 @@ const shopify = (app: App, a: ShopifyAccess) => new Shopify(a, net(app), app.opt
 const amazon = (app: App, a: AmazonAccess) => new Amazon(a, net(app), app.opt.shops?.amazon)
 const mailReady = (app: App) => { const s = mailSettings(app); return !!s.smtp.host && !!s.fromAddress }
 /** Geht die Rechnung nach dem Schreiben gleich hinaus? */
-const sends = (app: App, shop: ShopId) => !!config(app, shop)?.send && (shop === 'amazon' || mailReady(app))
+const sends = (app: App, shop: ShopId) => !!config(app, shop)?.send && (!byMail(shop) || mailReady(app))
 
 export function shopState(app: App): ShopState {
   return {
-    links: SHOPS.flatMap((shop) => { const c = config(app, shop); return c ? [{ shop, name: c.name, address: c.address, client: c.client, from: c.from, lastOk: c.lastOk ?? null, error: c.error ?? null, hold: c.hold ?? null, missing: c.missing, blind: c.blind, auto: c.auto, send: c.send }] : [] }),
+    links: SHOPS.flatMap((shop) => { const c = config(app, shop); return c ? [{ shop, name: c.name, address: c.address, client: c.client, from: c.from, lastOk: c.lastOk ?? null, error: c.error ?? null, hold: c.hold ?? null, missing: c.statuses && !c.statuses.some((s) => s.role === 'sent') ? ['sent'] : c.missing, blind: c.blind, auto: c.auto, send: c.send, ...(c.statuses ? { statuses: c.statuses, pays: c.pays ?? [] } : {}) }] : [] }),
     any: !!app.db.get('SELECT 1 FROM shop_orders LIMIT 1'), mail: mailReady(app),
   }
 }
 const START: Record<ShopStart, (t: string) => string> = { today: (t) => t, month: (t) => `${t.slice(0, 8)}01`, days60: (t) => addDays(t, -59) }
+/** Ab hier gelten Änderungen als neu. Shops auf eigenem Webspace rechnen in ihrer eigenen Zeit. */
+const beginOf = (shop: ShopId, from: string) => (FILE_SHOPS.includes(shop) ? `${from} 00:00:00` : new Date(`${from}T00:00:00`).toISOString())
+interface Login { key: ShopifyAccess | AmazonAccess | GambioAccess | ConnectorAccess; name: string; address?: string; client?: string; missing: string[]; blind: boolean; statuses?: { id: string; name: string }[] }
+async function login(app: App, i: ShopInput): Promise<Login> {
+  const id = i.id.trim(), secret = i.secret.trim(), refresh = i.refresh?.trim() ?? '', address = i.address?.trim() ?? ''
+  if (i.shop === 'shopify') { if (!id || !secret) throw new AppError('shop_fields'); const key = { shop: shopHandle(address), id, secret }; return { key, ...(await shopify(app, key).connect()), address: `${key.shop}.myshopify.com`, client: id } }
+  if (i.shop === 'amazon') { if (!id || !secret || !refresh) throw new AppError('shop_fields'); const key = { id, secret, refresh }, c = await amazon(app, key).connect(); return { key, name: 'Amazon', client: id, missing: c.refunds ? [] : ['finance'], blind: c.blind } }
+  const file = FILE_SHOPS.includes(i.shop) ? await fileKey(app, i.shop) : null
+  if (file === undefined || (!file && !secret)) throw new AppError(file === undefined ? 'shop_file_first' : 'shop_fields')
+  const url = shopUrl(address) ?? (address ? undefined : gambioUrl(secret))
+  if (!url) throw new AppError('shop_url')
+  const c = await (file ? new Connector({ url, ...file }, net(app)) : new Gambio({ url, token: secret }, net(app))).connect(), name = c.url.replace(/^https?:\/\/(www\.)?/, '')
+  return { key: file ? { url: c.url, ...file } : { url: c.url, token: secret }, name, address: c.url, missing: [], blind: false, statuses: c.statuses }
+}
+/** Schlüssel der Verbindungsdatei: der schon verbundene, sonst der zuletzt vorbereitete */
+async function fileKey(app: App, shop: ShopId): Promise<{ file: string; key: string } | undefined> {
+  for (const k of [`shop_${shop}_key`, `shop_${shop}_file`]) { const e = app.setting<string>(k); if (e) try { const x = JSON.parse(await app.opt.secrets.decrypt(e)) as ConnectorAccess; return { file: x.file, key: x.key } } catch { /* anderer Rechner, dann eine neue Datei */ } }
+  return undefined
+}
+/** Erzeugt die Datei, die der Nutzer in seinen Shop lädt. Name und Schlüssel sind zufällig und bleiben gleich, bis die Verbindung getrennt wird. */
+export async function shopLinkFile(app: App, shop: ShopId): Promise<{ name: string; bytes: Uint8Array }> {
+  if (!FILE_SHOPS.includes(shop)) throw new AppError('not_found')
+  let k = await fileKey(app, shop)
+  if (!k) { k = { file: `neu-rechnung-${randomBytes(6).toString('hex')}.php`, key: randomBytes(32).toString('hex') }; app.setSetting(`shop_${shop}_file`, await app.opt.secrets.encrypt(JSON.stringify(k))) }
+  return { name: k.file, bytes: new TextEncoder().encode(connectorFile(createHash('sha256').update(k.key).digest('hex'))) }
+}
 /** Prüft den Zugang, merkt ihn sich verschlüsselt und holt die ersten Bestellungen beim nächsten Abgleich. */
 export async function shopConnect(app: App, i: ShopInput): Promise<ShopState> {
-  const id = i.id.trim(), secret = i.secret.trim(), refresh = i.refresh?.trim() ?? '', old = config(app, i.shop)
-  if (!id || !secret || (i.shop === 'amazon' && !refresh)) throw new AppError('shop_fields')
-  const x: { key: ShopifyAccess | AmazonAccess; name: string; missing: string[]; blind: boolean } = i.shop === 'shopify'
-    ? await (async (key) => ({ key, ...(await shopify(app, key).connect()) }))({ shop: shopHandle(i.address ?? ''), id, secret })
-    : await (async (key) => { const c = await amazon(app, key).connect(); return { key, name: 'Amazon', missing: c.refunds ? [] : ['finance'], blind: c.blind } })({ id, secret, refresh })
-  const from = old?.from ?? START[i.start](localToday()), sealed = await app.opt.secrets.encrypt(JSON.stringify(x.key))
+  const old = config(app, i.shop), x = await login(app, i), from = old?.from ?? START[i.start](localToday()), statuses = x.statuses && mergeStatuses(old?.statuses, x.statuses), sealed = await app.opt.secrets.encrypt(JSON.stringify(x.key))
   app.db.tx(() => {
     // Wer den Zugang nur erneuert, behält Stand und Einstellungen.
-    app.setSetting(`shop_${i.shop}`, { auto: false, send: true, since: new Date(`${from}T00:00:00`).toISOString(), ...old, from, name: x.name, ...('shop' in x.key ? { address: `${x.key.shop}.myshopify.com` } : {}), client: id, missing: x.missing, blind: x.blind, error: undefined, hold: undefined } satisfies Config)
-    app.setSetting(`shop_${i.shop}_key`, sealed); app.db.audit(old ? 'update' : 'create', 'shop', i.shop, { name: x.name, from })
+    app.setSetting(`shop_${i.shop}`, { auto: false, send: true, since: beginOf(i.shop, from), ...old, from, name: x.name, ...(x.address ? { address: x.address } : {}), ...(x.client ? { client: x.client } : {}), ...(statuses ? { statuses } : {}), missing: x.missing, blind: x.blind, error: undefined, hold: undefined } satisfies Config)
+    app.setSetting(`shop_${i.shop}_key`, sealed); app.db.run('DELETE FROM settings WHERE key = ?', `shop_${i.shop}_file`); app.db.audit(old ? 'update' : 'create', 'shop', i.shop, { name: x.name, from })
   })
   return shopState(app)
 }
-export function shopSet(app: App, shop: ShopId, x: { auto?: boolean; send?: boolean }): ShopState {
-  if (!config(app, shop)) throw new AppError('shop_off')
-  app.db.tx(() => { note(app, shop, { ...(x.auto === undefined ? {} : { auto: x.auto }), ...(x.send === undefined ? {} : { send: x.send }) }); app.db.audit('update', 'shop', shop, x) })
+export function shopSet(app: App, shop: ShopId, x: ShopChange): ShopState {
+  const c = config(app, shop)
+  if (!c) throw new AppError('shop_off')
+  const { roles, later } = x
+  app.db.tx(() => {
+    note(app, shop, { ...(x.auto === undefined ? {} : { auto: x.auto }), ...(x.send === undefined ? {} : { send: x.send }) })
+    // Bedeutet ein Status etwas anderes, werden alle Bestellungen noch einmal gelesen.
+    if (c.statuses && (roles || later)) {
+      note(app, shop, { statuses: c.statuses.map((s) => (roles?.[s.id] && STATUS_ROLES.includes(roles[s.id]) ? { ...s, role: roles[s.id] } : s)), pays: (c.pays ?? []).map((q) => (typeof later?.[q.id] === 'boolean' ? { ...q, later: later[q.id] } : q)), since: beginOf(shop, c.from) })
+      app.db.run("UPDATE shop_orders SET data = json_remove(data, '$.mark') WHERE shop = ? AND state IN ('open','cancelled')", shop); passed.delete(app)
+    }
+    app.db.audit('update', 'shop', shop, x)
+  })
   return shopState(app)
 }
 /** Trennt den Shop. Bestellungen ohne Rechnung verschwinden samt Kundendaten, Belege bleiben. Was als Entwurf offen ist, bleibt auch, sonst entstünde nach dem nächsten Verbinden eine zweite Rechnung. */
 export function shopOff(app: App, shop: ShopId): ShopState {
   app.db.tx(() => {
-    app.db.run('DELETE FROM settings WHERE key IN (?, ?)', `shop_${shop}`, `shop_${shop}_key`)
+    app.db.run('DELETE FROM settings WHERE key IN (?, ?, ?)', `shop_${shop}`, `shop_${shop}_key`, `shop_${shop}_file`); passed.delete(app)
     app.db.run("DELETE FROM shop_orders WHERE shop = ? AND state <> 'billed' AND doc_id IS NULL", shop); app.db.run("UPDATE shop_orders SET sent_state = NULL WHERE shop = ? AND sent_state IN ('queued','sent')", shop); app.db.audit('delete', 'shop', shop, {})
   })
   return shopState(app)
@@ -114,12 +150,12 @@ function take(app: App, o: ShopOrder, src: 'api' | 'file'): boolean {
   else {
     const was = JSON.parse(old.data) as Held
     if (old.state === 'billed') {
-      const paid = o.paid && !was.paid ? o.paid : undefined, next: Held = { ...was, ...(paid ? { paid } : {}), ...(o.cancelled ? { cancelled: true } : {}) }
-      if (src === 'api' && o.shop === 'shopify' && was.worth && !o.cancelled) {
+      const paid = o.paid && !was.paid ? o.paid : undefined, next: Held = { ...was, ...(paid ? { paid } : {}), ...(o.cancelled ? { cancelled: true } : {}), ...(o.mark ? { mark: o.mark } : {}) }
+      if (src === 'api' && byMail(o.shop) && was.worth && !o.cancelled) {
         const worth = worthOf(o), diff = dec(worth).minus(was.worth)
         next.more = diff.gt(0) ? m2(diff) : undefined
-        // Ist noch nichts bezahlt, gibt es für eine Rückgabe keine Erstattung im Shop. Die Rechnung braucht trotzdem eine Korrektur.
-        if (diff.lt(0) && !o.paid && !was.paid && !refunds.length) {
+        // Ist noch nichts bezahlt oder kennt der Shop keine Erstattungen, sagt nur der kleinere Betrag, dass etwas zurückging. Die Rechnung braucht trotzdem eine Korrektur.
+        if (diff.lt(0) && ((!o.paid && !was.paid && !refunds.length) || STATUS_SHOPS.includes(o.shop))) {
           const lines = items(was.lines).flatMap((l) => { const d = dec(l.qty).minus(items(o.lines).find((x) => x.ref === l.ref)?.qty ?? '0'); return d.gt(0) ? [{ ref: l.ref, qty: d.toString() }] : [] })
           refund(app, old.id, { ref: `weniger-${was.worth}-${worth}`, at: localToday(), gross: m2(diff.neg()), lines, less: true, ...(lines.length ? { restock: true } : {}), src }); next.worth = worth; next.lines = o.lines
         }
@@ -137,7 +173,7 @@ function take(app: App, o: ShopOrder, src: 'api' | 'file'): boolean {
       const next = renew(was, o, src), state = stateOf(next), open = old.doc_id !== null && state === 'cancelled'
       // Liegt schon ein Entwurf im Editor, bleibt die stornierte Bestellung sichtbar, bis er gelöscht ist.
       app.db.run('UPDATE shop_orders SET number = ?, date = ?, gross = ?, state = ?, data = ?, error = NULL, updated_at = ? WHERE id = ?', next.number, next.date, next.gross, open ? 'open' : state, JSON.stringify(open ? { ...next, cancelled: true } : next), at, old.id)
-    }
+    } else if (o.mark) app.db.run("UPDATE shop_orders SET data = json_set(data, '$.mark', ?) WHERE id = ?", o.mark, old.id)
   }
   for (const r of refunds) refund(app, id!, { ...r, src }, old?.state !== 'billed')
   return !old
@@ -171,7 +207,7 @@ async function sync(app: App): Promise<ShopSync> {
     if (!c) continue
     try {
       // Hat der Anbieter Name und Anschrift inzwischen freigegeben, kommen die offenen Bestellungen noch einmal, auch wenn sich an ihnen nichts geändert hat.
-      if (c.blind && !(shop === 'shopify' ? await shopify(app, await access<ShopifyAccess>(app, shop)).connect() : await amazon(app, await access<AmazonAccess>(app, shop)).connect()).blind) {
+      if (c.blind && !STATUS_SHOPS.includes(shop) && !(shop === 'shopify' ? await shopify(app, await access<ShopifyAccess>(app, shop)).connect() : await amazon(app, await access<AmazonAccess>(app, shop)).connect()).blind) {
         note(app, shop, { blind: false, page: undefined, since: new Date(`${c.from}T00:00:00`).toISOString() }); c = config(app, shop)
         if (!c) continue
       }
@@ -188,7 +224,31 @@ async function sync(app: App): Promise<ShopSync> {
   tidy(app)
   return out
 }
+/** Bestellungen bei Gambio, die noch keine sind, etwa abgebrochene Zahlungen. Ihr Stand wird nur gemerkt, solange das Programm läuft. */
+const passed = new WeakMap<App, Map<string, string>>()
+/** Shops, die nur über Status und Zahlungsart sagen, was mit einer Bestellung ist */
+async function pullStatus(app: App, shop: ShopId, c: Config, sum: ShopSync): Promise<void> {
+  const save = (list: Rough[], marks: string[], until?: string) => app.db.tx(() => {
+    const now = config(app, shop)
+    if (!now) throw new AppError('shop_off')
+    const pays: ShopPay[] = [...(now.pays ?? [])], skip = passed.get(app) ?? new Map<string, string>()
+    list.forEach((x, n) => {
+      if (x.pay.id && !pays.some((q) => q.id === x.pay.id)) pays.push(guessPay(x.pay))
+      const o = readRough(shop, x, { statuses: now.statuses ?? [], pays })
+      if (!o) { if (marks[n]) skip.set(`${shop} ${x.ref}`, marks[n]); return }
+      if (take(app, marks[n] ? { ...o, mark: marks[n] } : o, 'api')) sum.added++
+    })
+    passed.set(app, skip); note(app, shop, { pays, ...(until ? { since: until } : {}) })
+  })
+  const learn = (list: { id: string; name: string }[]) => { const now = config(app, shop); if (now) note(app, shop, { statuses: mergeStatuses(now.statuses, list) satisfies ShopStatus[] }) }
+  if (shop !== 'gambio') { const k = new Connector(await access<ConnectorAccess>(app, shop), net(app)); learn(await k.statuses()); for await (const p of k.orders(c.since, `${c.from} 00:00:00`)) save(p.list, [], p.until); return }
+  // Gambio sagt nicht, wann sich etwas geändert hat. Deshalb vergleicht das Programm die Liste der letzten Wochen, und länger zurück, solange etwas offen ist.
+  const g = new Gambio(await access<GambioAccess>(app, shop), net(app)), open = app.db.get<{ d: string | null }>("SELECT min(date) d FROM shop_orders WHERE shop = ? AND state = 'open'", shop)?.d, back = addDays(localToday(), -45), start = [open && open < back ? open : back, c.from].sort().at(-1)!
+  learn(await g.statuses())
+  for await (const p of g.orders(start, (ref) => app.db.get<{ m: string | null }>("SELECT json_extract(data, '$.mark') m FROM shop_orders WHERE shop = ? AND ref = ?", shop, ref)?.m ?? passed.get(app)?.get(`${shop} ${ref}`))) save(p.list, p.marks)
+}
 async function pull(app: App, shop: ShopId, c: Config, sum: ShopSync): Promise<void> {
+  if (STATUS_SHOPS.includes(shop)) return pullStatus(app, shop, c, sum)
   let blind: boolean | undefined
   const page = (p: { orders: ShopOrder[]; until?: string; page?: string; blind: boolean }) => app.db.tx(() => {
     if (!config(app, shop)) throw new AppError('shop_off')
@@ -296,7 +356,7 @@ export async function shopBill(app: App, id: number, early = false): Promise<{ d
   if (v.state === 'wait' && !early) throw new AppError('shop_wait')
   const draft = draftFor(app, r, o, v, g)
   // Vorgemerkt wird vor dem Festschreiben, damit nach einem Absturz keine Rechnung liegen bleibt.
-  if (r.shop === 'shopify' && sends(app, 'shopify') && o.email) app.db.run("UPDATE shop_orders SET sent_state = 'queued' WHERE id = ?", id)
+  if (byMail(r.shop) && sends(app, r.shop) && o.email) app.db.run("UPDATE shop_orders SET sent_state = 'queued' WHERE id = ?", id)
   try { await app.finalize(draft) } catch (e) { app.deleteDraft(draft); app.db.run('UPDATE shop_orders SET sent_state = NULL, error = ? WHERE id = ?', JSON.stringify(e instanceof AppError && Array.isArray(e.detail) ? { code: e.code } : fault(e)), id); throw e }
   return { docId: draft, number: app.source(draft).number }
 }
@@ -331,7 +391,7 @@ export function shopDone(app: App, id: number, d: DocData): void {
   const r = app.db.get<Raw & Record<string, never>>('SELECT * FROM shop_orders WHERE doc_id = ?', id), gross = dec(computeTotals(d).gross), today = localToday()
   if (r) {
     const o = JSON.parse(r.data) as ShopOrder
-    app.db.run("UPDATE shop_orders SET state = 'billed', error = NULL, data = ?, sent_state = ?, updated_at = ? WHERE id = ?", JSON.stringify(lean(o)), r.shop === 'shopify' ? r.sent_state : sends(app, 'amazon') ? 'queued' : null, now(), r.id)
+    app.db.run("UPDATE shop_orders SET state = 'billed', error = NULL, data = ?, sent_state = ?, updated_at = ? WHERE id = ?", JSON.stringify(lean(o)), byMail(r.shop) ? r.sent_state : sends(app, 'amazon') ? 'queued' : null, now(), r.id)
     if (o.paid && gross.gt(0)) putPayment(app, { docId: id, date: o.paid.on > today ? today : o.paid.on, amount: m2(gross.gt(o.gross) ? dec(o.gross) : gross), type: 'payment', note: o.paid.by })
     // Was der Shop vor der Rechnung erstattet hat, steckt schon in den Beträgen, sofern sie so übernommen wurden.
     if (gross.eq(o.gross)) app.db.run("UPDATE shop_refunds SET state = 'done' WHERE order_id = ? AND state = 'open' AND json_extract(data, '$.in') = 1", r.id)
@@ -360,11 +420,11 @@ export function shopRefundDraft(app: App, id: number, ref: string, gross?: strin
   try { app.saveDraft(refundDoc(app.getDoc(draft).data, src.data, x, r.number), draft); app.db.run('UPDATE shop_refunds SET doc_id = ?, data = ? WHERE order_id = ? AND ref = ?', draft, JSON.stringify(x), id, ref) } catch (e) { app.deleteDraft(draft); throw e }
   return draft
 }
-/** Schreibt die Rechnungskorrektur und schickt sie bei Shopify gleich an den Kunden. Klappt nur der Versand nicht, bleibt der Beleg bestehen. */
+/** Schreibt die Rechnungskorrektur und schickt sie, außer bei Amazon, gleich an den Kunden. Klappt nur der Versand nicht, bleibt der Beleg bestehen. */
 export async function shopRefund(app: App, id: number, ref: string, gross?: string | null): Promise<{ docId: number; number: string; mail: Fault | null }> {
   const draft = shopRefundDraft(app, id, ref, gross)
   try { await app.finalize(draft) } catch (e) { if (app.db.get("SELECT 1 FROM documents WHERE id = ? AND status = 'draft'", draft)) app.deleteDraft(draft); throw e }
-  const mail = raw(app, id).shop === 'shopify' && sends(app, 'shopify') ? await mailDoc(app, draft).then(() => null, fault) : null
+  const { shop } = raw(app, id), mail = byMail(shop) && sends(app, shop) ? await mailDoc(app, draft).then(() => null, fault) : null
   return { docId: draft, number: app.source(draft).number, mail }
 }
 export function shopRefundSkip(app: App, id: number, ref: string): void {
@@ -391,7 +451,7 @@ async function out(app: App): Promise<void> {
     if (stop.has(r.shop)) continue
     try {
       if (r.sent_state === 'sent') { const x = await (await api()).uploaded(r.sent_ref!); if (x.state !== 'open') set(r.id, x.state, r.sent_ref, x.state === 'failed' ? { code: x.code ?? 'shop_upload', detail: x.text } : null); continue }
-      if (r.shop === 'shopify') { await mailDoc(app, r.doc_id!); set(r.id, 'done'); continue }
+      if (byMail(r.shop)) { await mailDoc(app, r.doc_id!); set(r.id, 'done'); continue }
       const o = JSON.parse(r.data) as ShopOrder, pdf = app.db.get<{ bytes: Uint8Array }>("SELECT bytes FROM artifacts WHERE doc_id = ? AND role = 'pdf' ORDER BY id LIMIT 1", r.doc_id!)
       set(r.id, 'sent', await (await api()).upload({ order: r.ref, market: o.market ?? 'A1PA6795UKMFR9', number: app.source(r.doc_id!).number, pdf: pdf!.bytes }))
     } catch (e) {

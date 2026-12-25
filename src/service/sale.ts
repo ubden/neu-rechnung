@@ -6,6 +6,7 @@ import { AppError } from '../core/errors.ts'
 import { netOf, shelf } from '../core/goods.ts'
 import { LEGAL } from '../core/legal-rules.ts'
 import { giroForDocument } from '../einvoice/girocode.ts'
+import { payeeOf } from './accounts.ts'
 import type { App } from './app.ts'
 import { putPayment } from './entries.ts'
 import { tillCancel, tillDraft, tillReady, tillReturn, tillSell } from './till.ts'
@@ -38,7 +39,7 @@ export function saleDoc(app: App, x: SaleInput): DocData {
   return d
 }
 export function saleQr(app: App, id: number): { size: number; path: string } | null {
-  const s = app.source(id), text = giroForDocument(s.data, app.company(), s.number, computeTotals(s.data).payable)
+  const s = app.source(id), text = giroForDocument(s.data, payeeOf(app, id), s.number, computeTotals(s.data).payable)
   if (!text) return null
   const m = QRCode.create(text, { errorCorrectionLevel: 'M' }).modules
   let path = ''

@@ -15,6 +15,12 @@ export const newApp = (o: { dataDir?: string; setup?: boolean; tseUrl?: string; 
   if (o.setup !== false) app.saveCompany(company)
   return app
 }
+/** Bringt eine Datenbank auf den Stand einer älteren Fassung zurück, um die Umstellung mit echten Daten zu prüfen. */
+export const older = (app: App, v: 8 | 9): void => {
+  app.db.raw.exec("DROP TRIGGER payments_locked_a; DROP INDEX payments_cash; ALTER TABLE payments DROP COLUMN cash_id; ALTER TABLE payments DROP COLUMN account; DROP TABLE cash_book; DROP TABLE bank_balances; DELETE FROM settings WHERE key = 'accounts'")
+  if (v < 9) app.db.raw.exec('DROP TABLE vat_returns; ALTER TABLE entries DROP COLUMN vat')
+  app.db.raw.exec(`PRAGMA user_version = ${v}`); app.db.raw.close()
+}
 /** Liest ein ZIP über das Inhaltsverzeichnis, unabhängig vom eigenen Schreiber. */
 export const unzip = (bytes: Uint8Array): Record<string, Uint8Array> => {
   const b = Buffer.from(bytes), out: Record<string, Uint8Array> = {}, end = b.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6]))

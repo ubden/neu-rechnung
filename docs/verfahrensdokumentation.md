@@ -47,12 +47,31 @@ Mit Neu-Rechnung schreibt, prüft, versendet und empfängt das Unternehmen Rechn
 2. Betrag, Datum und Steuer liest das Programm aus PDF und E-Rechnung vor. [Person] vergleicht die Werte mit dem Beleg und wählt die Kategorie.
 3. Einträge lassen sich ändern und entfernen. Das Protokoll hält alte und neue Werte fest, entfernte Einträge und ersetzte Dateien bleiben in der Datenbank gespeichert.
 4. Kontoauszüge lädt [Person] [monatlich] als Datei aus dem Online-Banking und liest sie ein. Eingelesene Umsätze sind nicht änderbar. Bereits vorhandene Umsätze erkennt das Programm und übergeht sie. Die Originaldateien der Bank werden in [Ablage] aufbewahrt.
-5. Das Programm schlägt zu jedem Umsatz eine Rechnung, einen Beleg oder eine Kategorie vor. [Person] bestätigt oder ändert den Vorschlag. Ohne Bestätigung wird nichts zugeordnet.
-6. Die Übersicht der Einnahmen und Ausgaben ordnet Zahlungen nach den Zeilen der Anlage EÜR. Sie dient [der Vorbereitung für die Kanzlei / der eigenen Kontrolle] und ersetzt keine Steuererklärung.
+5. Das Unternehmen führt diese Konten im Programm: [Name und letzte vier Stellen der IBAN, Standardkonto kennzeichnen]. Jeder Auszug und jede Zahlung gehört zu einem davon. Nicht mehr genutzte Konten werden stillgelegt und bleiben in den alten Belegen lesbar.
+6. Das Programm schlägt zu jedem Umsatz eine Rechnung, einen Beleg oder eine Kategorie vor. [Person] bestätigt oder ändert den Vorschlag. Ohne Bestätigung wird nichts zugeordnet.
+7. Die Übersicht der Einnahmen und Ausgaben ordnet Zahlungen nach den Zeilen der Anlage EÜR. Sie dient [der Vorbereitung für die Kanzlei / der eigenen Kontrolle] und ersetzt keine Steuererklärung.
+
+### Umsatzsteuer-Voranmeldung
+
+[Nur ausfüllen, wenn das Modul „Umsatzsteuer“ eingeschaltet ist. Sonst: Die Voranmeldung erstellt Kanzlei.]
+
+1. Das Programm rechnet die Kennzahlen nach [vereinbarten / vereinnahmten] Entgelten aus den festgeschriebenen Rechnungen und den Ausgaben. [Person] gleicht sie vor der Abgabe [monatlich / vierteljährlich] mit den Belegen ab, die das Programm zu jeder Zahl zeigt.
+2. [Person] erzeugt die Datei, lädt sie in Mein ELSTER hoch, prüft sie dort und sendet sie ab. Das Programm überträgt nichts an das Finanzamt.
+3. Das Übertragungsprotokoll aus Mein ELSTER wird in [Ablage] aufbewahrt. Danach markiert [Person] den Zeitraum im Programm als abgegeben. Ändert sich später ein Beleg aus diesem Zeitraum, weist das Programm darauf hin, und [Person] gibt eine berichtigte Voranmeldung ab.
+
+### Kassenbuch
+
+[Nur ausfüllen, wenn das Modul „Kassenbuch“ eingeschaltet ist. Es ist kein Ersatz für eine Kasse, siehe Abschnitt 13.]
+
+1. Das Unternehmen nimmt nur [gelegentlich] Bargeld an. [Person] schreibt dafür eine Quittung von Hand mit fortlaufender Nummer und bewahrt den Durchschlag in [Ablage] auf. Diese Quittung ist die ursprüngliche Aufzeichnung.
+2. [Person] überträgt jede Quittung und jeden Beleg über eine Barausgabe [täglich] in das Kassenbuch des Programms, mit der Nummer der Quittung. Das Programm druckt selbst keine Quittung.
+3. Der Bestand kann nicht unter null fallen. Einträge lassen sich nicht ändern oder löschen, sondern nur mit einer Gegenbuchung aufheben, die auf den ersten Eintrag verweist.
+4. [Person] zählt das Bargeld [täglich / wöchentlich] und trägt das Ergebnis ein. Eine Abweichung bucht das Programm als eigenen Eintrag.
+5. Das Kassenbuch wird [monatlich] als PDF ausgegeben und mit den Quittungen abgelegt.
 
 ## 6. Zahlungen und Mahnungen
 
-[Person] erfasst Zahlungseingänge am Beleg oder übernimmt sie aus dem Kontoauszug (Abschnitt 5). Eine erfasste Zahlung lässt sich nicht löschen, nur stornieren. Beides steht im Protokoll. Mahnungen werden als PDF gespeichert.
+[Person] erfasst Zahlungseingänge am Beleg oder übernimmt sie aus dem Kontoauszug (Abschnitt 5). Zu jeder Zahlung steht, auf welchem Konto oder in welcher Kasse das Geld einging. Eine erfasste Zahlung lässt sich nicht löschen, nur stornieren. Beides steht im Protokoll. Mahnungen werden als PDF gespeichert.
 
 ## 7. Übergabe an die Buchführung
 
@@ -83,7 +102,7 @@ Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die
 [Nur ausfüllen, wenn die Module „Schnellverkauf“ und „Lager“ eingeschaltet sind.]
 
 1. [Person] verkauft über den Schnellverkauf gegen Karte, GiroCode oder auf Rechnung. Jeder Verkauf wird sofort als Rechnung festgeschrieben, mit fortlaufender Nummer nach Abschnitt 3. Bis 250 Euro genügt eine Kleinbetragsrechnung (§ 33 UStDV), darüber verlangt das Programm einen Kunden mit Anschrift.
-2. [Ohne das Modul „Kasse mit Bargeld“:] Bargeld nimmt das Unternehmen in diesem Programm nicht an. [Falls es Barverkäufe gibt: Kasse, Hersteller und technische Sicherheitseinrichtung nennen.] [Mit dem Modul: siehe Abschnitt 13.]
+2. [Ohne das Modul „Kasse mit Bargeld“:] Am Tresen nimmt das Unternehmen kein Bargeld mit diesem Programm an. [Mit Kassenbuch: siehe Abschnitt 5.] [Falls es Barverkäufe gibt: Kasse, Hersteller und technische Sicherheitseinrichtung nennen.] [Mit dem Modul: siehe Abschnitt 13.]
 3. Das Kartengerät ist nicht verbunden. [Person] tippt den Betrag ein und bestätigt die Zahlung erst, wenn das Gerät sie genehmigt hat. Den Tagesabschluss des Geräts vergleicht [Person] [täglich] mit der Summe unter „Verkäufe heute“.
 4. Bei GiroCode bestätigt [Person] die Zahlung erst nach dem Blick auf das Konto. Zahlt der Kunde nicht, entsteht eine Stornorechnung.
 5. Eine Rückgabe erzeugt eine Erstattung (kaufmännische Gutschrift) mit Bezug auf den Verkauf. Kein Artikel lässt sich öfter zurücknehmen, als er verkauft wurde.
@@ -121,15 +140,15 @@ Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die
 
 [Nur ausfüllen, wenn das Modul „Onlineshops“ eingeschaltet ist.]
 
-1. Das Unternehmen verkauft über [Shopify, Adresse des Shops / Amazon]. Das Programm holt neue und geänderte Bestellungen [über die Schnittstelle, solange es läuft / aus dem Bericht, den Person wöchentlich aus Seller Central lädt]. Die Rechnungen schreibt allein dieses Programm. [Bei Amazon: Der Umsatzsteuerberechnungsservice ist ausgeschaltet.]
+1. Das Unternehmen verkauft über [Shopify, Gambio, xt:Commerce, modified oder osCommerce mit Adresse des Shops / Amazon]. [Bei xt:Commerce, modified und osCommerce: Dafür liegt seit Datum eine Datei aus dem Programm auf dem Webspace des Shops. Sie liest Bestellungen und ändert nichts.] Das Programm holt neue und geänderte Bestellungen [über die Schnittstelle, solange es läuft / aus dem Bericht, den Person wöchentlich aus Seller Central lädt]. Die Rechnungen schreibt allein dieses Programm. [Bei Amazon: Der Umsatzsteuerberechnungsservice ist ausgeschaltet.]
 2. Verschickte und bezahlte Bestellungen legt das Programm zur Rechnung vor. [Person] schreibt sie [täglich] fest. [Oder: Rechnungen schreibt das Programm von selbst, sobald eine Bestellung verschickt und nichts zu klären ist.] Jede Bestellung führt zu höchstens einer Rechnung, die Bestellnummer steht darauf.
 3. Bestellungen mit offenen Fragen, zum Beispiel abweichende Steuer, fehlende Anschrift oder Versand aus dem Ausland, prüft [Person]. Das Programm nennt den Grund und schreibt solche Rechnungen nie von selbst.
 4. Rechnungen gehen [per E-Mail an die Adresse aus der Bestellung / in das Kundenkonto bei Amazon]. Schlägt das fehl, erscheint die Bestellung wieder in der Liste.
-5. Erstattungen meldet der Shop. [Person] schreibt daraus eine Rechnungskorrektur mit Bezug auf die Rechnung. Bei Amazon vergleicht [Person] den vorgeschlagenen Betrag vorher mit Seller Central.
+5. Erstattungen meldet der Shop. [Bei Gambio, xt:Commerce, modified und osCommerce: Das Programm erkennt sie daran, dass eine Bestellung kleiner oder storniert wurde.] [Person] schreibt daraus eine Rechnungskorrektur mit Bezug auf die Rechnung. Bei Amazon vergleicht [Person] den vorgeschlagenen Betrag vorher mit Seller Central.
 6. Nennt ein Bericht keinen Versandtag, trägt [Person] ihn ein oder bestätigt den geschätzten Tag. Er steht als Lieferdatum auf der Rechnung.
 7. [Bei Verkauf an Privatkunden in anderen EU-Ländern: Das Unternehmen nutzt seit Datum das One-Stop-Shop-Verfahren. Die Zahlen je Land und Steuersatz gibt Person vierteljährlich aus dem Programm aus und meldet sie beim Bundeszentralamt für Steuern. Die Aufzeichnungen dazu werden zehn Jahre aufbewahrt (§ 22 Abs. 1 UStG).]
 8. Kundendaten von Bestellungen ohne Rechnung entfernt das Programm nach 30 Tagen. [Verträge zur Auftragsverarbeitung und das Verzeichnis der Verarbeitungstätigkeiten mit der Datenschutzberatung klären.]
-9. Auszahlungen und Gebühren von [Shopify / Amazon] gleicht [Person] [monatlich] mit den Rechnungen und dem Bankkonto ab.
+9. Auszahlungen und Gebühren von [Shop und Zahlungsanbieter] gleicht [Person] [monatlich] mit den Rechnungen und dem Bankkonto ab.
 
 ## 15. Programmversionen
 

@@ -12,6 +12,8 @@ import { UNITS, unitLabel } from '../../core/units.ts'
 import { api, CallError, pendingSaves } from '../api.ts'
 import { Area, Button, Combo, cx, DateInput, Field, fmtDate, fmtEur, IconButton, Modal, Num, Segmented, Select, Switch, Text, useBusy, useDebounced, useLoad, useToast } from '../ui.tsx'
 import { useIssue } from '../forms.tsx'
+import { AccountSelect, liveAccounts } from '../accounts.tsx'
+import { formatIban } from '../../core/ids.ts'
 import { PdfView } from '../pdf.tsx'
 import { qtyOf } from '../scan.tsx'
 import { partyOf, partyText } from '../sample.ts'
@@ -32,6 +34,8 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
   const [d, set] = useState(initial), [dirty, setDirty] = useState(false), [dialog, setDialog] = useState<null | { name: string } | Contact>(null), [confirm, setConfirm] = useState(false), [partials, setPartials] = useState(false), [failed, setFailed] = useState<RuleMessage[] | null>(null)
   const u = (p: Partial<DocData>) => { set((x) => ({ ...x, ...p })); setDirty(true) }
   const type = DOC_TYPES[d.kind], self = d.kind === 'self_billing', plain = d.kind === 'delivery', small = state.company!.smallBusiness && !self
+  // Zur Wahl steht nur, was eine IBAN hat und noch verwendet wird. Das erste ist das Standardkonto.
+  const payTo = self ? [] : liveAccounts(state).filter((a) => a.iban), payOn = payTo.find((a) => a.id === d.accountId) ?? payTo[0]
   const { data: contacts } = useLoad(() => api.contacts()), { data: products } = useLoad(() => api.products())
   const slow = useDebounced(d, 450), quick = useDebounced(d, 150)
   const { data: check } = useLoad(() => api.docCheck(quick), [quick]), { data: pdf } = useLoad(() => api.docPreview(slow), [slow]), { data: number } = useLoad(() => api.docNumberPreview(d.kind, d.date || state.company!.name), [d.kind, d.date])
@@ -101,7 +105,8 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
       <div>
         {type.isInvoice && <details className="more" open><summary>{t('ed_format')}</summary><div><div className="formats" role="radiogroup" aria-label={t('ed_format')}>{FORMATS.map((f) => <button key={f} type="button" role="radio" aria-checked={d.eformat === f} className={cx('choice', d.eformat === f && 'on')} onClick={() => u({ eformat: f })}><b>{t(`f_${f}` as Key)}</b><small>{t(`fd_${f}` as Key)}</small></button>)}</div>{check && <p className="muted">{t(`ob_${check.obligation}` as Key)}</p>}</div></details>}
         <details className="more"><summary>{t('ed_template')}</summary><div><TemplateThumbs value={d.templateId} onChange={(v) => u({ templateId: v })} doc={slow} /><Segmented label={t('ed_doclang')} value={d.language} onChange={(v) => u({ language: v })} options={[{ value: 'de', label: t('dl_de') }, { value: 'de-tr', label: t('dl_de-tr') }]} /></div></details>
-        {type.isInvoice && !['cancellation', 'credit_note'].includes(d.kind) && <details className="more" open={d.payment !== 'transfer' || !!d.skonto}><summary>{t('ed_payment')}</summary><div className="grid g3">
+        {type.isInvoice && !['cancellation', 'credit_note'].includes(d.kind) && <details className="more" open={d.payment !== 'transfer' || !!d.skonto || payTo.length > 1}><summary>{t('ed_payment')}</summary><div className="grid g3">
+          {payTo.length > 1 && d.payment === 'transfer' && <Field label={t('ac_pay_to')} className="span2" hint={formatIban(payOn!.iban!)}>{(fid) => <AccountSelect id={fid} state={{ ...state, accounts: payTo }} value={payOn!.id} onChange={(v) => u({ accountId: v === payTo[0]!.id ? undefined : v })} />}</Field>}
           <Field label={t('ed_payment')} hint={t('pay_hint')}>{(fid) => <Select id={fid} value={d.payment} onChange={(v) => u({ payment: v })} options={(['transfer', 'direct_debit', 'card'] as const).map((v) => ({ value: v, label: t(`pay_${v}` as Key) }))} />}</Field>
           {d.payment === 'direct_debit' && <Field label={t('ed_mandate')} error={errOf('mandateRef')}>{(fid) => <Text id={fid} value={d.mandateRef} onChange={(v) => u({ mandateRef: v || undefined })} />}</Field>}
           <Field label={`${t('ed_skonto')}, ${t('ed_skonto_days')}`} optional>{(fid) => <Num id={fid} min={0} max={0} value={d.skonto ? String(d.skonto.days) : ''} onChange={(v) => u({ skonto: v && v !== '0' ? { days: Math.round(Number(v)), percent: d.skonto?.percent ?? '2' } : undefined })} />}</Field>
