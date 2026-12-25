@@ -16,13 +16,15 @@ const until = async (f, seconds, text) => { for (const end = Date.now() + second
 
 /** Nach einem Update heißt das AppImage anders. */
 const program = () => (process.platform === 'linux' ? join(dirname(exe), readdirSync(dirname(exe)).filter((x) => x.endsWith('.AppImage')).sort().at(-1)) : exe)
-const running = () => {
-  if (win) return /Neu-Rechnung\.exe/.test(execFileSync('tasklist', ['/FI', 'IMAGENAME eq Neu-Rechnung.exe', '/NH'], { encoding: 'utf8' }))
-  try { return execFileSync('pgrep', ['-f', process.platform === 'linux' ? '/tmp/\\.mount_Neu.*neu-rechnung' : 'Neu-Rechnung.app/Contents/MacOS'], { encoding: 'utf8' }).trim().length > 0 } catch { return false }
+const pids = () => {
+  if (win) return [...execFileSync('tasklist', ['/FI', 'IMAGENAME eq Neu-Rechnung.exe', '/NH', '/FO', 'CSV'], { encoding: 'utf8' }).matchAll(/^"Neu-Rechnung\.exe","(\d+)"/gm)].map((m) => m[1])
+  try { return execFileSync('pgrep', ['-f', process.platform === 'linux' ? '/tmp/\\.mount_Neu.*neu-rechnung' : 'Neu-Rechnung.app/Contents/MacOS'], { encoding: 'utf8' }).split('\n').filter(Boolean) } catch { return [] }
 }
-// Unter macOS bleibt ein Programm ohne Fenster offen, dort wird es beendet.
-const stop = async () => {
-  try { if (win) execFileSync('taskkill', ['/IM', 'Neu-Rechnung.exe']); else execFileSync('pkill', ['-TERM', '-f', process.platform === 'linux' ? '\\.mount_Neu' : 'Neu-Rechnung.app/Contents/MacOS']) } catch { /* schon beendet */ }
+const running = () => pids().length > 0
+const quit = () => { try { if (win) execFileSync('taskkill', ['/IM', 'Neu-Rechnung.exe']); else execFileSync('pkill', ['-TERM', '-f', process.platform === 'linux' ? '\\.mount_Neu' : 'Neu-Rechnung.app/Contents/MacOS']) } catch { /* schon beendet */ } }
+// Unter macOS bleibt ein Programm ohne Fenster offen, dort wird es beendet. Bis 0.2.1 schloss der erste Versuch dort nur das Fenster.
+const stop = async (version) => {
+  quit(); if (process.platform === 'darwin' && ['0.2.0', '0.2.1'].includes(version)) { await wait(6000); quit() }
   await until(() => !running(), 30, 'Programm beenden')
 }
 async function open() {
@@ -68,13 +70,15 @@ const found = await until(async () => {
 }, 300, 'Update laden')
 await a.run("setTimeout(() => { location.hash = '#/settings/about'; location.reload() }, 50)"); await wait(2500); await a.shot('3-update')
 
-if (from === to) { need(found.state === 'current', 'Das Programm hat die neueste Version'); if (process.platform === 'darwin') await stop(); else { await a.close(); await until(() => !running(), 60, 'Programm beenden') } say('FERTIG'); process.exit(0) }
+if (from === to) { need(found.state === 'current', 'Das Programm hat die neueste Version'); if (process.platform === 'darwin') await stop(from); else { await a.close(); await until(() => !running(), 60, 'Programm beenden') } say('FERTIG'); process.exit(0) }
 need(found.version === to, `Version ${to} gefunden`)
-if (how === 'notify') { need(found.mode === 'notify', 'macOS weist nur hin'); await stop(); say('FERTIG'); process.exit(0) }
+if (how === 'notify') { need(found.mode === 'notify', 'macOS weist nur hin'); await stop(from); say('FERTIG'); process.exit(0) }
 
+// Unter Linux startet die neue Version in weniger als einer Sekunde. Deshalb zählt, ob die alten Prozesse weg sind.
+const old = new Set(pids())
 if (how === 'restart') await a.call('updateInstall'); else await a.close()
-await until(() => !running(), 60, 'Programm beendet sich'); say('Programm beendet, Installation läuft')
-if (how === 'restart') { await until(running, 180, 'Programm startet nach dem Update von selbst'); say('ok: Programm ist von selbst wieder gestartet'); await wait(8000); await stop() }
+await until(() => !pids().some((p) => old.has(p)), 60, 'Programm beendet sich'); say('Programm beendet, Installation läuft')
+if (how === 'restart') { await until(running, 180, 'Programm startet nach dem Update von selbst'); say('ok: Programm ist von selbst wieder gestartet'); await wait(8000); await stop(to) }
 else if (win) { await until(() => execFileSync('powershell', ['-NoProfile', '-Command', `(Get-Item '${exe}' -ErrorAction SilentlyContinue).VersionInfo.ProductVersion`], { encoding: 'utf8' }).startsWith(to), 180, 'Installation beim Beenden'); await wait(5000) }
 else await until(() => program().includes(to), 60, 'Neues AppImage')
 

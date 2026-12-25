@@ -166,6 +166,7 @@ function menu(): void {
   // Unter macOS hängen Kopieren, Einfügen und Beenden am Menü. Windows und Linux brauchen keins.
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null)
 }
+let leaving = false
 function open(): void {
   const st = loadState(), area = screen.getPrimaryDisplay().workAreaSize, theme = service!.app.prefs().theme, dark = theme === 'dark' || (theme !== 'light' && nativeTheme.shouldUseDarkColors)
   win = new BrowserWindow({
@@ -187,7 +188,8 @@ function open(): void {
     ipcMain.on('neu-flushed', done)
     c.send('neu-flush')
   })
-  w.on('closed', () => { win = undefined })
+  // Das Sichern hält auch das Beenden an. Unter macOS bliebe das Programm sonst nach ⌘Q ohne Fenster offen.
+  w.on('closed', () => { win = undefined; if (leaving) app.quit() })
   c.on('render-process-gone', (_e, d) => { log(`Oberfläche beendet: ${d.reason}`); if (d.reason !== 'clean-exit' && !w.isDestroyed()) c.reload() })
   c.on('before-input-event', (e, k) => {
     if (k.type !== 'keyDown') return
@@ -211,6 +213,7 @@ if (!app.requestSingleInstanceLock()) app.quit()
 else {
   app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } })
   app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
+  app.on('before-quit', () => { leaving = true })
   app.on('activate', () => { if (!win && service) open() })
   app.on('will-quit', () => { try { service?.close() } catch { /* schon geschlossen */ } service = undefined; try { updater?.finish() } catch (e) { log(e) } })
   void app.whenReady().then(() => {
