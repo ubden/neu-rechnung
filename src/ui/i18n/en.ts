@@ -81,7 +81,7 @@ export const EN = {
   ml_provider: 'Provider', ml_from: 'Sender address', ml_fromname: 'Sender name', ml_out: 'Sending (SMTP)', ml_in: 'Receiving (IMAP)', ml_host: 'Server', ml_port: 'Port', ml_secure: 'Encryption', ml_ssl: 'SSL/TLS', ml_starttls: 'STARTTLS', ml_user: 'User name', ml_pass: 'Password', ml_pass_set: 'saved, leave empty to keep', ml_test: 'Test connection', ml_ok: 'Connection works', ml_imap_on: 'Fetch invoices from the mailbox', ml_imap_h: 'The mailbox is only read. Nothing is deleted or marked as read.', ml_folder: 'Folder', ml_since: 'Days back', ml_plain: 'Also import PDFs without e-invoice data', ml_subject: 'Subject', ml_body: 'Text', ml_vars: 'Placeholders: {BELEGART} type, {NUMMER} number, {DATUM} date, {BETRAG} amount, {FÄLLIG} due date, {KUNDE} customer, {FIRMA} your company', ml_same_pass: 'Use the same password for receiving',
   hint_enable_imap: 'First enable POP3/IMAP in the e-mail settings on your provider’s website.', hint_app_password: 'Google requires an app password. You create it in your Google account under “Security” once 2-step verification is on.', hint_telekom: 'Telekom requires a separate e-mail password from its customer centre.', hint_m365: 'Microsoft no longer allows fetching mail with a password. Save invoices as files and drop them into Incoming. Whether sending with a password works depends on your account.',
   bk_now: 'Create backup', bk_now_h: 'Contains all documents, customers and settings in one file.', bk_last: 'Last backup: {d}', bk_never: 'No backup yet', bk_auto: 'Back up automatically every day', bk_auto_h: 'Best on another drive or a USB stick. The last 14 versions are kept.', bk_pick: 'Choose folder', bk_restore: 'Restore from backup', bk_restore_h: 'Replaces the current data. A copy is made automatically first.', bk_restore_ok: 'Restored. Previous data: {p}', bk_restore_confirm: 'Replace the current data with the backup?', data_folder: 'Data folder', bk_folder: 'Open data folder', bk_retention: 'Invoices must be kept readable for eight years (§ 14b UStG). Please back up regularly.',
-  ab_local: 'All data stays on this computer. The program only connects to your own mail server and, if you switch it on, to your cloud storage.', ab_law: 'The notes in this program do not replace tax or legal advice.', ab_version: 'Version', ab_licence: 'Licence',
+  ab_local: 'Your data stays on this computer. The program sends nothing to us. It only connects to services you set up yourself: e-mail, cloud storage, card terminal, TSE and online shops.', ab_law: 'The notes in this program do not replace tax or legal advice.', ab_version: 'Version', ab_licence: 'Licence text',
   // Einrichtung
   wz_lang_t: 'Welcome to Neu-Rechnung', wz_lang_b: 'Write, check and receive German e-invoices. Free, open source and only on your computer.', wz_start: 'Set up', wz_restore: 'I have a backup', wz_company_t: 'Your company', wz_company_b: 'These details appear on every invoice.', wz_tax_t: 'Tax', wz_tax_b: 'One of the two numbers is mandatory.', wz_contact_t: 'Contact and bank', wz_contact_b: 'XRechnung requires a contact person, phone number and e-mail. The GiroCode needs the IBAN.', wz_look_t: 'Appearance', wz_look_b: 'Choose a template. You can change everything later.', wz_finish: 'Get started', wz_step: 'Step {a} of {b}',
   // Hinweise im Beleg
@@ -1373,6 +1373,28 @@ export const EN = {
   os_hold_shopify: 'Written invoices are still waiting to be sent.',
   os_hold_amazon: 'Written invoices are still waiting to be uploaded to Amazon.',
   os_home_hold: 'Invoices from {n} are not reaching customers at the moment.',
+  // Über das Programm
+  ab_open: 'About Neu-Rechnung',
+  ab_help: 'Help and contact',
+  ab_help_h: 'Please do not send real invoices or customer data.',
+  ab_web: 'Website',
+  ab_mail: 'E-mail',
+  ab_copy_mail: 'Copy e-mail address',
+  ab_mail_h: 'Version and operating system are already filled in.',
+  ab_program: 'Technical details',
+  ab_system: 'Operating system',
+  ab_copy: 'Copy details',
+  ab_terms: 'Licence terms',
+  ab_terms_h: 'Apache License, Version 2.0',
+  ab_l_use: 'You may use the program free of charge, including for business.',
+  ab_l_share: 'You may change it and pass it on. Keep the licence text and copyright notices, and mark your changes.',
+  ab_l_liable: 'The program comes without warranty. Liability is excluded as far as the law allows.',
+  ab_l_brand: 'The licence does not allow you to use the Ubden® trademark for your own products.',
+  ab_l_parts: 'Third-party components have their own licences. SaxonJS, which validates the invoices, is free but not open source.',
+  ab_l_text: 'This is only a summary. The licence text itself applies.',
+  ab_read: 'Read the licence',
+  ab_parts: 'Third-party components',
+  ab_data: 'Data and legal',
 } as const satisfies Record<Key, string>
 
 /** Steuerfälle in der Auswahl. Auf dem Beleg steht immer der deutsche Pflichttext. */

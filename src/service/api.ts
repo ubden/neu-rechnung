@@ -23,6 +23,8 @@ import { importCsv, previewCsv } from './csvimport.ts'
 import { cardAnswer, cardCan, cardCheck, cardClose, cardConnect, cardConnectSumUp, cardDevice, cardFind, cardOff, cardOp, cardPending, cardSet, cardSlip, cardStart, cardStop, cardTest } from './cards.ts'
 import { drawerAfter, drawerOpen } from './drawer.ts'
 import { ossExport, ossReport } from './oss.ts'
+import { legalText, systemName, type LegalFile } from './legal.ts'
+import { SUPPORT_MAIL } from '../core/about.ts'
 import { shopBill, shopConnect, shopDraft, shopFile, shopOff, shopProducts, deliver, shopRefund, shopRefundDraft, shopRefundSkip, shopRows, shopSend, shopSent, shopSet, shopSettled, shopSkip, shopState, shopSync, shopView } from './shops.ts'
 import { cloudConnect, cloudFind, cloudOff, cloudRelink, cloudRestore, cloudRun, cloudState, rescueFile, rescueSaved, type CloudInput } from './cloud.ts'
 import { addFiles, deleteFile, extraFile, getExtras, saveNote, setFileSend } from './extras.ts'
@@ -58,7 +60,7 @@ export interface PrinterInfo { name: string; label: string; isDefault: boolean }
 type PrintUse = keyof Prefs['printers']
 /** Seitengröße der ersten Seite in Millimetern */
 const paperOf = (pdf: Uint8Array): { width: number; height: number } => { const x = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(Buffer.from(pdf).toString('latin1')); return x ? { width: Number(x[1]) / 2.834645669, height: Number(x[2]) / 2.834645669 } : { width: 210, height: 297 } }
-const LINKS = /^https:\/\/(hub\.fiskaly\.com|www\.elster\.de|github\.com|www\.gesetze-im-internet\.de|www\.bundesbank\.de|e-rechnung-bund\.de|xeinkauf\.de|www\.datev\.de|docs\.(hetzner|ionos|ovhcloud|wasabi)\.com|docs\.aws\.amazon\.com|me\.sumup\.com|www\.epson\.de|(dev|admin)\.shopify\.com|shopify\.dev|sellercentral(-europe)?\.amazon\.(de|com)|solutionproviderportal\.amazon\.com|developer-docs\.amazon|www\.bzst\.de)\//
+const LINKS = /^https:\/\/(hub\.fiskaly\.com|www\.elster\.de|github\.com|www\.gesetze-im-internet\.de|www\.bundesbank\.de|e-rechnung-bund\.de|xeinkauf\.de|www\.datev\.de|docs\.(hetzner|ionos|ovhcloud|wasabi)\.com|docs\.aws\.amazon\.com|me\.sumup\.com|www\.epson\.de|(dev|admin)\.shopify\.com|shopify\.dev|sellercentral(-europe)?\.amazon\.(de|com)|solutionproviderportal\.amazon\.com|developer-docs\.amazon|www\.bzst\.de|www\.ubden\.com)\//
 
 /** Vollständige Schnittstelle zwischen Oberfläche und Dienst. Nur diese Namen sind von außen aufrufbar. */
 export function createApi(app: App, host: Host, hub?: Companies) {
@@ -75,7 +77,8 @@ export function createApi(app: App, host: Host, hub?: Companies) {
   return {
     state: () => ({ ...app.state(), companies: hub?.list() ?? [] }),
     companyAdd: () => hub?.add(), companySelect: (id: string) => hub?.select(id), companyDiscard: () => hub?.discard(),
-    meta: () => ({ rules: RULES_LABEL, presets: MAIL_PRESETS, accounts: ACCOUNTS, today: localToday() }),
+    meta: () => ({ rules: RULES_LABEL, presets: MAIL_PRESETS, accounts: ACCOUNTS, today: localToday(), system: systemName() }),
+    legal: (which: LegalFile) => legalText(app, which),
     companySave: (c: Parameters<App['saveCompany']>[0]) => inTurn(app, () => app.saveCompany(c)),
     prefsSave: (p: Parameters<App['savePrefs']>[0]) => app.savePrefs(p),
     numberPeek: (series: keyof Prefs['numberFormats']) => { const p = app.peekNumber(series, localToday()); return { number: p.number, seq: p.seq } },
@@ -180,7 +183,7 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     cloudRelink: async () => { const s = await rescue(); return s === null ? null : cloudRelink(app, s) },
     cloudOpen: async () => { const s = await rescue(); return s === null ? null : cloudFind(app, { rescue: s }) },
     cloudFind: (i: (CloudInput & { key: string }) | null) => cloudFind(app, i), cloudRestore: (key: string) => cloudRestore(app, key),
-    openExternal: async (url: string) => { if (!LINKS.test(url)) throw new AppError('link_blocked'); await host.openExternal(url) },
+    openExternal: async (url: string) => { if (!LINKS.test(url) && !SUPPORT_MAIL.test(url)) throw new AppError('link_blocked'); await host.openExternal(url) },
     showData: () => host.showFolder(app.opt.dataDir),
   }
 }

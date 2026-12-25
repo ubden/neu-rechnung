@@ -5,7 +5,7 @@ import type { ModuleId } from '../core/modules.ts'
 import type { AppState } from '../service/types.ts'
 import { api, onChange, switchCompany } from './api.ts'
 import { PendingCard } from './card.tsx'
-import { Button, cx, Logo, Menu, ToastHost, useToast } from './ui.tsx'
+import { Button, cx, Logo, Menu, Powered, ToastHost, useToast } from './ui.tsx'
 import { LangCtx, useT, type Key, type Lang } from './i18n/index.ts'
 import { KindPicker } from './pages/kinds.tsx'
 import { Wizard } from './pages/wizard.tsx'
@@ -82,6 +82,7 @@ function Shell({ state, reload }: { state: AppState; reload: () => void }) {
       <div className="new"><Button kind="primary" icon={Plus} onClick={() => void create('invoice')} title="Ctrl+N">{t('new_invoice')}</Button><Button kind="ghost" small onClick={() => setPicker(true)}>{t('other_doc')}</Button></div>
       {state.timer && <TimerBar timer={state.timer} go={go} />}
       <nav>{nav.map((g) => <section key={g.h}><h2>{t(g.h)}</h2>{g.items.map((i) => <button key={i.page} type="button" className={cx(route.page === i.page && 'on')} aria-current={route.page === i.page ? 'page' : undefined} onClick={() => go({ page: i.page })}><i.icon size={17} aria-hidden />{t(i.label)}{!!i.count && <span className={cx('count', i.bad && 'bad')}>{i.count}</span>}</button>)}</section>)}</nav>
+      <button type="button" className="powered" title={t('ab_open')} onClick={() => go({ page: 'settings', tab: 'about' })}><Powered /></button>
     </aside>
     <div className="stage">{state.card && <PendingCard state={state} />}
     <main key={`${route.page}/${route.id ?? ''}`}>

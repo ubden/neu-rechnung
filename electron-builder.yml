@@ -1,6 +1,6 @@
 appId: de.neurechnung.app
 productName: Neu-Rechnung
-copyright: Neu-Rechnung contributors, Apache-2.0
+copyright: Copyright © 2026 Neu-Rechnung contributors, Apache-2.0. Powered by Ubden®
 directories: { output: release, buildResources: packaging }
 # Der Programmcode liegt in einem Archiv mit Prüfsumme, Regeln und Schriften daneben.
 asar: true
@@ -19,6 +19,7 @@ extraResources:
   - { from: resources, to: '.', filter: ['fonts/**', 'rules/**', 'icon.png'] }
   - { from: build/sef, to: sef }
   - { from: LICENSE, to: LICENSE.txt }
+  - { from: NOTICE, to: NOTICE.txt }
   - { from: THIRD_PARTY_NOTICES.md, to: THIRD_PARTY_NOTICES.txt }
 electronLanguages: [de, tr, en-US]
 npmRebuild: false
@@ -48,6 +49,9 @@ nsis:
   # Rechnungen bleiben beim Deinstallieren erhalten.
   deleteAppDataOnUninstall: false
   installerLanguages: [de_DE, tr_TR, en_US]
+  # Verweise in der Programmliste von Windows
+  uninstallUrlHelp: https://www.ubden.com/
+  uninstallUrlInfoAbout: https://www.ubden.com/
 mac:
   category: public.app-category.business
   # Ohne Apple-Zertifikat nur lokal signiert. Mit Zertifikat diese beiden Zeilen entfernen.

@@ -130,12 +130,18 @@ Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md)
 - Ein Benutzer, ein Rechner. Mehrplatzbetrieb gibt es nicht.
 - macOS und Linux werden automatisch gebaut, sind aber noch wenig erprobt.
 
+## Hilfe
+
+Fragen zum Programm beantwortet [support@ubden.com](mailto:support@ubden.com). Version und Betriebssystem stehen unter Einstellungen, Über.
+
 ## Mitmachen
 
 Fehler und Wünsche bitte als [Issue](../../issues), ohne echte Rechnungs- oder Kundendaten. Wie man das Programm baut, steht in [CONTRIBUTING.md](CONTRIBUTING.md), Sicherheitslücken bitte wie in [SECURITY.md](SECURITY.md) beschrieben melden.
 
 ## Lizenz
 
-[Apache-2.0](LICENSE). Zum Prüfen nutzt das Programm SaxonJS von Saxonica, das kostenlos, aber nicht quelloffen ist. Alle Bestandteile Dritter stehen in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[Apache-2.0](LICENSE). Zum Prüfen nutzt das Programm SaxonJS von Saxonica, das kostenlos, aber nicht quelloffen ist. Alle Bestandteile Dritter stehen in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Wer das Programm weitergibt, behält die Datei [NOTICE](NOTICE) bei.
 
 Amazon, DATEV, Epson, fiskaly, Shopify, SumUp, ZUGFeRD und XRechnung sind Bezeichnungen ihrer jeweiligen Inhaber. Dieses Projekt ist mit ihnen nicht verbunden.
+
+Powered by [Ubden®](https://www.ubden.com/)

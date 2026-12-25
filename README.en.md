@@ -79,8 +79,14 @@ All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Wi
 - One user, one computer.
 - macOS and Linux builds are produced automatically but have had little testing.
 
+## Help
+
+Write to [support@ubden.com](mailto:support@ubden.com). Version and operating system are shown under Settings, About.
+
 ## Contributing and licence
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Licensed under [Apache-2.0](LICENSE). Validation uses SaxonJS by Saxonica, which is free but not open source. All third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Licensed under [Apache-2.0](LICENSE). Validation uses SaxonJS by Saxonica, which is free but not open source. All third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If you redistribute the program, keep the [NOTICE](NOTICE) file.
 
 Amazon, DATEV, Epson, fiskaly, Shopify, SumUp, ZUGFeRD and XRechnung are names of their respective owners. This project is not affiliated with them.
+
+Powered by [Ubden®](https://www.ubden.com/)

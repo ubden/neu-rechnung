@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffe
 import { Check, ChevronDown, CircleAlert, CircleCheck, LoaderCircle, X, type LucideIcon } from 'lucide-react'
 import { fmtDate, fmtEur, fmtNum } from '../core/format.ts'
 import { plain } from '../core/calc.ts'
+import { BRAND } from '../core/about.ts'
 import { CallError, onChange } from './api.ts'
 import { isKey, useT } from './i18n/index.ts'
 
@@ -165,4 +166,5 @@ export async function pickImage(maxPx = 1400): Promise<string | null> {
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height)
   return c.toDataURL(f.type === 'image/jpeg' ? 'image/jpeg' : 'image/png', 0.92)
 }
+export const Powered = () => <>Powered by <b>{BRAND}</b></>
 export const Logo = ({ size = 28 }: { size?: number }) => <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden><path d="M6 2h15l6 6v20a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" fill="var(--accent)" /><path d="M21 2l6 6h-4a2 2 0 0 1-2-2V2Z" fill="var(--accent-ink)" opacity=".45" /><path d="M10 23V11.5l9 11.5V11.5" fill="none" stroke="var(--accent-ink)" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round" /></svg>

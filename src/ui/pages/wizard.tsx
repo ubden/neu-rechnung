@@ -6,7 +6,7 @@ import { tradeModules, TRADES, tradeOf, type Trade } from '../../core/modules.ts
 import { isBic, isEmail, isIban, isVatId } from '../../core/ids.ts'
 import { api } from '../api.ts'
 import { CompanyAddress, CompanyContact, CompanyTax, ImageField } from '../forms.tsx'
-import { Button, cx, Field, Logo, Menu, useBusy, useDebounced, useLoad } from '../ui.tsx'
+import { Button, cx, Field, Logo, Menu, Powered, useBusy, useDebounced, useLoad } from '../ui.tsx'
 import { PdfView } from '../pdf.tsx'
 import { sampleDoc } from '../sample.ts'
 import { LANGS, useT, type Key, type Lang } from '../i18n/index.ts'
@@ -40,6 +40,7 @@ export function Wizard({ state, lang, setLang }: { state: AppState; lang: Lang; 
         {step === 0 ? <Menu kind="ghost" icon={RotateCcw} label={t('wz_restore')} items={[{ label: t('cl_from_file'), icon: FolderOpen, onClick: () => void run(async () => { await api.restore() }) }, { label: t('cl_from_cloud'), icon: CloudDownload, onClick: () => setCloud(true) }]} /> : <Button kind="ghost" onClick={() => { setStrict(false); setStep(step - 1) }}>{t('back')}</Button>}
         <Button kind="primary" type="submit" busy={busy}>{t(step === 0 ? 'wz_start' : step === 4 ? 'wz_finish' : 'next')}</Button>
       </div>
+      {step === 0 && <p className="powered"><Powered /></p>}
     </form>
     {cloud && <CloudRestore replace={false} onClose={() => setCloud(false)} />}
     <div className="wz-paper" aria-hidden><PdfView bytes={pdf} maxPages={1} /></div>

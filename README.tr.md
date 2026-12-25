@@ -123,12 +123,18 @@ Her şey kendi bilgisayarınızda tek klasörde durur:
 - Tek kullanıcı ve tek bilgisayar içindir. Çok kullanıcılı çalışma yoktur.
 - macOS ve Linux sürümleri otomatik üretilir, ama henüz az denendi.
 
+## Yardım
+
+Sorularınız için [support@ubden.com](mailto:support@ubden.com) adresine yazın. Sürüm ve işletim sistemi Ayarlar, Hakkında bölümünde yazar.
+
 ## Katkı
 
 Hata ve istekleri [Issue](../../issues) olarak yazın; gerçek fatura veya müşteri bilgisi eklemeyin. Derleme adımları [CONTRIBUTING.md](CONTRIBUTING.md), güvenlik açığı bildirimi [SECURITY.md](SECURITY.md) dosyasında.
 
 ## Lisans
 
-[Apache-2.0](LICENSE). Doğrulama için Saxonica'nın SaxonJS yazılımı kullanılır; ücretsizdir ama açık kaynak değildir. Üçüncü taraf bileşenlerin tamamı [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) dosyasında.
+[Apache-2.0](LICENSE). Doğrulama için Saxonica'nın SaxonJS yazılımı kullanılır; ücretsizdir ama açık kaynak değildir. Üçüncü taraf bileşenlerin tamamı [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) dosyasında. Programı dağıtanlar [NOTICE](NOTICE) dosyasını korur.
 
 Amazon, DATEV, Epson, fiskaly, Shopify, SumUp, ZUGFeRD ve XRechnung adları kendi sahiplerine aittir. Bu projenin onlarla bağlantısı yoktur.
+
+Powered by [Ubden®](https://www.ubden.com/)

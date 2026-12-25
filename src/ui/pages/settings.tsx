@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Building2, CloudDownload, FolderOpen, HardDriveDownload, Info, PlugZap, RotateCcw } from 'lucide-react'
+import { Building2, CloudDownload, Copy, FolderOpen, HardDriveDownload, Info, PlugZap, RotateCcw } from 'lucide-react'
 import type { AppState, MailSettings, Prefs } from '../../service/types.ts'
 import { isEmail } from '../../core/ids.ts'
+import { SUPPORT, supportMail, WEBSITE } from '../../core/about.ts'
 import { fillName, validNamePattern } from '../../core/filename.ts'
 import { kindOn, MODULES, toggled, tradeModules, TRADES, tradeOf, type Trade } from '../../core/modules.ts'
 import { api, switchCompany } from '../api.ts'
 import { CompanyAddress, CompanyContact, CompanyTax, ImageField } from '../forms.tsx'
-import { Area, Button, Field, Modal, Num, Page, Segmented, Select, Switch, Text, useBusy, useLoad, useToast } from '../ui.tsx'
+import { Area, Button, Field, IconButton, Logo, Modal, Num, Page, Powered, Segmented, Select, Switch, Text, useBusy, useLoad, useToast } from '../ui.tsx'
 import { LANGS, useT, type Key, type Lang } from '../i18n/index.ts'
 import type { Go } from '../app.tsx'
 import { CloudRestore, CloudSection } from './cloud.tsx'
@@ -87,6 +88,30 @@ function BackupTab({ state }: { state: AppState }) {
     {ask && <Modal title={t('bk_restore')} onClose={() => setAsk(false)} footer={<><Button onClick={() => setAsk(false)}>{t('cancel')}</Button><Button kind="primary" busy={busy} onClick={() => void run(async () => { const f = await api.restore(); setAsk(false); if (f) toast.ok(t('bk_restore_ok', { p: f })) })}>{t('bk_restore')}</Button></>}><p>{t('bk_restore_confirm')}</p><p className="muted">{t('bk_restore_h')}</p></Modal>}</div>
 }
 function AboutTab({ state }: { state: AppState }) {
-  const { t } = useT(), { data } = useLoad(() => api.meta())
-  return <div className="card"><p>{t('ab_local')}</p><dl className="dl"><dt>{t('ab_version')}</dt><dd>{state.version}</dd><dt>{t('rules_used')}</dt><dd>{data?.rules}</dd><dt>{t('ab_licence')}</dt><dd>Apache-2.0</dd><dt>{t('data_folder')}</dt><dd>{state.dataDir}</dd></dl><p className="muted">{t('ab_law')}</p></div>
+  const { t } = useT(), toast = useToast(), { run } = useBusy(), { data } = useLoad(() => api.meta()), [read, setRead] = useState<'licence' | 'parts'>()
+  const info = `Neu-Rechnung ${state.version}\r\n${data?.system ?? ''}\r\n${data?.rules ?? ''}`, copy = (v: string) => void run(async () => { await navigator.clipboard.writeText(v); toast.ok(t('ti_copied')) })
+  return <div>
+    <div className="about"><Logo size={52} /><div><h2>Neu-Rechnung</h2><p>{t('ab_version')} {state.version}</p><p className="muted"><Powered /></p></div></div>
+    <section className="set"><header><h2>{t('ab_help')}</h2><p>{t('ab_help_h')}</p></header><div className="contact">
+      <div><span>{t('ab_web')}</span><button type="button" className="link" onClick={() => void run(() => api.openExternal(WEBSITE))}>www.ubden.com</button></div>
+      <div><span>{t('ab_mail')}</span><button type="button" className="link" onClick={() => void run(() => api.openExternal(supportMail(`Neu-Rechnung ${state.version}`, info)))}>{SUPPORT}</button><IconButton icon={Copy} label={t('ab_copy_mail')} onClick={() => copy(SUPPORT)} /></div>
+      <p className="muted">{t('ab_mail_h')}</p>
+    </div></section>
+    <section className="set"><header><h2>{t('ab_program')}</h2></header><div>
+      <dl className="dl"><dt>{t('rules_used')}</dt><dd>{data?.rules}</dd><dt>{t('ab_system')}</dt><dd>{data?.system}</dd><dt>{t('data_folder')}</dt><dd>{state.dataDir}</dd></dl>
+      <div className="actions"><Button icon={Copy} disabled={!data} onClick={() => copy(info)}>{t('ab_copy')}</Button><Button kind="ghost" icon={FolderOpen} onClick={() => void run(() => api.showData())}>{t('bk_folder')}</Button></div>
+    </div></section>
+    <section className="set"><header><h2>{t('ab_terms')}</h2><p>{t('ab_terms_h')}</p></header><div>
+      <ul className="about-list"><li>{t('ab_l_use')}</li><li>{t('ab_l_share')}</li><li>{t('ab_l_liable')}</li><li>{t('ab_l_brand')}</li><li>{t('ab_l_parts')}</li></ul>
+      <p className="muted">{t('ab_l_text')}</p>
+      <div className="actions"><Button onClick={() => setRead('licence')}>{t('ab_read')}</Button><Button kind="ghost" onClick={() => setRead('parts')}>{t('ab_parts')}</Button></div>
+      <p className="muted">Copyright 2026 Neu-Rechnung contributors</p>
+    </div></section>
+    <section className="set"><header><h2>{t('ab_data')}</h2></header><div><p>{t('ab_local')}</p><p className="muted">{t('ab_law')}</p></div></section>
+    {read && <Legal which={read} onClose={() => setRead(undefined)} />}
+  </div>
+}
+function Legal({ which, onClose }: { which: 'licence' | 'parts'; onClose: () => void }) {
+  const { t } = useT(), { data } = useLoad(() => api.legal(which), [which])
+  return <Modal wide title={t(which === 'licence' ? 'ab_licence' : 'ab_parts')} onClose={onClose} footer={<Button kind="primary" onClick={onClose}>{t('close')}</Button>}><pre className="legal-text">{data}</pre></Modal>
 }
