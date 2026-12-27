@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { PATIENT } from './fake-http.ts'
 import type { AmazonOrder } from '../src/shops/amazon.ts'
 
 export interface FakeAmazon {
@@ -14,7 +15,7 @@ export async function fakeAmazon(port = 0): Promise<FakeAmazon> {
   const files = new Map<string, Buffer>(), feeds = new Map<string, { polls: number; report: string }>()
   const read = async (q: IncomingMessage) => { const b: Buffer[] = []; for await (const c of q) b.push(c as Buffer); return Buffer.concat(b) }
   const fake: FakeAmazon = { url: '', id: `amzn1.application-oa2-client.${randomBytes(16).toString('hex')}`, secret: `amzn1.oa2-cs.v1.${randomBytes(32).toString('hex')}`, refresh: `Atzr|${randomBytes(48).toString('base64url')}`, orders: [], refunds: [], calls: [], roles: { orders: true, names: true, finance: true, upload: true }, page: 100, busy: 0, down: 0, expire: () => { token = 'abgelaufen' }, invoices: [], vcs: false, slow: 1, stop: () => new Promise((ok) => { server.closeAllConnections(); server.close(() => ok()) }) }
-  const server = createServer(async (q, r) => {
+  const server = createServer(PATIENT, async (q, r) => {
     const u = new URL(q.url!, 'http://x'), p = u.pathname, body = await read(q), send = (s: number, b: unknown = {}) => { r.statusCode = s; r.setHeader('content-type', 'application/json'); r.end(typeof b === 'string' ? b : JSON.stringify(b)) }, no = (s: number, code: string, message: string) => send(s, { errors: [{ code, message, details: '' }] })
     if (fake.down > 0) { fake.down--; return send(503, '') }
     if (p === '/auth/o2/token') {

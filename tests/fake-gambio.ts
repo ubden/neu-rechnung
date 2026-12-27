@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { PATIENT } from './fake-http.ts'
 import { at } from './classic-data.ts'
 
 type Any = any
@@ -15,7 +16,7 @@ export function gambioOrder(id: number, days: number, status: number, x: { net?:
 }
 const item = (o: Any) => ({ id: o.id, statusId: o.statusId, statusName: STATUS.find(([i]) => i === o.statusId)?.[1], totalSum: o.totals.at(-1).valueText, purchaseDate: o.purchaseDate, customerId: 5, customerName: 'Lena Muster', deliveryAddress: { firstName: 'Lena', lastName: 'Muster', countryIsoCode: 'DE' }, billingAddress: { firstName: 'Lena', lastName: 'Muster', countryIsoCode: 'DE' } })
 export async function fakeGambio(port = 0): Promise<FakeGambio> {
-  const server = createServer((q, r) => {
+  const server = createServer(PATIENT, (q, r) => {
     const u = new URL(q.url!, 'http://x'), send = (code: number, x: unknown) => { r.writeHead(code, { 'content-type': 'application/json' }); r.end(JSON.stringify(x)) }, one = /^\/api\.php\/v2\/orders\/(\d+)$/.exec(u.pathname)
     if (q.headers.authorization !== `Bearer ${out.token}`) return void send(401, { code: 0, status: 'error', message: 'Unauthorized' })
     if (q.method !== 'GET') return void send(405, {})

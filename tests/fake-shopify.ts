@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { PATIENT } from './fake-http.ts'
 
 type Any = any
 interface Sel { name: string; args: Record<string, unknown>; sel?: Sel[]; on?: string }
@@ -65,7 +66,7 @@ export async function fakeShopify(port = 0): Promise<FakeShopify> {
     }
     return out
   }
-  const server = createServer(async (q, r) => {
+  const server = createServer(PATIENT, async (q, r) => {
     const body = await read(q), send = (s: number, b: unknown, type = 'application/json') => { r.statusCode = s; r.setHeader('content-type', type); r.end(typeof b === 'string' ? b : JSON.stringify(b)) }
     if (fake.down > 0) { fake.down--; return send(503, '') }
     if (fake.mode === 'closed') return send(402, '')

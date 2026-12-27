@@ -2,6 +2,7 @@
 import { createHash, generateKeyPairSync, randomBytes, randomUUID, sign, verify, type KeyObject } from 'node:crypto'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { PATIENT } from './fake-http.ts'
 
 interface Tx { id: string; number: number; state: string; revision: number; start: number; end?: number; client: string; type?: string; data?: string; counter: number; signature: string; body: string }
 interface Tss { id: string; state: string; puk: string; pin?: string; admin: boolean; key: KeyObject; pub: KeyObject; serial: string; publicKey: string; counter: number; txNo: number; clients: Map<string, string>; txs: Map<string, Tx>; exports: Map<string, number>; log: string[] }
@@ -24,7 +25,7 @@ export async function fakeFiskaly(port = 0): Promise<FakeTse> {
   const read = async (q: IncomingMessage) => { const b: Buffer[] = []; for await (const c of q) b.push(c as Buffer); return b.length ? JSON.parse(Buffer.concat(b).toString()) as Record<string, never> : {} }
   const fake: FakeTse = { url: '', key: `test_${randomBytes(8).toString('hex')}`, secret: randomBytes(16).toString('hex'), tss: new Map(), calls: [], mode: 'ok', tokens: new Set(), stop: () => new Promise((ok) => { server.close(() => ok()); server.closeAllConnections() }), check: (x, t) => verify('sha256', Buffer.from(message(t, x, 'Finish')), { key: t.pub, dsaEncoding: 'ieee-p1363' }, Buffer.from(x.signature, 'base64')) }
   const view = (t: Tss) => ({ _id: t.id, _type: 'TSS', _env: 'TEST', state: t.state, serial_number: t.serial, public_key: t.publicKey, certificate: Buffer.from(`Testzertifikat ${t.serial}`.repeat(20)).toString('base64'), signature_algorithm: 'ecdsa-plain-SHA256', signature_timestamp_format: 'unixTime', transaction_data_encoding: 'UTF-8', bsi_certification_id: 'BSI-K-TR-0000-2026', signature_counter: t.counter, transaction_counter: t.txNo })
-  const server = createServer(async (q, r) => {
+  const server = createServer(PATIENT, async (q, r) => {
     const url = new URL(q.url!, 'http://x'), path = url.pathname.replace(/^\/api\/v2/, ''), body = await read(q) as Record<string, any>
     fake.calls.push(`${q.method} ${path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, ':id')}${body.state ? ` ${body.state}` : ''}`)
     if (fake.mode === 'down') { q.socket.destroy(); return }

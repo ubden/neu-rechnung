@@ -2,6 +2,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { PATIENT } from './fake-http.ts'
 
 interface Tx { id: string; client_transaction_id: string; transaction_code: string; amount: number; currency: string; timestamp: string; status: string; product_summary: string; refunded_amount: number; card: { last_4_digits: string; type: string } }
 /** `silent`: der Kunde geht, es entsteht kein Vorgang. `drop`: Auftrag angekommen, Antwort verloren. */
@@ -13,7 +14,7 @@ export async function fakeSumUp(port = 0): Promise<FakeSumUp> {
   let state = 'IDLE', polls = 0, open: { ref: string; amount: number; tag: string } | undefined
   const reader = () => ({ id: 'rdr_3MSAFM23CK82VSTT4BN6RWSQ65', name: 'Neu-Rechnung', status: fake.paired ? 'paired' : 'processing', device: { identifier: 'U1DT3NA00-CN', model: 'solo' } })
   const finish = (status: string) => { if (!open) return; fake.txs.unshift({ id: randomUUID(), client_transaction_id: open.ref, transaction_code: randomBytes(5).toString('hex').toUpperCase(), amount: open.amount / 100, currency: 'EUR', timestamp: new Date().toISOString(), status, product_summary: open.tag, refunded_amount: 0, card: { last_4_digits: '4242', type: 'MASTERCARD' } }); open = undefined; state = 'IDLE' }
-  const server = createServer(async (q, r) => {
+  const server = createServer(PATIENT, async (q, r) => {
     const u = new URL(q.url!, 'http://x'), p = u.pathname, body = await read(q), send = (s: number, b: unknown = {}) => { r.statusCode = s; r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(b)) }
     fake.calls.push(`${q.method} ${p.replace(/rdr_\w+/, ':r').replace(/[0-9a-f-]{36}/, ':id')}`)
     if (q.headers.authorization !== `Bearer ${fake.key}`) return send(401, { title: 'Unauthorized' })

@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { PATIENT } from './fake-http.ts'
 import { FILES } from './classic-files.ts'
 import type { Cell, Shop } from './classic-data.ts'
 
@@ -13,7 +14,7 @@ export const edit = (s: Shop, name: string, key: string, id: string, x: Record<s
 export const pick = (rows: Rows, cols: readonly string[]): Rows => rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => cols.includes(k))))
 
 export async function fakeConnector(shop: Shop, port = 0): Promise<FakeConnector> {
-  const server = createServer(async (q, r) => {
+  const server = createServer(PATIENT, async (q, r) => {
     const me = out, parts: Buffer[] = []
     for await (const b of q) parts.push(b as Buffer)
     const p = new URLSearchParams(Buffer.concat(parts).toString()), send = (code: number, x: unknown) => { r.writeHead(code, { 'content-type': typeof x === 'string' ? 'text/html' : 'application/json' }); r.end(typeof x === 'string' ? x : JSON.stringify(x)) }

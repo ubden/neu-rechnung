@@ -2,6 +2,7 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { PATIENT } from './fake-http.ts'
 
 const h = (k: string | Buffer, s: string) => createHmac('sha256', k).update(s).digest()
 export interface FakeS3 { url: string; accessKey: string; secret: string; region: string; buckets: Map<string, Map<string, Buffer>>; log: string[]; fail?: { status: number; code: string }; needsLocation?: boolean; refusesLocation?: boolean; listDenied?: boolean; /** So viele Anfragen lang reißt die Verbindung ab. */ drop?: number; close(): Promise<void> }
@@ -19,7 +20,7 @@ export async function fakeS3(region = 'eu-test-1', port = 0): Promise<FakeS3> {
     const want = createHmac('sha256', h(h(h(h(`AWS4${s.secret}`, m[2]), s.region), 's3'), 'aws4_request')).update(`AWS4-HMAC-SHA256\n${date}\n${m[2]}/${s.region}/s3/aws4_request\n${createHash('sha256').update(canonical).digest('hex')}`).digest('hex')
     return want === m[5] ? null : 'SignatureDoesNotMatch'
   }
-  const http = createServer(async (q, r) => {
+  const http = createServer(PATIENT, async (q, r) => {
     if (s.drop) { s.drop--; s.log.push('Abriss'); q.socket.destroy(); return }
     const parts: Buffer[] = []
     for await (const c of q) parts.push(c as Buffer)
