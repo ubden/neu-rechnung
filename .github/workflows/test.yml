@@ -39,7 +39,6 @@ jobs:
       - uses: actions/setup-node@v7
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm run rules
       - name: PHP ${{ matrix.php }} starten
         run: |
           printf 'FROM php:${{ matrix.php }}-cli\nRUN docker-php-ext-install mysqli\n' | docker build -t shop-php - 

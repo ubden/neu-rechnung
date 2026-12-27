@@ -2,13 +2,13 @@
 
 **Deutsch** · [English](PRIVACY.en.md) · [Türkçe](PRIVACY.tr.md)
 
-Stand: 27. Dezember 2026, gültig für Neu-Rechnung ab Version 0.3.0. Weichen die Sprachfassungen voneinander ab, gilt die deutsche.
+Stand: 28. Dezember 2026, gültig für Neu-Rechnung ab Version 0.3.0. Weichen die Sprachfassungen voneinander ab, gilt die deutsche.
 
 ## Das Wichtigste
 
 - **Ihre Daten bleiben auf Ihrem Rechner.** Ubden, der Hersteller, bekommt keine davon und kann sie nicht sehen.
 - Es gibt kein Benutzerkonto, keine Telemetrie, keine Werbung und keine Weitergabe an Datenhändler.
-- Von sich aus fragt das Programm nur bei GitHub nach einer neuen Version. Das lässt sich abschalten.
+- Von sich aus fragt das Programm nur bei GitHub nach einer neuen Version. Das lässt sich abschalten. Die Version aus dem Microsoft Store fragt dort nicht, ihre Updates bringt Windows.
 - Jede andere Verbindung entsteht erst, wenn Sie sie einrichten, und Sie können sie jederzeit wieder trennen.
 
 ## Wer verantwortlich ist
@@ -41,9 +41,11 @@ Welche dieser Daten entstehen, hängt davon ab, welche Module Sie nutzen.
 | System | Ordner |
 |---|---|
 | Windows | `%APPDATA%\Neu-Rechnung\Daten` |
+| Windows, Version aus dem Microsoft Store | `%USERPROFILE%\Neu-Rechnung\Daten` |
 | macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
 | Linux | `~/.config/Neu-Rechnung/Daten` |
 
+- Haben Sie das Programm vorher ohne den Store genutzt, kopiert die Store-Version Ihre Daten beim ersten Start in ihren Ordner. Danach arbeiten beide Versionen mit diesem Ordner. Der bisherige bleibt als Kopie liegen, bis Sie ihn löschen.
 - Passwörter und Schlüssel verschlüsselt das Betriebssystem. Sie gelten nur auf diesem Rechner.
 - **Die Datenbank selbst ist nicht verschlüsselt.** Wer Ihr Benutzerkonto am Rechner öffnen kann, kann sie lesen. Schalten Sie deshalb die Verschlüsselung des Laufwerks ein, zum Beispiel BitLocker, FileVault oder LUKS.
 - Verbindungen ins Internet sind immer verschlüsselt, das Zertifikat der Gegenseite wird geprüft.
@@ -56,7 +58,9 @@ Ohne Ihr Zutun:
 
 | Verbindung | Was übertragen wird | Ausschalten |
 |---|---|---|
-| **Suche nach Updates** bei GitHub, kurz nach dem Start und danach zweimal am Tag | Keine Kennung und keine Ihrer Daten. GitHub sieht wie jede Website Ihre IP-Adresse. Eine neue Version lädt das Programm von dort, unter macOS weist es nur darauf hin. | Einstellungen → Über |
+| **Suche nach Updates** bei GitHub, kurz nach dem Start und danach zweimal am Tag | Keine Kennung und keine Ihrer Daten. GitHub sieht wie jede Website Ihre IP-Adresse. Eine neue Version lädt das Programm von dort, unter macOS weist es nur darauf hin. Die Version aus dem Microsoft Store baut diese Verbindung nicht auf. | Einstellungen → Über |
+
+Beim Microsoft Store gilt für Laden und Aktualisieren die Datenschutzerklärung von Microsoft. Microsoft zeigt uns dazu zusammengefasste Zahlen, etwa zu Installationen und Abstürzen. Ihre Rechnungen und Kunden sind nicht darunter.
 
 Nur, wenn Sie es einrichten oder auslösen:
 
@@ -78,11 +82,11 @@ An Finanzamt, DATEV und Banken schickt das Programm nichts. Es erzeugt Dateien, 
 
 - **Festgeschriebene Belege, Zahlungen und empfangene Rechnungen lassen sich im Programm nicht löschen.** Rechnungen müssen acht Jahre aufbewahrt werden ([§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)), Bücher und Aufzeichnungen zehn ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html)). Danach löscht das Programm nichts von selbst.
 - Entwürfe, nicht abgerechnete Zeiten und Aufmaße sowie Kontoauszüge ohne Zuordnung können Sie löschen. Beim Löschen von Zeiten und Aufmaßen bleibt der alte Inhalt im Protokoll.
-- **Kunden, die Sie aus der Liste entfernen,** bleiben in der Datenbank. Müssen Sie die Angaben eines Kunden ohne Belege wirklich loswerden, überschreiben Sie sie zuerst, speichern und entfernen ihn dann.
+- **Kunden ohne Belege** löschen Sie im Fenster des Kunden mit „Löschen“. Im Protokoll bleibt nur die interne Nummer. Hängen noch Entwürfe, wiederkehrende Rechnungen, Zeiten oder Aufmaße am Kunden, löschen Sie diese zuerst. **Kunden mit Belegen** verschwinden nur aus der Liste, ihre Angaben bleiben gespeichert. In Version 0.3.0 gibt es das Löschen noch nicht: Überschreiben Sie dort die Angaben, speichern Sie und entfernen Sie den Kunden dann aus der Liste.
 - Von übersprungenen und stornierten Shop-Bestellungen entfernt das Programm Name, Anschrift, E-Mail und Telefon nach 30 Tagen. Trennen Sie den Shop, verschwinden alle Bestellungen, zu denen es noch keinen Beleg gibt, sofort.
 - Stellt eine neue Version die Datenbank um, bleibt der alte Stand 30 Tage im Ordner `Vor dem Update`.
 - Im Sicherungsordner bleiben die letzten 14 Kopien. In der Cloud bleiben die fünf neuesten, dazu je Tag eine für 14 Tage und je Monat eine für zwölf Monate. Was Sie im Programm löschen, steckt so lange noch in den Sicherungen. Holen Sie eine Sicherung zurück, legt das Programm den bisherigen Stand in den Ordner `backups`. Diese Kopie bleibt, bis Sie sie löschen.
-- **Deinstallieren löscht Ihre Daten nicht.** Wollen Sie alles entfernen, löschen Sie danach den Ordner `Neu-Rechnung` aus der Tabelle oben, Ihre Sicherungen und die Dateien beim Cloud-Anbieter. Denken Sie vorher an die Aufbewahrungsfristen.
+- **Deinstallieren löscht Ihre Daten nicht.** Wollen Sie alles entfernen, löschen Sie danach den Ordner `Neu-Rechnung` aus der Tabelle oben (beide, wenn Sie von der bisherigen Version in den Store gewechselt sind), Ihre Sicherungen und die Dateien beim Cloud-Anbieter. Denken Sie vorher an die Aufbewahrungsfristen.
 
 ## Rechte betroffener Personen
 

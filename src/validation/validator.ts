@@ -1,15 +1,14 @@
 import { createHash } from 'node:crypto'
 import { closeSync, openSync, readFileSync, readSync } from 'node:fs'
-import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { compileStylesheet, serialize } from '@tradik/xslt3'
 import { XmlDocument, xmlRegisterInputProvider, XsdValidator } from 'libxml2-wasm'
+import { parseXmlDocument } from 'slimdom'
 import type { ParsedInvoice, RuleMessage, Severity, ValidationReport } from '../core/types.ts'
 import { checkContent } from '../core/check.ts'
 import { extractXml, isPdf } from '../einvoice/pdf-extract.ts'
 import { readCii, readUbl } from '../einvoice/read.ts'
 import { RULES_LABEL, RULES_VERSION } from './label.ts'
-
-const SaxonJS = createRequire(import.meta.url)('saxon-js')
 
 // Schemas binden weitere Dateien ein. Der Dateizugriff der Bibliothek lehnt Windows-Pfade ab, deshalb ein eigenes Schema "nrxsd://<Nr>/…".
 // Es sieht nur den Regelordner: Eine Rechnung kann darüber keine andere Datei des Rechners lesen.
@@ -30,27 +29,34 @@ export interface ValidationResult { report: ValidationReport; parsed?: ParsedInv
 
 const unesc = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&amp;/g, '&')
 
+/** Profile und abweichende Fehlerstufen aus der amtlichen Konfiguration */
+const scenarios = (xml: string): Scenario[] => [...xml.matchAll(/<scenario>([\s\S]*?)<\/scenario>/g)].map(([, s]) => ({
+  name: s.match(/<name>([^<]+)/)![1],
+  profileId: s.match(/'(urn:cen\.eu:en16931[^']*)'/)![1],
+  syntax: /CrossIndustryInvoice/.test(s) ? 'CII' : /creditnote:CreditNote/.test(s) ? 'UBL-CreditNote' : 'UBL-Invoice',
+  xrechnung: /XRechnung-(CII|UBL)-validation/.test(s),
+  levels: Object.fromEntries([...s.matchAll(/<customLevel level="(\w+)">([^<]+)/g)].flatMap(([, l, ids]) => ids.trim().split(/\s+/).map((id) => [id, l as Severity]))),
+}))
+
 /** Prüft E-Rechnungen mit den unveränderten offiziellen Regeln von KoSIT und CEN. Läuft vollständig lokal. */
 export class Validator {
-  private sef = new Map<string, unknown>()
+  private xsl = new Map<string, ReturnType<typeof compileStylesheet>>()
   private xsd = new Map<string, XsdValidator>()
   private scenarios: Scenario[]
 
   private rulesDir: string
-  private sefDir: string
   private root: number
-  constructor(rulesDir: string, sefDir: string) {
+  constructor(rulesDir: string) {
     this.rulesDir = rulesDir
-    this.sefDir = sefDir
     this.root = roots.push(join(rulesDir, RULES_VERSION, 'xsd')) - 1
-    this.scenarios = JSON.parse(readFileSync(join(sefDir, RULES_VERSION, 'scenarios.json'), 'utf8'))
+    this.scenarios = scenarios(readFileSync(join(rulesDir, RULES_VERSION, 'scenarios.xml'), 'utf8'))
   }
 
   warmUp(): void { for (const s of ['CII', 'UBL']) for (const k of ['EN16931', 'XRechnung']) this.stylesheet(`${k}-${s}-validation`) }
 
-  private stylesheet(name: string): unknown {
-    let s = this.sef.get(name)
-    if (!s) { s = JSON.parse(readFileSync(join(this.sefDir, RULES_VERSION, `${name}.sef.json`), 'utf8')); this.sef.set(name, s) }
+  private stylesheet(name: string): ReturnType<typeof compileStylesheet> {
+    let s = this.xsl.get(name)
+    if (!s) { s = compileStylesheet(readFileSync(join(this.rulesDir, RULES_VERSION, 'xsl', `${name}.xsl`), 'utf8'), { parseXml: parseXmlDocument }); this.xsl.set(name, s) }
     return s
   }
 
@@ -64,9 +70,11 @@ export class Validator {
     return v
   }
 
+  /** Bericht der amtlichen Regeln im Format SVRL */
+  svrl(name: string, xml: string): string { const r = this.stylesheet(name).transform({ source: parseXmlDocument(xml) }); return serialize([r.principal].flat(), r.output) }
+
   private schematron(name: string, xml: string, levels: Record<string, Severity>): RuleMessage[] {
-    const svrl: string = SaxonJS.transform({ stylesheetInternal: this.stylesheet(name), sourceText: xml, destination: 'serialized' }, 'sync').principalResult
-    return [...svrl.matchAll(/<svrl:failed-assert\b([^>]*)>([\s\S]*?)<\/svrl:failed-assert>/g)].map(([, attrs, body]) => {
+    return [...this.svrl(name, xml).matchAll(/<svrl:failed-assert\b([^>]*)>([\s\S]*?)<\/svrl:failed-assert>/g)].map(([, attrs, body]) => {
       const a = (n: string) => unesc(attrs.match(new RegExp(`\\b${n}="([^"]*)"`))?.[1] ?? '')
       const rule = a('id')
       const text = unesc((body.match(/<svrl:text[^>]*>([\s\S]*?)<\/svrl:text>/)?.[1] ?? '').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').replace(new RegExp(`^\\[${rule}\\][-\\s]*`), '').trim()

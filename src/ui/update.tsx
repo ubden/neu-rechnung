@@ -23,6 +23,7 @@ export function UpdateButton({ version, onOpen }: { version: string; onOpen: () 
 export function UpdateSection() {
   const { t, locale } = useT(), { busy, run } = useBusy(), [x, set] = useUpdate()
   if (!x || x.mode === 'none') return null
+  if (x.mode === 'store') return <section className="set"><header><h2>{t('up_title')}</h2><p>{t('up_store')}</p></header><div><div className="actions"><Button icon={ExternalLink} onClick={() => void run(() => api.openExternal(RELEASES))}>{t('up_news')}</Button></div></div></section>
   const v = x.version ?? '', wait = x.state === 'checking' || x.state === 'loading'
   const text = x.state === 'ready' ? t(x.restart ? 'up_ready' : 'up_on_quit', { v }) : x.state === 'available' ? t('up_available', { v }) : x.state === 'loading' ? t('up_loading', { v, p: x.percent ?? 0 }) : x.state === 'checking' ? t('up_checking') : x.state === 'error' ? t(`e_${x.error!}` as Key) : x.state === 'current' ? t('up_current') : null
   return <section className="set"><header><h2>{t('up_title')}</h2><p>{t('up_privacy')}</p></header><div>

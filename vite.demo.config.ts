@@ -4,7 +4,7 @@ import { defineConfig, type Plugin } from 'vite'
 
 const at = (p: string) => fileURLToPath(new URL(p, import.meta.url)).replace(/\\/g, '/'), shim = (f: string) => at(`./src/demo/shim/${f}.ts`)
 const NONE = ['node:net', 'node:os', 'node:stream', 'node:stream/promises', 'node:child_process', 'koffi', 'nodemailer', 'imapflow', 'mailparser']
-const NODE: Record<string, string> = { 'node:fs': 'fs', 'node:path': 'path', 'node:crypto': 'crypto', 'node:zlib': 'zlib', 'node:sqlite': 'sqlite', 'node:module': 'module', 'node:timers/promises': 'timers', ...Object.fromEntries(NONE.map((n) => [n, 'none'])) }
+const NODE: Record<string, string> = { 'node:fs': 'fs', 'node:path': 'path', 'node:crypto': 'crypto', 'node:zlib': 'zlib', 'node:sqlite': 'sqlite', 'node:timers/promises': 'timers', ...Object.fromEntries(NONE.map((n) => [n, 'none'])) }
 
 /** Ersetzt, was es im Browser nicht gibt. Der Dienst selbst bleibt Zeile für Zeile derselbe wie im Programm. */
 const browser = (): Plugin => ({

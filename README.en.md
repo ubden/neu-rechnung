@@ -120,7 +120,7 @@ It covers standard, partial, prepayment, final, cancellation, correction, credit
 
 ## Install
 
-Download the file for your system from [Releases](https://github.com/ubden/neu-rechnung/releases/latest): Windows `.exe`, macOS `.dmg`, Linux `.AppImage`. On Windows, a double-click installs the app without questions or administrator rights and then starts it. Nothing else is needed, no Java, Docker or database. Updating or uninstalling keeps your invoices, on Windows in `%APPDATA%\Neu-Rechnung`. The files are not signed with a purchased certificate yet, so Windows and macOS show a warning. Each release has a `SHA256SUMS.txt`.
+Download the file for your system from [Releases](https://github.com/ubden/neu-rechnung/releases/latest): Windows `.exe`, macOS `.dmg`, Linux `.AppImage`. On Windows, a double-click installs the app without questions or administrator rights and then starts it. Nothing else is needed, no Java, Docker or database. Updating or uninstalling keeps your invoices, on Windows in `%APPDATA%\Neu-Rechnung`. The files are not signed with a purchased certificate yet, so Windows and macOS show a warning. Each release has a `SHA256SUMS.txt`. For Windows we are applying for free code signing by the [SignPath Foundation](https://signpath.org/). The [code signing policy](CODE_SIGNING_POLICY.md) says who builds and approves the files.
 
 **Updates install themselves.** The app looks for a new version on GitHub, downloads it in the background and installs it when you quit, or right away with “Restart now” at the bottom left. You can switch this off under Settings → About. On macOS the app only tells you about a new version, because Apple requires a purchased certificate for self-installing updates.
 
@@ -212,7 +212,7 @@ Write to [support@ubden.com](mailto:support@ubden.com). Version and operating sy
 
 ## Contributing and licence
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Licensed under [Apache-2.0](LICENSE). Validation uses SaxonJS by Saxonica, which is free but not open source. All third-party components are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If you redistribute the program, keep the [NOTICE](NOTICE) file.
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Licensed under [Apache-2.0](LICENSE). All third-party libraries are open source too. They are listed with their licences in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If you redistribute the program, keep the [NOTICE](NOTICE) file.
 
 Amazon, DATEV, Epson, Fakturama, fiskaly, Gambio, Lexware, modified, osCommerce, PayPal, Rechly, sevdesk, Shopify, SumUp, xt:Commerce, ELSTER, ZUGFeRD and XRechnung are names of their respective owners. This project is not affiliated with them.
 

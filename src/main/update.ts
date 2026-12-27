@@ -14,7 +14,7 @@ export interface Engine extends EventEmitter {
   install?(silent: boolean, runAfter: boolean): boolean
 }
 export interface UpdateOptions {
-  /** `auto` lädt und installiert, `notify` weist nur auf die neue Version hin, `none` sucht nicht */
+  /** `auto` lädt und installiert, `notify` weist nur auf die neue Version hin, `store` und `none` suchen nicht */
   mode: UpdateState['mode']
   /** Darf das Programm nach der Installation von selbst wieder starten? */
   restart: boolean
@@ -44,6 +44,7 @@ export class Updates {
   }
   private save(x: Saved): void { this.saved = { ...this.saved, ...x }; try { writeFileSync(this.o.file, JSON.stringify(this.saved)) } catch (e) { this.o.log(e) } }
   private get auto(): boolean { return this.saved.auto !== false }
+  private get searches(): boolean { return this.o.mode === 'auto' || this.o.mode === 'notify' }
 
   /** `updated` steht nur in der ersten Antwort nach einer Aktualisierung. */
   state(): UpdateState {
@@ -52,7 +53,7 @@ export class Updates {
   }
   /** Sieht kurz nach dem Start nach und danach zweimal am Tag. */
   start(delay = 20_000): void {
-    if (this.o.mode === 'none') return
+    if (!this.searches) return
     const tick = () => { if (this.auto) void this.check() }
     setTimeout(tick, delay).unref(); setInterval(tick, HOURS * 3_600_000).unref()
   }
@@ -79,7 +80,7 @@ export class Updates {
   }
   /** Fertig geladen heißt fertig: Dann wird nicht noch einmal gesucht. */
   check(): Promise<UpdateState> {
-    if (this.o.mode === 'none' || this.now.state === 'ready') return Promise.resolve(this.state())
+    if (!this.searches || this.now.state === 'ready') return Promise.resolve(this.state())
     return this.once(async () => {
       this.now = { state: 'checking' }
       const e = await this.get(), r = await e.checkForUpdates()

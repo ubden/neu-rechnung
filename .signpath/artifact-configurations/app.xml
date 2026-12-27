@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Erster Schritt: die Programmdatei. Bibliotheken von Electron bleiben, wie sie von dort kommen. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="Neu-Rechnung.exe" product-name="Neu-Rechnung" product-version="${version}.0">
+      <authenticode-sign hash-algorithm="sha256" description="Neu-Rechnung" description-url="https://github.com/ubden/neu-rechnung" />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

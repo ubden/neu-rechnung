@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { FileSpreadsheet, Package, Plus, Users } from 'lucide-react'
-import type { AppState, Contact, Product, ProductRow } from '../../service/types.ts'
+import type { AppState, Contact, ContactUse, Product, ProductRow } from '../../service/types.ts'
 import type { EFormat, Party, TaxCase } from '../../core/types.ts'
 import { isEmail } from '../../core/ids.ts'
 import { dec } from '../../core/calc.ts'
@@ -11,14 +11,23 @@ import { unitLabel, UNITS } from '../../core/units.ts'
 import { api } from '../api.ts'
 import { PartyFields } from '../forms.tsx'
 import { partyOf } from '../sample.ts'
-import { Area, Button, Empty, Field, cx, fmtEur, fmtNum, Modal, Num, Page, Select, Switch, Text, useBusy, useLoad } from '../ui.tsx'
+import { Area, Button, Empty, Field, cx, fmtEur, fmtNum, Modal, Num, Page, Select, Switch, Text, useBusy, useLoad, useToast } from '../ui.tsx'
 import { useT, type Key } from '../i18n/index.ts'
 import { CsvImport } from './csv.tsx'
 
+/** Ohne Belege wird der Kunde gelöscht, sonst verschwindet er nur aus der Liste. */
+function RemoveContact({ id, name, use, onBack, onDone }: { id: number; name: string; use: ContactUse; onBack: () => void; onDone: () => void }) {
+  const { t } = useT(), { busy, run } = useBusy(), toast = useToast(), open = (['drafts', 'recurring', 'times', 'measures'] as const).filter((k) => use[k]), what = use.final ? 'keep' : open.length ? 'open' : 'del'
+  const hide = () => run(async () => { await api.contactArchive(id); onDone() }), erase = () => run(async () => { await api.contactDelete(id); toast.ok(t('c_del_ok')); onDone() })
+  return <Modal title={t(`c_${what}_t`)} onClose={onBack} footer={<><Button onClick={onBack}>{t('cancel')}</Button>{what === 'del' ? <Button kind="danger" busy={busy} onClick={() => void erase()}>{t('delete')}</Button> : <Button busy={busy} onClick={() => void hide()}>{t('c_archive')}</Button>}</>}>
+    <p>{what === 'open' ? t('c_open_b', { n: name, l: open.map((k) => `${t(`c_u_${k}`)} (${use[k]})`).join(', ') }) : t(`c_${what}_b`, { n: name })}</p>{what !== 'keep' && <p className="muted">{t(what === 'open' ? 'c_open_h' : 'c_del_bak')}</p>}
+  </Modal>
+}
 export function ContactDialog({ initial, onClose, onSaved, compact, supplier }: { initial: Partial<Contact>; onClose: () => void; onSaved: (c: Contact) => void; compact?: boolean; supplier?: boolean }) {
-  const { t } = useT(), { busy, run } = useBusy(), [full, setFull] = useState(!compact), [x, set] = useState<Partial<Contact>>({ country: 'DE', name: '', ...initial })
+  const { t } = useT(), { busy, run } = useBusy(), [full, setFull] = useState(!compact), [use, setUse] = useState<ContactUse | null>(null), [x, set] = useState<Partial<Contact>>({ country: 'DE', name: '', ...initial })
   const save = () => run(async () => { onSaved(await api.contactSave(x as Contact)) })
-  return <Modal title={x.id ? x.name || t('edit') : t('c_new')} onClose={onClose} footer={<>{x.id !== undefined && <Button kind="ghost" className="danger" style={{ marginRight: 'auto' }} onClick={() => void run(async () => { await api.contactArchive(x.id!); onClose() })}>{t('c_archive')}</Button>}<Button onClick={onClose}>{t('cancel')}</Button><Button kind="primary" busy={busy} disabled={!x.name?.trim()} onClick={() => void save()}>{t('save')}</Button></>}>
+  if (use) return <RemoveContact id={x.id!} name={initial.name || x.name || ''} use={use} onBack={() => setUse(null)} onDone={onClose} />
+  return <Modal title={x.id ? x.name || t('edit') : t('c_new')} onClose={onClose} footer={<>{x.id !== undefined && <Button kind="ghost" className="danger" style={{ marginRight: 'auto' }} onClick={() => void run(async () => setUse(await api.contactUse(x.id!)))}>{t('delete')}</Button>}<Button onClick={onClose}>{t('cancel')}</Button><Button kind="primary" busy={busy} disabled={!x.name?.trim()} onClick={() => void save()}>{t('save')}</Button></>}>
     <PartyFields p={partyOf(x as Party)} set={(p) => set({ id: x.id, eformat: x.eformat, note: x.note, cc: x.cc, ...p })} compact={!full} supplier={supplier} />
     {full ? <div className="grid g2"><Field label={t('c_format')}>{(id) => <Select<EFormat | ''> id={id} value={x.eformat ?? ''} onChange={(v) => set({ ...x, eformat: v || undefined })} options={[{ value: '', label: t('tp_default') }, ...(['zugferd', 'xrechnung-cii', 'xrechnung-ubl', 'pdf'] as const).map((v) => ({ value: v, label: t(`f_${v}` as Key) }))]} />}</Field><Field label={t('c_cc')} optional hint={t('c_cc_h')} error={x.cc?.split(/[;,]/).some((m) => m.trim() && !isEmail(m.trim())) ? t('e_email_invalid') : undefined}>{(id) => <Text id={id} value={x.cc} onChange={(v) => set({ ...x, cc: v || undefined })} />}</Field><Field label={t('note')} optional className="span2">{(id) => <Area id={id} rows={2} value={x.note} onChange={(v) => set({ ...x, note: v || undefined })} />}</Field></div>
       : <button type="button" className="link" onClick={() => setFull(true)}>{t('ed_more')}</button>}

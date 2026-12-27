@@ -1,7 +1,7 @@
 import { Validator } from '../src/validation/validator.ts'
 import type { Company, DocData, DocLine, Party, TaxCase } from '../src/core/types.ts'
 
-export const newValidator = () => new Validator('resources/rules', 'build/sef')
+export const newValidator = () => new Validator('resources/rules')
 export const company: Company = {
   name: 'Yıldız & Söhne GmbH', legalForm: 'GmbH', contactName: 'Ayşe Yıldız', street: 'Musterstraße 12', zip: '10115', city: 'Berlin', country: 'DE',
   vatId: 'DE123456788', taxNumber: '37/123/45678', email: 'rechnung@yildiz-beispiel.de', phone: '+49 30 1234567', registerId: 'HRB 12345 B', registerCourt: 'Amtsgericht Charlottenburg',

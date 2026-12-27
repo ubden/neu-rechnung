@@ -10,7 +10,13 @@ jobs:
       fail-fast: false
       matrix: { os: [windows-latest, macos-latest, ubuntu-latest] }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    # Beim Signieren wartet der Lauf auf die Freigabe durch einen Menschen.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && vars.SIGNPATH_ORGANIZATION_ID != '' && 350 || 40 }}
+    permissions: { contents: read, actions: read }
+    env:
+      SIGN: ${{ matrix.os == 'windows-latest' && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+      # Ein Lauf von Hand prüft nur den Ablauf und bekommt eine Testsignatur. Echte Signaturen gibt es nur für einen Tag.
+      SIGN_POLICY: ${{ startsWith(github.ref, 'refs/tags/v') && 'release-signing' || 'test-signing' }}
     steps:
       - uses: actions/checkout@v7
       - name: Tag und Version stimmen überein
@@ -24,6 +30,56 @@ jobs:
       - run: npm test
       - run: npm run dist
         env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      # Signatur der SignPath Foundation, siehe CODE_SIGNING_POLICY.md. Ohne hinterlegtes Konto entfallen diese Schritte.
+      # Zuerst die Programmdatei, dann das Setup, das die signierte Programmdatei enthält.
+      - id: version
+        if: env.SIGN == 'true'
+        shell: bash
+        run: node -p '"version=" + require("./package.json").version' >> "$GITHUB_OUTPUT"
+      - id: app
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v7
+        with: { name: unsigned-app, path: release/win-unpacked/Neu-Rechnung.exe, if-no-files-found: error, retention-days: 1 }
+      - name: Programmdatei signieren
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: neu-rechnung
+          signing-policy-slug: ${{ env.SIGN_POLICY }}
+          artifact-configuration-slug: app
+          github-artifact-id: ${{ steps.app.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 9000
+          output-artifact-directory: release/win-unpacked
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+      - name: Setup aus der signierten Programmdatei bauen
+        if: env.SIGN == 'true'
+        run: npx electron-builder --win nsis --prepackaged release/win-unpacked --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - id: setup
+        if: env.SIGN == 'true'
+        uses: actions/upload-artifact@v7
+        with: { name: unsigned-setup, path: 'release/Neu-Rechnung-Setup-*.exe', if-no-files-found: error, retention-days: 1 }
+      - name: Setup signieren
+        if: env.SIGN == 'true'
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: neu-rechnung
+          signing-policy-slug: ${{ env.SIGN_POLICY }}
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.setup.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 9000
+          output-artifact-directory: release
+          parameters: |
+            version: "${{ steps.version.outputs.version }}"
+      - name: Signaturen prüfen und Prüfsumme für das Update neu schreiben
+        if: env.SIGN == 'true'
+        shell: bash
+        run: node scripts/signed.mjs release ${{ startsWith(github.ref, 'refs/tags/v') && '--trusted' || '' }}
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.os }}
@@ -41,12 +97,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { path: files, merge-multiple: true }
+        with: { path: files, pattern: '*-latest', merge-multiple: true }
       - run: cd files && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt
       # Ohne diese drei Dateien fände das Programm das Update nicht.
       - run: ls files/latest.yml files/latest-mac.yml files/latest-linux.yml
       - run: |
           awk -v v="## ${GITHUB_REF_NAME#v}" 'index($0, "## ") == 1 { on = ($0 == v || index($0, v " ") == 1); next } on' CHANGELOG.md > notes.md
           grep -q . notes.md
+          if [ -n "$SIGNED" ]; then printf '\n**Windows:** Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). [Code signing policy](https://github.com/%s/blob/%s/CODE_SIGNING_POLICY.md)\n' "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" >> notes.md; fi
           gh release create "$GITHUB_REF_NAME" files/* --draft --verify-tag --title "Neu-Rechnung ${GITHUB_REF_NAME#v}" --notes-file notes.md
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env: { GH_TOKEN: '${{ github.token }}', SIGNED: '${{ vars.SIGNPATH_ORGANIZATION_ID }}' }

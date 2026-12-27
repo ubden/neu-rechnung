@@ -256,7 +256,7 @@ export class Db {
   constructor(path: string) {
     this.path = path
     this.raw = new DatabaseSync(path)
-    this.raw.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 4000;')
+    this.raw.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA busy_timeout = 4000;')
     const version = Number(this.get('PRAGMA user_version')!.user_version)
     if (version > MIGRATIONS.length) { this.raw.close(); throw new AppError('db_newer') }
     // Vor jeder Umstellung bleibt eine Kopie des alten Stands liegen, falls die neue Version Ärger macht.

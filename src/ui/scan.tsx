@@ -4,7 +4,7 @@ import type { ProductRow } from '../service/types.ts'
 import { fmtNum } from '../core/format.ts'
 import { byCode, shelf } from '../core/goods.ts'
 import { unitLabel } from '../core/units.ts'
-import { cx, fmtEur } from './ui.tsx'
+import { cx, fmtEur, Options } from './ui.tsx'
 import { useT } from './i18n/index.ts'
 
 export const qtyOf = (q: string, unit: string, lang: 'de' | 'en' | 'tr') => `${fmtNum(q, 0, 4)} ${unitLabel(unit, lang)}`
@@ -44,6 +44,6 @@ export function ProductScan({ products, onPick, onUnknown, autoFocus, inputRef, 
     <input ref={inputRef} className="input" role="combobox" aria-expanded={open && hits.length > 0} aria-controls={list} aria-autocomplete="list" aria-label={t('sk_scan')} placeholder={t('sk_scan')} autoComplete="off" spellCheck={false} autoFocus={autoFocus} value={q}
       onChange={(e) => { setQ(e.target.value); setOpen(true); setI(0) }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 120)}
       onKeyDown={(e) => { if (e.key === 'ArrowDown' && hits.length) { e.preventDefault(); setOpen(true); setI((i + 1) % hits.length) } else if (e.key === 'ArrowUp' && hits.length) { e.preventDefault(); setI((i - 1 + hits.length) % hits.length) } else if (e.key === 'Enter') { e.preventDefault(); enter() } else if (e.key === 'Escape' && q) { e.preventDefault(); e.stopPropagation(); setQ('') } }} />
-    {open && hits.length > 0 && <ul className="combo-list" id={list} role="listbox">{hits.map((p, k) => <li key={p.id} role="option" aria-selected={k === i} className={cx(k === i && 'on')} onMouseDown={(e) => { e.preventDefault(); take(p) }} onMouseEnter={() => setI(k)}><span><b>{p.name}</b>{(p.articleNo || p.gtin) && <small>{[p.articleNo, p.gtin].filter(Boolean).join(', ')}</small>}</span><span className="num">{right === 'stock' ? p.onHand !== undefined && qtyOf(p.onHand, p.unit, lang) : fmtEur(shelf(p))}</span></li>)}</ul>}
+    {open && hits.length > 0 && <Options id={list}>{hits.map((p, k) => <li key={p.id} role="option" aria-selected={k === i} className={cx(k === i && 'on')} onMouseDown={(e) => { e.preventDefault(); take(p) }} onMouseEnter={() => setI(k)}><span><b>{p.name}</b>{(p.articleNo || p.gtin) && <small>{[p.articleNo, p.gtin].filter(Boolean).join(', ')}</small>}</span><span className="num">{right === 'stock' ? p.onHand !== undefined && qtyOf(p.onHand, p.unit, lang) : fmtEur(shelf(p))}</span></li>)}</Options>}
   </div>
 }

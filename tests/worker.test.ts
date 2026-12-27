@@ -10,7 +10,7 @@ import { ValidatorClient } from '../src/validation/client.ts'
 import { company, doc } from './helpers.ts'
 
 const file = pathToFileURL(resolve('src/validation/worker.ts')), clients: ValidatorClient[] = []
-const client = (rulesDir: string) => { const c = new ValidatorClient(file, { rulesDir, sefDir: 'build/sef' }); clients.push(c); return c }
+const client = (rulesDir: string) => { const c = new ValidatorClient(file, { rulesDir }); clients.push(c); return c }
 const xml = () => new TextEncoder().encode(writeCii(toSemantic(doc(), company, 'RE-1', 'xrechnung')))
 afterAll(() => Promise.all(clients.map((c) => c.stop())))
 

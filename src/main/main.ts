@@ -10,13 +10,32 @@ import { cloudAuto } from '../service/cloud.ts'
 import type { AppOptions } from '../service/app.ts'
 import { Companies } from '../service/companies.ts'
 import { ValidatorClient } from '../validation/client.ts'
+import { InUse, place, type Place } from './folder.ts'
 import { cleanUp, Updates, type Engine } from './update.ts'
 
 const ORIGIN = 'neu://app/'
 const arg = (name: string) => app.commandLine.getSwitchValue(name) || undefined
 // Eigener Datenordner, etwa auf einem verschlüsselten Laufwerk: Neu-Rechnung.exe --daten="E:\Rechnungen"
 const custom = arg('daten')
-if (custom) { mkdirSync(custom, { recursive: true }); app.setPath('userData', join(custom, 'Programm')) }
+/** Aus dem Microsoft Store. Dort kommen auch die Updates her. */
+const store = process.windowsStore === true
+// Läuft vor allem anderen, weil Chromium den Ordner beim Start liest.
+function locate(): Place {
+  if (custom) { mkdirSync(custom, { recursive: true }); const program = join(custom, 'Programm'); app.setPath('userData', program); return { program, data: custom, late: false } }
+  const old = app.getPath('userData')
+  if (process.platform !== 'win32') return { program: old, data: join(old, 'Daten'), late: false }
+  for (let left = 3; ; left--) {
+    try { const p = place({ home: app.getPath('home'), old, store }); if (p.program !== old) app.setPath('userData', p.program); return p }
+    catch (e) {
+      const busy = e instanceof InUse
+      dialog.showErrorBox('Neu-Rechnung', busy
+        ? 'Die bisherige Version von Neu-Rechnung ist noch geöffnet. Bitte schließen Sie sie und klicken Sie dann auf OK. Ihre Daten werden danach übernommen.\n\nNeu-Rechnung’un önceki sürümü hâlâ açık. Lütfen kapatın, sonra Tamam’a tıklayın. Verileriniz ardından aktarılır.\n\nThe previous version of Neu-Rechnung is still open. Please close it, then click OK. Your data is taken over afterwards.'
+        : `Ihre Daten ließen sich nicht übernehmen. Sie sind unverändert. / Verileriniz aktarılamadı, olduğu gibi duruyor. / Your data could not be taken over. It is unchanged.\n\n${old}\n\n${(e as Error).message}`)
+      if (!busy || !left) process.exit(1)
+    }
+  }
+}
+const folder = locate()
 // Nachgebaute TSE auf diesem Rechner, nur zum Testen. Ihre Belege tragen immer den Aufdruck „Testbeleg“.
 const tseUrl = /^http:\/\/127\.0\.0\.1:\d+$/.exec(arg('tse') ?? '')?.[0]
 // Nachgebaute Geräte auf diesem Rechner, nur zum Testen: --geraete=zvt:20007,epson:8009,sumup:5195
@@ -29,8 +48,8 @@ const updateUrl = custom && /^\d{1,5}$/.test(arg('update') ?? '') ? `http://127.
 app.commandLine.appendSwitch('lang', 'de')
 protocol.registerSchemesAsPrivileged([{ scheme: 'neu', privileges: { standard: true, secure: true, supportFetchAPI: true } }])
 
-const dataDir = custom ?? join(app.getPath('userData'), 'Daten')
-const here = import.meta.dirname, resources = app.isPackaged ? process.resourcesPath : join(here, '../../resources'), sefDir = app.isPackaged ? join(process.resourcesPath, 'sef') : join(here, '../../build/sef')
+const dataDir = folder.data
+const here = import.meta.dirname, resources = app.isPackaged ? process.resourcesPath : join(here, '../../resources')
 const log = (e: unknown) => {
   try {
     mkdirSync(dataDir, { recursive: true })
@@ -106,7 +125,7 @@ function updates(): Updates {
     if (name && base) cleanUp(join(base, name), app.getVersion())
   }, 15_000).unref()
   return new Updates({
-    mode: !app.isPackaged || !existsSync(config) ? 'none' : setup ? 'auto' : 'notify',
+    mode: store ? 'store' : !app.isPackaged || !existsSync(config) ? 'none' : setup ? 'auto' : 'notify',
     // Nach dem Neustart fehlt der eigene Datenordner. Dann startet lieber der Nutzer selbst.
     restart: !custom, version: app.getVersion(), file: join(app.getPath('userData'), 'update.json'), log,
     quit: () => app.quit(),
@@ -217,8 +236,9 @@ else {
   app.on('activate', () => { if (!win && service) open() })
   app.on('will-quit', () => { try { service?.close() } catch { /* schon geschlossen */ } service = undefined; try { updater?.finish() } catch (e) { log(e) } })
   void app.whenReady().then(() => {
-    app.setAppUserModelId('de.neurechnung.app')
-    const validator = new ValidatorClient(pathToFileURL(join(here, 'validator.mjs')), { rulesDir: join(resources, 'rules'), sefDir })
+    // Im Store vergibt Windows die Kennung selbst.
+    if (!store) app.setAppUserModelId('de.neurechnung.app')
+    const validator = new ValidatorClient(pathToFileURL(join(here, 'validator.mjs')), { rulesDir: join(resources, 'rules') })
     try {
       mkdirSync(dataDir, { recursive: true })
       host.updates = updater = updates()
@@ -235,6 +255,10 @@ else {
     menu(); lockDown(); serveUi(); bridge(); open()
     // Die Regeln laden erst, wenn das Fenster steht. So öffnet das Programm schneller.
     win!.once('show', () => setTimeout(() => { validator.start(); backup(); updater?.start(); setTimeout(cloud, 10_000) }, 400))
+    if (folder.late) win!.once('show', () => void dialog.showMessageBox(win!, { type: 'warning', title: 'Neu-Rechnung', message: L('Mit der bisherigen Version wurde weitergearbeitet', 'Önceki sürümle çalışmaya devam edilmiş', 'The previous version was still in use'), detail: L(
+      'Was dort nach dem Umzug eingegeben wurde, fehlt hier. Arbeiten Sie nur noch mit dieser Version, sonst entstehen doppelte Rechnungsnummern. Am besten deinstallieren Sie die bisherige Version in den Windows-Einstellungen.',
+      'Taşımadan sonra orada girilenler burada yok. Yalnızca bu sürümle çalışın, yoksa aynı fatura numarası iki kez verilir. En iyisi önceki sürümü Windows ayarlarından kaldırın.',
+      'What was entered there after the move is missing here. Please work with this version only, otherwise invoice numbers are used twice. It is best to uninstall the previous version in the Windows settings.') }))
     setInterval(() => { backup(); cloud() }, 3 * 3600_000).unref()
   })
 }

@@ -128,7 +128,7 @@ Weitere Programme wie Java, Docker oder eine Datenbank sind nicht nötig. Beim A
 
 **Updates kommen von selbst.** Das Programm sieht bei GitHub nach, lädt eine neue Version im Hintergrund und installiert sie, wenn Sie es beenden. Wer nicht warten will, klickt links unten auf „Jetzt neu starten“. Abschalten lässt sich das unter Einstellungen → Über. Unter macOS weist das Programm nur auf die neue Version hin, weil Apple für die Installation ein gekauftes Zertifikat verlangt.
 
-> Die Installationsdateien sind noch nicht mit einem gekauften Zertifikat signiert. Windows zeigt deshalb „Der Computer wurde durch Windows geschützt“ (Weitere Informationen → Trotzdem ausführen), macOS verlangt eine Freigabe unter Systemeinstellungen → Datenschutz & Sicherheit. Zu jeder Version liegt eine `SHA256SUMS.txt` bei, mit der sich die Datei vergleichen lässt.
+> Die Installationsdateien sind noch nicht mit einem gekauften Zertifikat signiert. Windows zeigt deshalb „Der Computer wurde durch Windows geschützt“ (Weitere Informationen → Trotzdem ausführen), macOS verlangt eine Freigabe unter Systemeinstellungen → Datenschutz & Sicherheit. Zu jeder Version liegt eine `SHA256SUMS.txt` bei, mit der sich die Datei vergleichen lässt. Für Windows bewerben wir uns um die kostenlose Signatur der [SignPath Foundation](https://signpath.org/). Wer die Dateien baut und freigibt, steht in der [Code signing policy](CODE_SIGNING_POLICY.md).
 
 ## Häufige Fragen
 
@@ -253,7 +253,7 @@ Fehler und Wünsche bitte als [Issue](../../issues), ohne echte Rechnungs- oder 
 
 ## Lizenz
 
-[Apache-2.0](LICENSE). Zum Prüfen nutzt das Programm SaxonJS von Saxonica, das kostenlos, aber nicht quelloffen ist. Alle Bestandteile Dritter stehen in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Wer das Programm weitergibt, behält die Datei [NOTICE](NOTICE) bei.
+[Apache-2.0](LICENSE). Auch alle Programmbibliotheken Dritter sind quelloffen. Sie stehen mit ihren Lizenzen in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Wer das Programm weitergibt, behält die Datei [NOTICE](NOTICE) bei.
 
 Amazon, DATEV, Epson, Fakturama, fiskaly, Gambio, Lexware, modified, osCommerce, PayPal, Rechly, sevdesk, Shopify, SumUp, xt:Commerce, ELSTER, ZUGFeRD und XRechnung sind Bezeichnungen ihrer jeweiligen Inhaber. Dieses Projekt ist mit ihnen nicht verbunden.
 

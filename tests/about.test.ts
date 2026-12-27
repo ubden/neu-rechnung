@@ -8,7 +8,7 @@ import { newApp } from './service-helpers.ts'
 const opened: string[] = [], app = newApp(), api = createApi(app, { openExternal: async (u: string) => { opened.push(u) } } as unknown as Host)
 test('Die angezeigte Version ist die des Pakets', () => { expect(VERSION).toBe(JSON.parse(readFileSync('package.json', 'utf8')).version); expect(app.state().version).toBe(VERSION) })
 test('Lizenztexte sind im Programm lesbar', () => {
-  expect(api.legal('licence')).toContain('Apache License'); expect(api.legal('parts')).toContain('SaxonJS')
+  expect(api.legal('licence')).toContain('Apache License'); expect(api.legal('parts')).toContain('@tradik/xslt3')
   for (const x of ['../package.json', 'constructor', '']) expect(() => api.legal(x as 'parts')).toThrow('not_found')
 })
 test('Webseite und E-Mail an den Support, sonst keine Adresse', async () => {

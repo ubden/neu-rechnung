@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Zweiter Schritt: das Setup, das die signierte Programmdatei schon enthält. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <pe-file path="Neu-Rechnung-Setup-${version}.exe" product-name="Neu-Rechnung" product-version="${version}">
+      <authenticode-sign hash-algorithm="sha256" description="Neu-Rechnung Setup" description-url="https://github.com/ubden/neu-rechnung" />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

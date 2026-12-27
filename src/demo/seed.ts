@@ -20,7 +20,7 @@ import { Validator } from '../validation/validator.ts'
 
 const [, , dir, root] = process.argv
 mkdirSync(join(dir, 'Beispiele'), { recursive: true })
-const v = new Validator(join(root, 'resources/rules'), join(root, 'build/sef')), b64 = (s: string) => Buffer.from(s).toString('base64')
+const v = new Validator(join(root, 'resources/rules')), b64 = (s: string) => Buffer.from(s).toString('base64')
 const app = new App({ dataDir: dir, fontsDir: join(root, 'resources/fonts'), validate: (b, n) => v.validate(b, n), secrets: { encrypt: async (s) => `demo:${b64(s)}`, decrypt: async (s) => Buffer.from(s.slice(5), 'base64').toString() } })
 const today = localToday(), ago = (n: number) => addDays(today, -n), save = (name: string, bytes: Uint8Array) => { writeFileSync(join(dir, 'Beispiele', name), bytes) }
 

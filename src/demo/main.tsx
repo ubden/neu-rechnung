@@ -9,7 +9,6 @@ import { SILENT } from './desktop.ts'
 import { page } from './page.ts'
 import { say, TOAST } from './texts.ts'
 import type { FromWorker, Reply, ToWorker } from './wire.ts'
-import checkerUrl from './checker.ts?worker&url'
 
 const base = new URL('./', location.href).href, wanted = new URLSearchParams(location.search).get('lang') ?? navigator.language.slice(0, 2)
 const lang = (['de', 'tr', 'en'].includes(wanted) ? wanted : 'de') as Lang, note = document.querySelector('.demo-wait p')
@@ -37,7 +36,7 @@ window.neu = {
 
 /** Startet den Dienst und die amtliche Prüfung, jeden in seinem eigenen Thread. */
 function begin(): Promise<void> {
-  const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }), checker = new Worker(`${base}checker.js`), line = new MessageChannel()
+  const worker = new Worker(new URL('./worker.ts', import.meta.url), { type: 'module' }), checker = new Worker(new URL('./checker.ts', import.meta.url), { type: 'module' }), line = new MessageChannel()
   tell = (m, move = []) => { worker.postMessage(m, move) }
   return new Promise((ok) => {
     worker.onmessage = async (e: MessageEvent<FromWorker>) => {
@@ -49,7 +48,7 @@ function begin(): Promise<void> {
     }
     worker.onerror = (e) => { failed(e.message) }
     tell({ start: { base, lang, checker: line.port1 } }, [line.port1])
-    checker.postMessage({ base, url: new URL(checkerUrl, import.meta.url).href, port: line.port2 }, [line.port2])
+    checker.postMessage({ base, port: line.port2 }, [line.port2])
   })
 }
 const ready = begin()

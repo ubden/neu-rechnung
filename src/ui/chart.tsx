@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { cx, fmtEur, fmtNum } from './ui.tsx'
 import { useT } from './i18n/index.ts'
 
+/** Hält den Hinweis auch beim ersten und letzten Monat in der Grafik. */
+const inside = (e: HTMLElement | null) => { if (!e) return; e.style.marginLeft = '0'; const r = e.getBoundingClientRect(), h = e.parentElement!.getBoundingClientRect(); e.style.marginLeft = `${Math.max(0, h.left - r.left) - Math.max(0, r.right - h.right)}px` }
 export interface Series { label: string; values: string[] }
 /** Säulen je Monat, eine oder zwei Reihen, mit Hinweis beim Zeigen und Umschaltung auf eine Tabelle. */
 export function MonthChart({ title, months, series, height = 330 }: { title: string; months: string[]; series: Series[]; height?: number }) {
@@ -22,6 +24,6 @@ export function MonthChart({ title, months, series, height = 330 }: { title: str
         <div className="chart"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={title}>
           {ticks.map((n) => <g key={n}><line className={n === 0 ? 'axis' : 'gridline'} x1={L} x2={W} y1={y(n)} y2={y(n)} /><text x={L - 8} y={y(n) + 4} textAnchor="end">{fmtNum(String(Math.round(n)), 0)}</text></g>)}
           {months.map((m, i) => { const x = L + i * cw; return <g key={m} className="col" tabIndex={0} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} aria-label={words(i)}><rect className="hit" x={x} y={0} width={cw} height={H - B} />{v.map((s, k) => s[i] !== 0 && <path key={series[k].label} className={cx('bar', two && `s${k + 1}`)} d={bar(s[i], x + (cw - all) / 2 + k * (bw + gap))} />)}<text x={x + cw / 2} y={H - 5} textAnchor="middle">{cw < 30 ? label(m).slice(0, 1) : label(m)}</text></g> })}
-        </svg>{hover !== null && <div className="tip" style={{ left: `${((L + (hover + .5) * cw) / W) * 100}%`, top: `${(Math.min(...v.map((s) => y(s[hover])), y(0)) / H) * 100 - 3}%` }}>{label(months[hover], true)}{series.map((s) => <b key={s.label}>{two && `${s.label}: `}{fmtEur(s.values[hover])}</b>)}</div>}</div></>}
+        </svg>{hover !== null && <div key={hover} className="tip" ref={inside} style={{ left: `${((L + (hover + .5) * cw) / W) * 100}%`, top: `${(Math.min(...v.map((s) => y(s[hover])), y(0)) / H) * 100 - 3}%` }}>{label(months[hover], true)}{series.map((s) => <b key={s.label}>{two && `${s.label}: `}{fmtEur(s.values[hover])}</b>)}</div>}</div></>}
   </section>
 }

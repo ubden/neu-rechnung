@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Vorlage für das Paket im Microsoft Store. scripts/store.mjs setzt die Angaben in doppelten Klammern ein. -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap rescap">
+  <Identity Name="{{name}}" Publisher="{{publisher}}" Version="{{version}}" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Neu-Rechnung</DisplayName>
+    <PublisherDisplayName>{{publisherName}}</PublisherDisplayName>
+    <Description>E-Rechnungen schreiben, prüfen und empfangen</Description>
+    <Logo>assets\StoreLogo.png</Logo>
+  </Properties>
+  <Resources>
+    <Resource Language="de-DE" />
+    <Resource Language="en-US" />
+    <Resource Language="tr-TR" />
+  </Resources>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Capabilities>
+    <!-- Braucht jedes klassische Windows-Programm. Weitere Rechte sind nicht nötig, die Rechnungen liegen außerhalb von AppData (src/main/folder.ts). -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+  <Applications>
+    <Application Id="NeuRechnung" Executable="Neu-Rechnung.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Neu-Rechnung" Description="E-Rechnungen schreiben, prüfen und empfangen" BackgroundColor="transparent"
+        Square150x150Logo="assets\Square150x150Logo.png" Square44x44Logo="assets\Square44x44Logo.png">
+        <uap:DefaultTile Wide310x150Logo="assets\Wide310x150Logo.png" Square71x71Logo="assets\Square71x71Logo.png" Square310x310Logo="assets\Square310x310Logo.png" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+</Package>

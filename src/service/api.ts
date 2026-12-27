@@ -20,6 +20,7 @@ import { createDunning, dunningFile, listDunnings, previewDunning, type DunningI
 import { archiveExport, datevExport } from './exports.ts'
 import { getIncoming, importFiles, incomingFile, listIncoming, setIncomingStatus } from './incoming.ts'
 import { checkImap, checkSmtp, fetchMail, mailDraft, mailSettings, saveMailSettings, sendDocument } from './mailer.ts'
+import { contactUse, deleteContact } from './contacts.ts'
 import { deleteRecurring, listRecurring, runRecurring, saveRecurring } from './recurring.ts'
 import type { ImportKind, Mapping } from '../core/csv.ts'
 import { importCsv, previewCsv } from './csvimport.ts'
@@ -94,7 +95,7 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     numberPeek: (series: keyof Prefs['numberFormats']) => { const p = app.peekNumber(series, localToday()); return { number: p.number, seq: p.seq } },
     numberSet: (series: keyof Prefs['numberFormats'], next: number) => app.setNextNumber(series, next),
 
-    contacts: () => app.listContacts(), contactSave: (c: Parameters<App['saveContact']>[0]) => app.saveContact(c), contactArchive: (id: number) => app.archiveContact(id),
+    contacts: () => app.listContacts(), contactSave: (c: Parameters<App['saveContact']>[0]) => app.saveContact(c), contactArchive: (id: number) => app.archiveContact(id), contactUse: (id: number) => contactUse(app, id), contactDelete: (id: number) => deleteContact(app, id),
     products: (): ProductRow[] => { const list = app.listProducts(); if (!app.prefs().modules.includes('stock')) return list; const h = onHand(app); return list.map((p) => (p.stock ? { ...p, onHand: h.get(p.id) ?? '0' } : p)) }, productSave: (p: Parameters<App['saveProduct']>[0]) => app.saveProduct(p), productArchive: (id: number) => app.archiveProduct(id),
     csvRead: (kind: ImportKind, bytes: Uint8Array, mapping?: Mapping) => previewCsv(app, kind, bytes, mapping), csvImport: (kind: ImportKind, bytes: Uint8Array, mapping: Mapping, update: boolean) => importCsv(app, kind, bytes, mapping, update),
 

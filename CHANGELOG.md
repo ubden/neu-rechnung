@@ -1,5 +1,31 @@
 # Änderungen / Yenilikler / Changes
 
+## Nächste Version
+
+**Deutsch**
+
+- **Kunden löschen:** Kunden ohne Belege lassen sich ganz löschen. Kunden mit Belegen verschwinden wie bisher nur aus der Liste, weil die Belege aufbewahrt werden müssen.
+- **Aufgeräumte Oberfläche:** Menüs und Vorschlagslisten werden nicht mehr abgeschnitten und liegen immer über allem anderen. Auch in kleinen Fenstern überlappt und verrutscht nichts mehr, Beträge und Belegnummern bleiben in einer Zeile.
+- **Meldungen** erscheinen auch über geöffneten Fenstern und verdecken keine Schaltflächen am unteren Rand.
+- **Amtliche Prüfung mit freier Software:** Die unveränderten Prüfregeln der KoSIT laufen jetzt in einem quelloffenen Rechenwerk. Lange Rechnungen sind deutlich schneller geprüft.
+- **Vorbereitet für den Microsoft Store:** Die Store-Version übernimmt beim ersten Start alle Daten der bisherigen Version. Danach arbeiten beide mit demselben Ordner, so wird keine Rechnungsnummer doppelt vergeben.
+
+**Türkçe**
+
+- **Müşteri silme:** belgesi olmayan müşteriler tamamen silinebilir. Belgesi olanlar, belgelerin saklanması gerektiği için eskisi gibi yalnızca listeden kalkar.
+- **Düzenli arayüz:** menüler ve öneri listeleri artık kesilmez, her zaman en üstte durur. Küçük pencerelerde de hiçbir şey üst üste binmez veya kaymaz; tutarlar ve belge numaraları tek satırda kalır.
+- **Bildirimler** açık pencerelerin de üstünde görünür ve alttaki düğmeleri örtmez.
+- **Resmi doğrulama tamamen özgür yazılımla:** KoSIT'in değiştirilmemiş kuralları artık açık kaynaklı bir motorda çalışır. Uzun faturalar belirgin şekilde daha hızlı doğrulanır.
+- **Microsoft Store için hazırlık:** Store sürümü ilk açılışta önceki sürümün bütün verilerini devralır. Bundan sonra ikisi de aynı klasörle çalışır, böylece hiçbir fatura numarası iki kez verilmez.
+
+**English**
+
+- **Delete customers:** customers without documents can be deleted completely. Customers with documents still only disappear from the list, because the documents have to be kept.
+- **Tidier interface:** menus and suggestion lists are no longer cut off and always stay on top. Nothing overlaps or slips in small windows either; amounts and document numbers stay on one line.
+- **Messages** also appear above open dialogs and do not cover the buttons at the bottom.
+- **Official validation with free software:** the unmodified KoSIT rules now run in an open-source engine. Long invoices are checked much faster.
+- **Ready for the Microsoft Store:** the Store version takes over all data of the previous version on the first start. From then on both work with the same folder, so no invoice number is used twice.
+
 ## 0.3.0 (2026-12-25)
 
 **Deutsch**

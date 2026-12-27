@@ -61,6 +61,11 @@ export const EN = {
   l_format: 'Format', l_rule: 'Business rules', l_content: 'Mandatory details', l_ok: 'fine', l_n: '{n} messages', l_skipped: 'not checked', profile: 'Profile', duration: 'Duration', rules_used: 'Rule version', official_text: 'Official text',
   // Stammdaten
   c_new: 'New customer', c_empty_t: 'No customers yet', c_empty_b: 'You can add customers here or while writing an invoice.', c_company: 'Company or name', c_person: 'Contact person', c_street: 'Street and number', c_street2: 'Address line 2', c_zip: 'Postcode', c_city: 'City', c_country: 'Country', c_vat: 'VAT ID (USt-IdNr.)', c_taxno: 'Tax number (Steuernummer)', c_email: 'E-mail', c_phone: 'Phone', c_no: 'Customer number', c_no_hint: 'Leave empty to assign automatically', c_leitweg: 'Leitweg-ID', c_leitweg_hint: 'Only for public authorities. It is stated on the order.', c_private: 'Private person', c_format: 'Preferred format', c_iban: 'IBAN', c_bic: 'BIC', c_register: 'Commercial register', c_archive: 'Remove from list',
+  c_del_t: 'Delete customer?', c_del_b: '“{n}” has no documents. All details will be deleted for good.', c_del_ok: 'Customer deleted', c_del_bak: 'Older backups still contain the details.',
+  c_keep_t: 'Remove customer from the list?', c_keep_b: 'There are documents for “{n}” that you have to keep. The customer therefore only disappears from the list. The documents stay as they are.',
+  c_open_t: 'Cannot be deleted yet', c_open_b: '“{n}” is still in use: {l}. Delete these first, then you can delete the customer too.', c_open_h: 'If you only remove the customer from the list, the details stay stored and can no longer be deleted afterwards.',
+  c_u_drafts: 'drafts', c_u_recurring: 'recurring invoices', c_u_times: 'times', c_u_measures: 'site measurements',
+ 
   p_new: 'New product or service', p_empty_t: 'No products or services yet', p_empty_b: 'Add what you bill often once, here.', p_price: 'Net price',
   // Offene Posten
   dun_t: 'Open items', dun_empty_t: 'Nothing open', dun_empty_b: 'All invoices are paid.', dun_create: 'Write reminder', dun_days: '{n} days overdue', dun_not_due: 'not due yet', dun_stage: 'Level', dl_1: 'Payment reminder', dl_2: 'First dunning letter', dl_3: 'Second dunning letter, final notice', dun_newdue: 'New deadline', dun_interest: 'Charge default interest', dun_interest_h: 'Base rate plus 9 percentage points, plus 5 for private persons (§ 288 BGB)', dun_base: 'Base rate in %', dun_base_h: 'The Bundesbank changes it on 1 January and 1 July.', dun_lookup: 'Look up the current rate', dun_fee: 'Reminder fee in €', dun_fee_h: 'Between businesses you may charge a flat fee of €40 (§ 288 (5) BGB).', dun_text: 'Your own text', dun_go: 'Create reminder', dun_list: 'Letters created', dun_one_partner: 'Please select invoices of one customer only.',
@@ -406,6 +411,7 @@ export const EN = {
   fi_new: 'New company',
   fi_back: 'Cancel and go back to {n}',
   e_bank_format: 'The file is not a readable bank statement. CAMT, MT940, CSV and Excel are possible.',
+  e_contact_used: 'This customer still has documents or open entries.',
   e_bank_used: '{d} transactions from it are matched. Remove those matches first.',
   e_bank_amount: 'The amounts do not fit the transaction.',
   e_entry_tax: 'The VAT does not fit the amount.',
@@ -1390,7 +1396,7 @@ export const EN = {
   ab_l_share: 'You may change it and pass it on. Keep the licence text and copyright notices, and mark your changes.',
   ab_l_liable: 'The program comes without warranty. Liability is excluded as far as the law allows.',
   ab_l_brand: 'The licence does not allow you to use the Ubden® trademark for your own products.',
-  ab_l_parts: 'Third-party components have their own licences. SaxonJS, which validates the invoices, is free but not open source.',
+  ab_l_parts: 'Third-party components are open source too. They have their own licences.',
   ab_l_text: 'This is only a summary. The licence text itself applies.',
   ab_read: 'Read the licence',
   ab_parts: 'Third-party components',
@@ -1398,6 +1404,7 @@ export const EN = {
   // Neue Versionen
   up_title: 'Updates',
   up_privacy: 'The program asks GitHub. None of your data is transferred.',
+  up_store: 'New versions arrive automatically through the Microsoft Store.',
   up_check: 'Check now',
   up_checking: 'Looking for a new version …',
   up_current: 'You have the latest version.',

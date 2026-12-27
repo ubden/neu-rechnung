@@ -18,6 +18,7 @@ npm start          # compiles the rules, builds and opens the app
 | `npm test` | all tests, about 20 seconds |
 | `npm run typecheck` | TypeScript check |
 | `npm run dist` | installer for the current system in `release/` |
+| `npm run store` | package for the Microsoft Store from `release/win-unpacked`, needs the Windows SDK |
 | `npm run notices` | rebuilds `THIRD_PARTY_NOTICES.md` after dependency changes |
 
 To open the app with a separate data folder: `npx electron . --daten=/path/to/folder`
@@ -58,7 +59,7 @@ To try the cash register without a contract, start the simulated TSE with `node 
 
 ## New official rules
 
-Put the new KoSIT release in its own folder under `resources/rules`, update the version in `scripts/build-rules.mjs` and `src/validation`, and run all tests. The build stops if the IBAN function that is replaced for SaxonJS has changed.
+Put the new KoSIT release in its own folder under `resources/rules`, update the version in `src/validation/label.ts`, and run all tests. The app runs the official files unchanged. `tests/rules.test.ts` compares our results with a second XSLT processor. New rules change these results, so compare them with the official [KoSIT validator](https://github.com/itplr-kosit/validator) before you update `tests/fixtures/rule-messages.json`.
 
 ## Releases
 

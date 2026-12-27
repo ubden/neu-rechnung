@@ -89,7 +89,7 @@ export interface Recurring { id: number; name: string; interval: 'monthly' | 'qu
 export interface CompanyInfo { id: string; name: string; active: boolean }
 /** Stand der Suche nach neuen Versionen, siehe main/update.ts */
 export interface UpdateState {
-  mode: 'auto' | 'notify' | 'none'; auto: boolean; /** Startet das Programm nach der Installation von selbst? */ restart: boolean; checked: string | null; /** Gerade aktualisiert, nur einmal gemeldet */ updated: boolean
+  mode: 'auto' | 'notify' | 'store' | 'none'; auto: boolean; /** Startet das Programm nach der Installation von selbst? */ restart: boolean; checked: string | null; /** Gerade aktualisiert, nur einmal gemeldet */ updated: boolean
   state: 'idle' | 'checking' | 'current' | 'available' | 'loading' | 'ready' | 'error'; version?: string; percent?: number; error?: 'update_offline' | 'update_damaged' | 'update_failed'
 }
 export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; /** Eigene Konten, das Standardkonto zuerst */ accounts: Account[]; /** Kassenbuch eingeschaltet und zuständig */ cashbook: boolean; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; /** Bestellungen aus Onlineshops, bei denen etwas zu tun ist */ shopOpen: number; /** Shop, dessen Zugang erneuert werden muss */ shopFault: ShopId | null; /** Shop, dessen Rechnungen nicht hinausgehen */ shopHold: ShopId | null; /** Umsatzsteuer-Voranmeldung: im Menü zu sehen und der nächste offene Zeitraum */ vat: { shown: boolean; due: VatDue | null }; timer: Timer | null; /** Kasse eingeschaltet: `setup` ohne TSE, `ready` betriebsbereit */ till: 'setup' | 'ready' | null; /** Angeschlossenes Kartengerät */ card: CardDevice['provider'] | null; companies: CompanyInfo[] }
@@ -116,6 +116,8 @@ export interface ShopSync { added: number; billed: number; errors: { shop: ShopI
 export interface OssRow { country: string; rate: string; net: string; tax: string; /** Früheres Quartal, das eine Erstattung berichtigt */ fixes: string | null }
 
 /** Laufende Zeitmessung. Sie steht in der Datenbank und übersteht einen Neustart. */
+/** Anzahl der Einträge, die noch auf einen Kunden verweisen */
+export interface ContactUse { final: number; drafts: number; recurring: number; times: number; measures: number }
 export interface Timer { contactId: number | null; customer: string; project: string; activity: string; productId: number | null; note: string; person: string; rate: string; billable: boolean; at: string }
 export interface TimeRow extends TimeEntry { state: 'open' | 'draft' | 'billed'; docId: number | null; number: string | null }
 export type TimeInput = Partial<Omit<TimeEntry, 'id'>> & { id?: number | null; minutes: number }

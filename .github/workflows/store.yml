@@ -1,0 +1,60 @@
+# Baut das Paket für den Microsoft Store und prüft es auf einem frischen Windows: Daten übernehmen, Rechnungen schreiben, deinstallieren, Daten noch da.
+# Eingereicht wird es von Hand im Partner Center. Das Paket bleibt ohne Signatur, die setzt Microsoft nach der Prüfung.
+name: Microsoft Store
+on:
+  push:
+    tags: ['v*']
+    branches: [main]
+    paths: [packaging/store/**, scripts/store*.mjs, src/main/**, electron-builder.yml, .github/workflows/store.yml]
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: 'store-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  store:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - run: npm run notices
+      - run: npx electron-builder --win --dir --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - run: node scripts/store.mjs
+      # Windows installiert nur signierte Pakete. Dieses Zertifikat gibt es nur auf diesem Rechner und nur für diesen Lauf.
+      - name: Kopie zum Testen signieren
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $publisher = ([xml](Get-Content release/store/AppxManifest.xml)).Package.Identity.Publisher
+          $cert = New-SelfSignedCertificate -Type Custom -Subject $publisher -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          Export-Certificate -Cert $cert -FilePath test.cer | Out-Null
+          Import-Certificate -FilePath test.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+          New-Item -ItemType Directory -Force test | Out-Null
+          Copy-Item release/Neu-Rechnung-Store-*.msix test/test.msix
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\signtool.exe" | Sort-Object FullName | Select-Object -Last 1
+          & $sdk.FullName sign /fd SHA256 /sha1 $cert.Thumbprint test\test.msix
+          if ($LASTEXITCODE) { exit 1 }
+          # Damit das Prüfskript den zweiten Startweg nutzen darf
+          reg add 'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' /v AllowDevelopmentWithoutDevLicense /t REG_DWORD /d 1 /f
+      - run: node scripts/store-check.mjs release/win-unpacked/Neu-Rechnung.exe test/test.msix bilder
+      # Dieselbe Prüfung macht Microsoft beim Einreichen.
+      - name: Windows App Certification Kit
+        shell: powershell
+        run: |
+          $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
+          if (-not (Test-Path $kit)) { Write-Output '::warning::Das App Certification Kit fehlt auf diesem Rechner.'; exit 0 }
+          & $kit reset | Out-Null
+          & $kit test -appxpackagepath (Resolve-Path test\test.msix) -reportoutputpath "$PWD\bilder\wack.xml"
+          $report = [xml](Get-Content bilder\wack.xml)
+          $report.REPORT.REQUIREMENTS.REQUIREMENT.TEST | ForEach-Object { '{0,-10} {1}' -f $_.RESULT.InnerText, $_.NAME }
+          Write-Output "Ergebnis: $($report.REPORT.OVERALL_RESULT)"
+          if ($report.REPORT.OVERALL_RESULT -ne 'PASS') { Write-Output "::warning::App Certification Kit: $($report.REPORT.OVERALL_RESULT)" }
+          exit 0
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: store-check, path: bilder, if-no-files-found: ignore, retention-days: 14 }
+      - uses: actions/upload-artifact@v7
+        with: { name: store-package, path: 'release/Neu-Rechnung-Store-*.msix', if-no-files-found: error }

@@ -1,13 +1,15 @@
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type RefObject } from 'react'
 import { Check, ChevronDown, CircleAlert, CircleCheck, LoaderCircle, X, type LucideIcon } from 'lucide-react'
-import { fmtDate, fmtEur, fmtNum } from '../core/format.ts'
+import { fmtDate, fmtEur as euro, fmtNum } from '../core/format.ts'
 import { plain } from '../core/calc.ts'
 import { BRAND } from '../core/about.ts'
 import { CallError, onChange } from './api.ts'
 import { isKey, useT } from './i18n/index.ts'
 
 export const cx = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(' ')
-export { fmtDate, fmtEur, fmtNum }
+/** Mit geschütztem Leerzeichen: Das €-Zeichen rutscht nie allein in die nächste Zeile. */
+export const fmtEur = (v: string): string => euro(v).replace(' ', '\u00a0')
+export { fmtDate, fmtNum }
 /** Erstattungen stehen im Beleg mit positivem Betrag, mindern in Listen aber die Summe. */
 export const listAmount = (d: { kind: string; gross: string }) => d.kind === 'delivery' ? '' : fmtEur(d.kind === 'credit_note' && !d.gross.startsWith('-') ? `-${d.gross}` : d.gross)
 
@@ -22,8 +24,25 @@ export function ToastHost({ children }: { children: ReactNode }) {
     set([{ id, text, bad }])
     setTimeout(() => set((l) => l.filter((t) => t.id !== id)), bad ? 9000 : 4500)
   }, [])
+  const box = useRef<HTMLDivElement>(null)
+  // Eine Meldung liegt über offenen Fenstern, verdeckt aber keine Schaltflächen am unteren Rand.
+  useLayoutEffect(() => {
+    const el = box.current!
+    if (!list.length) return
+    if (el.showPopover) {
+      if (el.matches(':popover-open')) el.hidePopover()
+      el.showPopover()
+      // Eine gerade aufgeklappte Liste bleibt über der Meldung.
+      const at = document.activeElement as HTMLElement | null
+      for (const f of document.querySelectorAll<HTMLElement>('.float:popover-open')) { const y = f.scrollTop; f.hidePopover(); f.showPopover(); f.scrollTop = y }
+      if (at !== document.activeElement) at?.focus()
+    }
+    el.style.bottom = ''
+    const r = el.getBoundingClientRect()
+    for (const b of document.querySelectorAll('dialog[open] footer, .ed-bar, .till-pay')) { const q = b.getBoundingClientRect(); if (q.width && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top) el.style.bottom = `${Math.max(20, window.innerHeight - q.top + 10)}px` }
+  }, [list])
   return <ToastCtx.Provider value={push}>{children}
-    <div className="toasts" role="status" aria-live="polite">{list.map((t) => <div key={t.id} className={cx('toast', t.bad && 'bad')}>{t.bad ? <CircleAlert size={18} /> : <CircleCheck size={18} />}<span>{t.text}</span><button className="icon-btn" onClick={() => set((l) => l.filter((x) => x.id !== t.id))} aria-label="×"><X size={15} /></button></div>)}</div>
+    <div ref={box} popover="manual" className="toasts" role="status" aria-live="polite">{list.map((t) => <div key={t.id} className={cx('toast', t.bad && 'bad')}>{t.bad ? <CircleAlert size={18} /> : <CircleCheck size={18} />}<span>{t.text}</span><button className="icon-btn" onClick={() => set((l) => l.filter((x) => x.id !== t.id))} aria-label="×"><X size={15} /></button></div>)}</div>
   </ToastCtx.Provider>
 }
 export function useToast() {
@@ -55,11 +74,51 @@ export function Button({ kind = 'plain', icon: Icon, busy, small, children, ...p
 export function IconButton({ icon: Icon, label, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: LucideIcon; label: string }) {
   return <button type="button" {...p} className={cx('icon-btn', p.className)} aria-label={label} title={label}><Icon size={17} aria-hidden /></button>
 }
-export function Menu({ label, icon: Icon, items, kind = 'plain', up }: { label: string; /** öffnet nach oben */ up?: boolean; icon?: LucideIcon; kind?: 'primary' | 'plain' | 'ghost'; items: { label: string; icon?: LucideIcon; onClick: () => void; danger?: boolean; disabled?: boolean }[] }) {
+/** Nächster Bereich, der rollt oder abschneidet */
+const frame = (e: Element): DOMRect => { for (let p = e.parentElement; p; p = p.parentElement) if (p.tagName === 'DIALOG' || getComputedStyle(p).overflowY !== 'visible') return p.getBoundingClientRect(); return document.documentElement.getBoundingClientRect() }
+/** Setzt eine Liste an ihr Feld: möglichst darunter und innerhalb der eigenen Spalte, sonst dorthin, wo Platz ist. */
+function place(el: HTMLElement): void {
+  const a = el.parentElement!.getBoundingClientRect(), f = frame(el.parentElement!), gap = 4, rim = 8, vw = document.documentElement.clientWidth, vh = window.innerHeight
+  el.style.minWidth = `min(max(var(--least, 0px), ${Math.round(a.width)}px), ${vw - 2 * rim}px)`; el.style.maxHeight = ''
+  const w = el.offsetWidth, h = el.offsetHeight, below = vh - a.bottom - gap - rim, above = a.top - gap - rim, up = h > below && above > below, room = Math.max(80, up ? above : below), H = Math.min(h, room)
+  el.style.maxHeight = `${room}px`
+  const fits = (x: number, l: number, r: number) => x >= l && x + w <= r, start = a.left, end = a.right - w
+  const x = [[start, f.left, f.right - rim], [end, f.left + rim, f.right], [start, rim, vw - rim], [end, rim, vw - rim]].find(([p, l, r]) => fits(p, l, r))?.[0] ?? Math.max(rim, Math.min(start, vw - rim - w))
+  el.style.left = `${Math.round(x)}px`; el.style.top = `${Math.round(up ? a.top - gap - H : a.bottom + gap)}px`
+  // Rollt das Feld aus dem Bild, verschwindet auch die Liste.
+  el.style.visibility = a.bottom < f.top || a.top > f.bottom ? 'hidden' : ''
+  const on = el.querySelector<HTMLElement>('.on')
+  if (on && el.scrollHeight > el.clientHeight) { if (on.offsetTop < el.scrollTop) el.scrollTop = on.offsetTop - 5; else if (on.offsetTop + on.offsetHeight > el.scrollTop + el.clientHeight) el.scrollTop = on.offsetTop + on.offsetHeight - el.clientHeight + 5 }
+}
+/** Hält eine aufgeklappte Liste über allem anderen. Kein Bereich schneidet sie ab, und sie ragt nicht aus dem Fenster. */
+export function useFloat<T extends HTMLElement>(): RefObject<T | null> {
+  const ref = useRef<T>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (el.showPopover && !el.matches(':popover-open')) el.showPopover()
+    place(el)
+  })
+  useEffect(() => {
+    const f = (e?: Event) => { const el = ref.current; if (el && e?.target !== el) place(el) }
+    document.addEventListener('scroll', f, true); window.addEventListener('resize', f)
+    return () => { document.removeEventListener('scroll', f, true); window.removeEventListener('resize', f) }
+  }, [])
+  return ref
+}
+function MenuList({ children }: { children: ReactNode }) { const ref = useFloat<HTMLDivElement>(); return <div ref={ref} popover="manual" className="float menu-list" role="menu">{children}</div> }
+/** Vorschläge unter einem Feld. Der Fokus bleibt im Feld, auch beim Ziehen am Rollbalken. */
+export function Options({ id, children }: { id: string; children: ReactNode }) { const ref = useFloat<HTMLUListElement>(); return <ul ref={ref} popover="manual" className="float combo-list" id={id} role="listbox" onMouseDown={(e) => e.preventDefault()}>{children}</ul> }
+
+export function Menu({ label, icon: Icon, items, kind = 'plain', small }: { label: string; small?: boolean; icon?: LucideIcon; kind?: 'primary' | 'plain' | 'ghost'; items: { label: string; icon?: LucideIcon; onClick: () => void; danger?: boolean; disabled?: boolean }[] }) {
   const [open, set] = useState(false), ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
-    const f = (e: Event) => { if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) set(false) }
+    const f = (e: Event) => {
+      if (!(e instanceof KeyboardEvent)) { if (!ref.current?.contains(e.target as Node)) set(false) }
+      // Esc schließt nur das Menü, nicht auch das Fenster darunter.
+      else if (e.key === 'Escape') { e.preventDefault(); set(false); ref.current?.querySelector('button')?.focus() } else if (e.key === 'Tab') set(false)
+    }
     document.addEventListener('mousedown', f); document.addEventListener('keydown', f)
     ref.current?.querySelector<HTMLButtonElement>('[role=menuitem]')?.focus()
     return () => { document.removeEventListener('mousedown', f); document.removeEventListener('keydown', f) }
@@ -70,9 +129,9 @@ export function Menu({ label, icon: Icon, items, kind = 'plain', up }: { label: 
     const l = [...ref.current!.querySelectorAll<HTMLButtonElement>('[role=menuitem]:not(:disabled)')], i = l.indexOf(document.activeElement as HTMLButtonElement)
     l[(i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length]?.focus()
   }
-  return <div className={cx('menu', up && 'up')} ref={ref} onKeyDown={move}>
-    <button type="button" className={cx('btn', kind)} aria-haspopup="menu" aria-expanded={open} onClick={() => set(!open)}>{Icon && <Icon size={17} aria-hidden />}<span>{label}</span><ChevronDown size={15} aria-hidden /></button>
-    {open && <div className="menu-list" role="menu">{items.map((i) => <button key={i.label} type="button" role="menuitem" disabled={i.disabled} className={cx(i.danger && 'danger')} onClick={() => { set(false); i.onClick() }}>{i.icon && <i.icon size={16} aria-hidden />}{i.label}</button>)}</div>}
+  return <div className="menu" ref={ref} onKeyDown={move}>
+    <button type="button" className={cx('btn', kind, small && 'small')} aria-haspopup="menu" aria-expanded={open} onClick={() => set(!open)}>{Icon && <Icon size={17} aria-hidden />}<span>{label}</span><ChevronDown size={15} aria-hidden /></button>
+    {open && <MenuList>{items.map((i) => <button key={i.label} type="button" role="menuitem" disabled={i.disabled} className={cx(i.danger && 'danger')} onClick={() => { set(false); i.onClick() }}>{i.icon && <i.icon size={16} aria-hidden />}{i.label}</button>)}</MenuList>}
   </div>
 }
 
@@ -82,6 +141,7 @@ export function Field({ label, error, warn, hint, children, optional, className 
   return <div className={cx('field', error && 'has-error', className)}>
     <label htmlFor={id}>{label}{optional && <em>{t('optional')}</em>}</label>{children(id, !!error)}
     {error ? <p className="msg err">{error}</p> : warn ? <p className="msg warn">{warn}</p> : hint ? <p className="msg">{hint}</p> : null}
+    {(error || warn) && hint && typeof hint === 'object' && <p className="msg">{hint}</p>}
   </div>
 }
 type InProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> & { value?: string; onChange: (v: string) => void }
@@ -123,11 +183,11 @@ export function Combo<T>({ value, onText, options, onPick, onCreate, placeholder
   return <div className="combo">
     <input id={id} className={cx('input', bad && 'bad')} role="combobox" aria-expanded={open && n > 0} aria-controls={list} aria-autocomplete="list" aria-label={al} autoComplete="off" autoFocus={autoFocus} placeholder={placeholder} value={text}
       onChange={(e) => { setQ(e.target.value); onText?.(e.target.value); setOpen(true); setI(0) }} onFocus={() => setOpen(true)} onBlur={() => { setTimeout(() => { setOpen(false); setQ(null) }, 120) }}
-      onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setI((i + 1) % Math.max(1, n)) } else if (e.key === 'ArrowUp') { e.preventDefault(); setI((i - 1 + n) % Math.max(1, n)) } else if (e.key === 'Enter' && open && n && (s || onCreate)) { e.preventDefault(); pick(i) } else if (e.key === 'Escape') { setOpen(false) } }} />
-    {open && n > 0 && <ul className="combo-list" id={list} role="listbox">
+      onKeyDown={(e) => { if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setI((i + 1) % Math.max(1, n)) } else if (e.key === 'ArrowUp') { e.preventDefault(); setI((i - 1 + n) % Math.max(1, n)) } else if (e.key === 'Enter' && open && n && (s || onCreate)) { e.preventDefault(); pick(i) } else if (e.key === 'Escape' && open && n) { e.preventDefault(); setOpen(false) } }} />
+    {open && n > 0 && <Options id={list}>
       {hits.map((o, k) => <li key={o.key} role="option" aria-selected={k === i} className={cx(k === i && 'on')} onMouseDown={(e) => { e.preventDefault(); pick(k) }} onMouseEnter={() => setI(k)}><span><b>{o.label}</b>{o.sub && <small>{o.sub}</small>}</span>{o.right && <span className="num">{o.right}</span>}</li>)}
       {create && <li role="option" aria-selected={i === hits.length} className={cx('create', i === hits.length && 'on')} onMouseDown={(e) => { e.preventDefault(); pick(hits.length) }} onMouseEnter={() => setI(hits.length)}>+ {t('ed_new_named', { n: text.trim() })}</li>}
-    </ul>}
+    </Options>}
   </div>
 }
 

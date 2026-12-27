@@ -2,13 +2,13 @@
 
 [Deutsch](PRIVACY.md) · **English** · [Türkçe](PRIVACY.tr.md)
 
-As of 27 December 2026, valid for Neu-Rechnung from version 0.3.0. If the versions differ, the German one applies.
+As of 28 December 2026, valid for Neu-Rechnung from version 0.3.0. If the versions differ, the German one applies.
 
 ## In short
 
 - **Your data stays on your computer.** Ubden, the publisher, receives none of it and cannot see it.
 - There is no user account, no telemetry, no advertising, and no data is sold or passed on.
-- On its own, the app only asks GitHub for a new version. You can switch that off.
+- On its own, the app only asks GitHub for a new version. You can switch that off. The Microsoft Store version does not ask there, Windows brings its updates.
 - Every other connection exists only once you set it up, and you can disconnect it at any time.
 
 ## Who is responsible
@@ -41,9 +41,11 @@ Which of this data exists depends on the modules you use.
 | System | Folder |
 |---|---|
 | Windows | `%APPDATA%\Neu-Rechnung\Daten` |
+| Windows, Microsoft Store version | `%USERPROFILE%\Neu-Rechnung\Daten` |
 | macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
 | Linux | `~/.config/Neu-Rechnung/Daten` |
 
+- If you used the app without the Store before, the Store version copies your data to its folder on the first start. From then on both versions work with this folder. The previous one stays as a copy until you delete it.
 - The operating system encrypts passwords and keys. They work on this computer only.
 - **The database itself is not encrypted.** Anyone who can open your user account can read it. Switch on disk encryption, for example BitLocker, FileVault or LUKS.
 - Connections to the internet are always encrypted, and the certificate of the other side is checked.
@@ -56,7 +58,9 @@ Without any action from you:
 
 | Connection | What is transferred | Switch off |
 |---|---|---|
-| **Update check** at GitHub, shortly after the start and then twice a day | No identifier and none of your data. Like any website, GitHub sees your IP address. The app downloads a new version from there; on macOS it only tells you about it. | Settings → About |
+| **Update check** at GitHub, shortly after the start and then twice a day | No identifier and none of your data. Like any website, GitHub sees your IP address. The app downloads a new version from there; on macOS it only tells you about it. The Microsoft Store version does not make this connection. | Settings → About |
+
+For the Microsoft Store, Microsoft’s own privacy statement applies to downloading and updating. Microsoft shows us aggregated figures about it, such as installations and crashes. Your invoices and customers are not among them.
 
 Only if you set it up or trigger it:
 
@@ -78,11 +82,11 @@ The app sends nothing to the tax office, DATEV or banks. It creates files that y
 
 - **Finalised documents, payments and received invoices cannot be deleted in the app.** German law requires invoices to be kept for eight years ([§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)), books and records for ten ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html)). The app does not delete anything by itself afterwards.
 - You can delete drafts, times and measurements that have not been billed, and bank statements that have not been matched. When times and measurements are deleted, the old content stays in the log.
-- **Customers you remove from the list** stay in the database. If you really need to get rid of the details of a customer without documents, overwrite them first, save, and then remove the customer.
+- **Customers without documents** can be deleted with “Delete” in the customer's window. Only the internal number stays in the log. If the customer still has drafts, recurring invoices, times or site measurements, delete those first. **Customers with documents** only disappear from the list, and their details stay stored. Version 0.3.0 cannot delete customers yet: there, overwrite the details, save, and then remove the customer from the list.
 - For skipped and cancelled shop orders, the app removes name, address, e-mail and phone after 30 days. If you disconnect the shop, all orders without a document disappear at once.
 - If a new version converts the database, the old state stays in the folder `Vor dem Update` for 30 days.
 - The backup folder keeps the last 14 copies. The cloud keeps the five newest, plus one per day for 14 days and one per month for twelve months. What you delete in the app remains in the backups for that long. When you restore a backup, the app puts the previous state into the folder `backups`. That copy stays until you delete it.
-- **Uninstalling does not delete your data.** To remove everything, delete the folder `Neu-Rechnung` from the table above afterwards, along with your backups and the files at your cloud provider. Mind the retention periods first.
+- **Uninstalling does not delete your data.** To remove everything, delete the folder `Neu-Rechnung` from the table above afterwards (both, if you moved from the previous version to the Store), along with your backups and the files at your cloud provider. Mind the retention periods first.
 
 ## Rights of the people concerned
 

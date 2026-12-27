@@ -8,8 +8,8 @@ export class ValidatorClient {
   private next = 1
   private pending = new Map<number, { ok: (r: ValidationResult) => void; bad: (e: Error) => void; timer: NodeJS.Timeout }>()
   private file: URL
-  private dirs: { rulesDir: string; sefDir: string }
-  constructor(file: URL, dirs: { rulesDir: string; sefDir: string }) { this.file = file; this.dirs = dirs }
+  private dirs: { rulesDir: string }
+  constructor(file: URL, dirs: { rulesDir: string }) { this.file = file; this.dirs = dirs }
 
   start(): Worker {
     if (this.worker) return this.worker

@@ -11,7 +11,7 @@ import { ValidatorClient } from '../validation/client.ts'
 const root = resolve(import.meta.dirname, '../..'), data = resolve(process.env.NR_DATA ?? join(root, '.dev-data')), port = Number(process.env.PORT ?? 5187)
 const out = join(data, 'downloads'), picks = join(data, 'pick')
 for (const d of [out, picks]) mkdirSync(d, { recursive: true })
-const validator = new ValidatorClient(pathToFileURL(join(root, 'src/validation/worker.ts')), { rulesDir: join(root, 'resources/rules'), sefDir: join(root, 'build/sef') })
+const validator = new ValidatorClient(pathToFileURL(join(root, 'src/validation/worker.ts')), { rulesDir: join(root, 'resources/rules') })
 validator.start()
 const options = {
   dataDir: data, fontsDir: join(root, 'resources/fonts'), validate: (b: Uint8Array, n?: string) => validator.validate(b, n),

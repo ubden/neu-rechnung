@@ -66,3 +66,4 @@ test('das Protokoll nennt jede eingesetzte Version einmal', () => {
   a.setSetting('version', '0.1.9'); a.close(); a = open(); a.close(); a = open(); expect(log(a)).toEqual([{ from: null, to: VERSION }, { from: '0.1.9', to: VERSION }]); expect(a.db.verify().ok).toBe(true); a.close()
 })
 test('die Hinweise zur Version sind geschrieben', () => { expect(readFileSync('CHANGELOG.md', 'utf8')).toMatch(new RegExp(`^## ${VERSION.replaceAll('.', '\\.')} \\(\\d{4}-\\d\\d-\\d\\d\\)$`, 'm')) })
+test('Die Version aus dem Microsoft Store sucht nicht bei GitHub', async () => { const { u, fake } = make({ mode: 'store' }); u.start(0); await new Promise((r) => setTimeout(r, 10)); expect(await u.check()).toMatchObject({ mode: 'store', state: 'idle', checked: null }); await u.load(); u.setAuto(true); expect(fake.calls).toEqual([]) })

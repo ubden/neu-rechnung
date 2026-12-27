@@ -1,7 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads'
 import { Validator } from './validator.ts'
 
-const v = new Validator(workerData.rulesDir as string, workerData.sefDir as string)
+const v = new Validator(workerData.rulesDir as string)
 v.warmUp()
 parentPort!.postMessage({ ready: true })
 parentPort!.on('message', async (m: { id: number; bytes: Uint8Array; name?: string }) => {

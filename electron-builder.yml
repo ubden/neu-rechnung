@@ -19,7 +19,6 @@ files:
   - '!node_modules/{koffi,@koromix}/**/*.{cc,hh,S,asm,inc,def,lib}'
 extraResources:
   - { from: resources, to: '.', filter: ['fonts/**', 'rules/**', 'icon.png'] }
-  - { from: build/sef, to: sef }
   - { from: LICENSE, to: LICENSE.txt }
   - { from: NOTICE, to: NOTICE.txt }
   - { from: THIRD_PARTY_NOTICES.md, to: THIRD_PARTY_NOTICES.txt }

@@ -127,7 +127,7 @@ Java, Docker veya ayrı bir veritabanı kurmanız gerekmez. Güncellemede ve kal
 
 **Güncellemeler kendiliğinden gelir.** Program GitHub’a bakar, yeni sürümü arka planda indirir ve siz programdan çıkınca kurar. Beklemek istemezseniz sol alttaki “Şimdi yeniden başlat” düğmesine basın. Ayarlar → Hakkında bölümünden kapatabilirsiniz. macOS’ta program yalnızca yeni sürümü haber verir, çünkü Apple kendi kendine kurulum için satın alınmış bir sertifika ister.
 
-> Kurulum dosyaları henüz satın alınmış bir sertifikayla imzalı değil. Bu yüzden Windows "Bilgisayarınız Windows tarafından korundu" uyarısı verir (Ek bilgi → Yine de çalıştır). macOS'ta Sistem Ayarları → Gizlilik ve Güvenlik bölümünden izin vermeniz gerekir. Her sürümde, indirdiğiniz dosyayı karşılaştırabileceğiniz bir `SHA256SUMS.txt` bulunur.
+> Kurulum dosyaları henüz satın alınmış bir sertifikayla imzalı değil. Bu yüzden Windows "Bilgisayarınız Windows tarafından korundu" uyarısı verir (Ek bilgi → Yine de çalıştır). macOS'ta Sistem Ayarları → Gizlilik ve Güvenlik bölümünden izin vermeniz gerekir. Her sürümde, indirdiğiniz dosyayı karşılaştırabileceğiniz bir `SHA256SUMS.txt` bulunur. Windows için [SignPath Foundation](https://signpath.org/)'ın ücretsiz imzasına başvuruyoruz. Dosyaları kimin derleyip onayladığı [Code signing policy](CODE_SIGNING_POLICY.md) sayfasında yazar.
 
 ## Sık sorulan sorular
 
@@ -252,7 +252,7 @@ Hata ve istekleri [Issue](../../issues) olarak yazın; gerçek fatura veya müş
 
 ## Lisans
 
-[Apache-2.0](LICENSE). Doğrulama için Saxonica'nın SaxonJS yazılımı kullanılır; ücretsizdir ama açık kaynak değildir. Üçüncü taraf bileşenlerin tamamı [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) dosyasında. Programı dağıtanlar [NOTICE](NOTICE) dosyasını korur.
+[Apache-2.0](LICENSE). Kullanılan üçüncü taraf kitaplıkların hepsi de açık kaynaktır. Lisanslarıyla birlikte [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) dosyasında yazar. Programı dağıtanlar [NOTICE](NOTICE) dosyasını korur.
 
 Amazon, DATEV, Epson, Fakturama, fiskaly, Gambio, Lexware, modified, osCommerce, PayPal, Rechly, sevdesk, Shopify, SumUp, xt:Commerce, ELSTER, ZUGFeRD ve XRechnung adları kendi sahiplerine aittir. Bu projenin onlarla bağlantısı yoktur.
 

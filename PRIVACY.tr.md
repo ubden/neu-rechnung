@@ -2,13 +2,13 @@
 
 [Deutsch](PRIVACY.md) · [English](PRIVACY.en.md) · **Türkçe**
 
-27 Aralık 2026 tarihlidir, Neu-Rechnung 0.3.0 ve sonrası için geçerlidir. Metinler arasında fark olursa Almancası geçerlidir.
+28 Aralık 2026 tarihlidir, Neu-Rechnung 0.3.0 ve sonrası için geçerlidir. Metinler arasında fark olursa Almancası geçerlidir.
 
 ## Kısaca
 
 - **Verileriniz kendi bilgisayarınızda kalır.** Yapımcı Ubden bu verileri almaz ve göremez.
 - Kullanıcı hesabı, kullanım takibi ve reklam yoktur. Veriler satılmaz, kimseye aktarılmaz.
-- Program kendiliğinden yalnızca GitHub'a yeni sürüm olup olmadığını sorar. Bunu kapatabilirsiniz.
+- Program kendiliğinden yalnızca GitHub'a yeni sürüm olup olmadığını sorar. Bunu kapatabilirsiniz. Microsoft Store sürümü oraya sormaz, güncellemelerini Windows getirir.
 - Diğer bütün bağlantılar ancak siz kurarsanız oluşur ve istediğiniz zaman kesilir.
 
 ## Kim sorumlu
@@ -41,9 +41,11 @@ Bu verilerden hangilerinin oluşacağı kullandığınız modüllere bağlıdır
 | Sistem | Klasör |
 |---|---|
 | Windows | `%APPDATA%\Neu-Rechnung\Daten` |
+| Windows, Microsoft Store sürümü | `%USERPROFILE%\Neu-Rechnung\Daten` |
 | macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
 | Linux | `~/.config/Neu-Rechnung/Daten` |
 
+- Programı daha önce Store dışından kullandıysanız Store sürümü ilk açılışta verilerinizi kendi klasörüne kopyalar. Bundan sonra iki sürüm de bu klasörle çalışır. Önceki klasör, siz silene kadar kopya olarak kalır.
 - Parolaları ve anahtarları işletim sistemi şifreler. Yalnızca bu bilgisayarda geçerlidirler.
 - **Veritabanının kendisi şifreli değildir.** Bilgisayardaki kullanıcı hesabınızı açabilen herkes okuyabilir. Bu yüzden BitLocker, FileVault veya LUKS gibi bir disk şifrelemesi açın.
 - İnternet bağlantıları her zaman şifrelidir ve karşı tarafın sertifikası denetlenir.
@@ -56,7 +58,9 @@ Siz bir şey yapmadan:
 
 | Bağlantı | Ne aktarılır | Kapatma |
 |---|---|---|
-| GitHub'da **güncelleme sorgusu**, açılıştan kısa süre sonra ve ardından günde iki kez | Kimlik bilgisi veya veriniz gitmez. GitHub, her web sitesi gibi IP adresinizi görür. Program yeni sürümü oradan indirir, macOS'ta yalnızca haber verir. | Ayarlar → Hakkında |
+| GitHub'da **güncelleme sorgusu**, açılıştan kısa süre sonra ve ardından günde iki kez | Kimlik bilgisi veya veriniz gitmez. GitHub, her web sitesi gibi IP adresinizi görür. Program yeni sürümü oradan indirir, macOS'ta yalnızca haber verir. Microsoft Store sürümü bu bağlantıyı kurmaz. | Ayarlar → Hakkında |
+
+Microsoft Store'da indirme ve güncelleme için Microsoft'un gizlilik bildirimi geçerlidir. Microsoft bize bununla ilgili toplu rakamlar gösterir, örneğin kurulum ve çökme sayıları. Faturalarınız ve müşterileriniz bunların arasında yoktur.
 
 Yalnızca siz kurar veya başlatırsanız:
 
@@ -78,11 +82,11 @@ Program vergi dairesine, DATEV'e ve bankalara hiçbir şey göndermez. Sizin ile
 
 - **Kesilen belgeler, ödemeler ve gelen faturalar programda silinemez.** Alman yasalarına göre faturalar sekiz yıl ([§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)), defterler ve kayıtlar on yıl ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html)) saklanır. Süre dolunca program kendiliğinden bir şey silmez.
 - Taslakları, faturalanmamış süre ve ölçümleri ve eşleştirilmemiş hesap özetlerini silebilirsiniz. Süre ve ölçüm silindiğinde eski içerik değişiklik kaydında kalır.
-- **Listeden kaldırdığınız müşteriler** veritabanında kalır. Belgesi olmayan bir müşterinin bilgilerini gerçekten yok etmeniz gerekiyorsa önce bilgilerin üzerine yazıp kaydedin, sonra müşteriyi kaldırın.
+- **Belgesi olmayan müşterileri** müşteri penceresindeki “Sil” düğmesiyle silersiniz. Değişiklik kaydında yalnızca iç numara kalır. Müşteriye bağlı taslak, tekrarlayan fatura, çalışma süresi veya metraj varsa önce onları silin. **Belgesi olan müşteriler** yalnızca listeden kalkar, bilgileri saklanmaya devam eder. 0.3.0 sürümünde silme henüz yoktur: orada bilgilerin üzerine yazıp kaydedin, sonra müşteriyi listeden kaldırın.
 - Atlanan ve iptal edilen mağaza siparişlerinde ad, adres, e-posta ve telefon 30 gün sonra silinir. Mağaza bağlantısını keserseniz belgesi olmayan bütün siparişler hemen silinir.
 - Yeni sürüm veritabanını dönüştürürse eski hâli 30 gün `Vor dem Update` klasöründe kalır.
 - Yedek klasöründe son 14 kopya durur. Bulutta en yeni beş yedek, ayrıca 14 gün boyunca günde bir ve on iki ay boyunca ayda bir yedek kalır. Programda sildiğiniz veriler bu süre boyunca yedeklerde bulunur. Bir yedeği geri yüklediğinizde program önceki durumu `backups` klasörüne koyar. Bu kopya siz silene kadar kalır.
-- **Programı kaldırmak verilerinizi silmez.** Her şeyi silmek için programı kaldırdıktan sonra yukarıdaki tabloda geçen `Neu-Rechnung` klasörünü, yedeklerinizi ve bulut sağlayıcınızdaki dosyaları silin. Önce saklama sürelerini düşünün.
+- **Programı kaldırmak verilerinizi silmez.** Her şeyi silmek için programı kaldırdıktan sonra yukarıdaki tabloda geçen `Neu-Rechnung` klasörünü (önceki sürümden Store'a geçtiyseniz ikisini de), yedeklerinizi ve bulut sağlayıcınızdaki dosyaları silin. Önce saklama sürelerini düşünün.
 
 ## Verisi saklanan kişilerin hakları
 

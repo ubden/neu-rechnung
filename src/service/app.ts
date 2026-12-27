@@ -155,7 +155,7 @@ export class App {
   saveContactRow(c: Omit<Contact, 'id'> & { id?: number }): Contact {
     if (!c.name?.trim()) throw new AppError('required', 'name')
     const { id: old, ...data } = c, now = new Date().toISOString()
-    const id = old ?? this.db.run('INSERT INTO contacts (name, data, updated_at) VALUES (?, ?, ?)', data.name, '{}', now)
+    const id = old ?? this.db.run('INSERT INTO contacts (id, name, data, updated_at) VALUES (max((SELECT coalesce(max(id), 0) FROM contacts), ?) + 1, ?, ?, ?)', this.setting<number>('contactSeq') ?? 0, data.name, '{}', now)
     // Übernommene Kundennummern können in denselben Bereich fallen, daher die nächste freie Nummer.
     const taken = (n: number) => !!this.db.get("SELECT 1 FROM contacts WHERE id <> ? AND json_extract(data, '$.customerNo') = ?", id, String(n))
     if (!data.customerNo) { let n = 10000 + id; while (taken(n)) n++; data.customerNo = String(n) }

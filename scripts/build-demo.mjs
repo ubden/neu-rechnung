@@ -28,11 +28,8 @@ pack('data.zip', [['neu-rechnung.db', readFileSync(join(work, 'paket.db'))]])
 cpSync(join(work, 'Beispiele'), join(out, 'samples'), { recursive: true })
 rmSync(work, { recursive: true, force: true })
 
-pack('rules.zip', [...files('resources/rules').filter(([n]) => n.endsWith('.xsd')).map(([n, b]) => [`rules/${n}`, b]), ...files('build/sef').map(([n, b]) => [`sef/${n}`, b])])
+pack('rules.zip', files('resources/rules').map(([n, b]) => [`rules/${n}`, b]))
 pack('fonts.zip', files('resources/fonts').filter(([n]) => n.endsWith('.ttf')))
-// SaxonJS darf nur unverändert weitergegeben werden. Sein Lizenztext steht in THIRD_PARTY_NOTICES.txt.
-copyFileSync(join(root, 'node_modules/saxon-js/SaxonJS2N.js'), join(out, 'SaxonJS2N.js'))
-copyFileSync(join(root, 'src/demo/static/checker.js'), join(out, 'checker.js'))
 copyFileSync(join(root, 'resources/icon.png'), join(out, 'icon.png'))
 copyFileSync(join(root, 'LICENSE'), join(out, 'LICENSE.txt'))
 if (spawnSync(process.execPath, ['scripts/notices.mjs', join(out, 'THIRD_PARTY_NOTICES.txt'), '@noble/hashes', '@sqlite.org/sqlite-wasm', 'buffer', 'fflate'], { stdio: 'inherit', cwd: root }).status) process.exit(1)
