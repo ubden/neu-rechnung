@@ -9,5 +9,5 @@ body { display: flex; flex-direction: column; } #demo { flex: none; } #root { fl
 .demo-wait { display: grid; place-content: center; justify-items: center; gap: 14px; height: 100%; padding: 24px; text-align: center; color: var(--muted); } .demo-wait p { max-width: 46ch; }
 /* Solange der Hinweis offen ist, sagt die Meldung am Rand nur dasselbe noch einmal. */
 :root:has(.modal[open]) .toasts { visibility: hidden; }
-@container (max-width: 460px) { .ms-open { grid-template-columns: 52px minmax(0, 44px) max-content minmax(0, 1fr) max-content minmax(0, 1fr) 32px; padding-left: 0; justify-content: stretch; } .ms-name { flex-wrap: wrap; } }
+@container (max-width: 460px) { .ms-open { grid-template-columns: 52px minmax(0, 44px) max-content minmax(0, 1fr) max-content minmax(0, 1fr) 32px; padding-left: 0; justify-content: stretch; } .ms-name, .ms-rule, .line-foot { flex-wrap: wrap; } .ms-rule .input { flex: 1 1 150px; min-width: 0; } }
 @media (max-width: 760px) { .modal footer { flex-wrap: wrap; } .demo-bar { flex-wrap: wrap; padding: 6px 10px; } .demo-bar p { order: 1; flex: 1 1 170px; font-size: 12px; } .demo-lang { margin-left: auto; } .demo-lang button { min-height: 32px; } .demo-bar nav { order: 2; flex: none; font-size: 12px; } }
