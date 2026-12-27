@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'none'" />
+    <title>Neu-Rechnung Demo: E-Rechnungen im Browser ausprobieren</title>
+    <meta name="description" content="Neu-Rechnung ohne Anmeldung ausprobieren: XRechnung und ZUGFeRD schreiben und amtlich prüfen, Angebote, Mahnungen, Bank, Kassenbuch und Umsatzsteuer-Voranmeldung. Mit erfundenen Daten, alles bleibt im Browser." />
+    <meta property="og:title" content="Neu-Rechnung Demo: E-Rechnungen im Browser ausprobieren" />
+    <meta property="og:description" content="Kostenloses, quelloffenes Rechnungsprogramm für Deutschland. Ohne Anmeldung ausprobieren, alles bleibt im Browser." />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="./icon.png" />
+  </head>
+  <body>
+    <div id="demo"></div>
+    <div id="root">
+      <div class="demo-wait"><img src="./icon.png" width="56" height="56" alt="" /><p>Die Demo wird geladen …</p></div>
+    </div>
+    <noscript>Diese Demo braucht JavaScript. Das Programm selbst gibt es unter https://github.com/ubden/neu-rechnung/releases/latest</noscript>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

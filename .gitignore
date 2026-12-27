@@ -2,6 +2,8 @@ node_modules/
 dist/
 build/sef/
 build/xsl/
+build/demo/
+dist-demo/
 release/
 .dev-data/
 *.log
