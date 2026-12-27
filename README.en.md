@@ -12,6 +12,10 @@
 
 For Windows, macOS and Linux. The app starts in German; you choose English in the settings. More pictures and the three steps are on the [product page](https://www.ubden.com/services/software-development/products/neu-rechnung).
 
+### [Try the demo in your browser](https://ubden.github.io/neu-rechnung/?lang=en)
+
+Nothing to install, no sign-up, with a made-up company. What you enter stays in the browser and is gone once you close the tab.
+
 [Why](#what-makes-neu-rechnung-different) · [Comparison](#how-it-compares) · [Features](#features) · [Install](#install) · [Questions](#frequently-asked-questions) · [Limits](#limits)
 
 > **E-invoicing is mandatory in Germany:** businesses have had to be able to receive e-invoices since 1 January 2025. For invoices issued to other businesses in Germany, the transition period ends on 31 December 2026, or on 31 December 2027 if last year's turnover was no more than €800,000 ([section 27 (38) UStG, in German](https://www.gesetze-im-internet.de/ustg_1980/__27.html)). Small businesses under section 19 (Kleinunternehmer) may keep issuing other kinds of invoices, but they must be able to receive e-invoices too.

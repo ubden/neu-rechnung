@@ -12,6 +12,10 @@
 
 Windows, macOS ve Linux için. Program Almanca açılır, Türkçeyi ayarlardan seçersiniz. Diğer görseller ve üç adımlık kullanım [ürün sayfasında](https://www.ubden.com/services/software-development/products/neu-rechnung?lang=tr).
 
+### [Demoyu tarayıcıda deneyin](https://ubden.github.io/neu-rechnung/?lang=tr)
+
+Kurulum ve kayıt yok, uydurma bir firmayla açılır. Girdikleriniz tarayıcıda kalır, sekmeyi kapatınca silinir.
+
 [Farkı ne](#neu-rechnungun-farkı) · [Karşılaştırma](#diğer-fatura-programlarıyla-karşılaştırma) · [Özellikler](#özellikler) · [Kurulum](#kurulum) · [Sorular](#sık-sorulan-sorular) · [Sınırlar](#sınırlar)
 
 > **Almanya'da e-fatura zorunluluğu:** İşletmeler 1 Ocak 2025'ten beri e-fatura alabilmek zorunda. Almanya içindeki başka işletmelere kesilen faturalarda geçiş süresi 31 Aralık 2026'da, önceki yılki cirosu en fazla 800.000 € olanlarda 31 Aralık 2027'de biter ([§ 27 Abs. 38 UStG](https://www.gesetze-im-internet.de/ustg_1980/__27.html)). Kleinunternehmer'ler başka biçimde fatura kesmeye devam edebilir, ama e-fatura almak onlar için de zorunludur.

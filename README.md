@@ -12,6 +12,10 @@
 
 Für Windows, macOS und Linux. Mehr Bilder und der Ablauf in drei Schritten stehen auf der [Produktseite](https://www.ubden.com/services/software-development/products/neu-rechnung?lang=de).
 
+### [Demo im Browser ausprobieren](https://ubden.github.io/neu-rechnung/?lang=de)
+
+Ohne Installation und ohne Anmeldung, mit einer erfundenen Firma. Was Sie eingeben, bleibt im Browser und ist weg, sobald Sie den Tab schließen.
+
 [Vorteile](#was-neu-rechnung-anders-macht) · [Vergleich](#vergleich-mit-anderen-rechnungsprogrammen) · [Funktionen](#funktionen) · [Installieren](#installieren) · [Fragen](#häufige-fragen) · [Grenzen](#grenzen)
 
 > **E-Rechnungspflicht:** Empfangen müssen Unternehmen E-Rechnungen seit dem 1. Januar 2025. Für das Ausstellen an andere Unternehmen im Inland endet die Übergangsfrist am 31. Dezember 2026, bei höchstens 800.000 € Umsatz im Vorjahr am 31. Dezember 2027 ([§ 27 Abs. 38 UStG](https://www.gesetze-im-internet.de/ustg_1980/__27.html)). Kleinunternehmer dürfen weiterhin sonstige Rechnungen ausstellen, empfangen müssen auch sie.
