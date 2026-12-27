@@ -203,7 +203,7 @@ Alles liegt in einem Ordner auf dem eigenen Rechner:
 - **Die Sicherung ist Ihre Aufgabe.** Unter Einstellungen → Sicherung einen Ordner auf einem zweiten Laufwerk wählen, dann entsteht täglich eine Kopie. Oder dort „In der Cloud sichern“ einrichten: Die Daten werden vor dem Hochladen mit AES-256 verschlüsselt, der Schlüssel bleibt bei Ihnen. Ohne die Rettungsdatei kann niemand die Sicherung öffnen, bewahren Sie sie deshalb getrennt vom Rechner auf.
 - Stellt eine neue Version die Datenbank um, bleibt der alte Stand 30 Tage im Ordner `Vor dem Update` liegen.
 
-Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md) liegt bei.
+Was gespeichert wird, wann etwas den Rechner verlässt und wie man es löscht, steht ausführlich unter [Datenschutz](PRIVACY.md). Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md) liegt bei.
 
 ## Grenzen
 

@@ -202,7 +202,7 @@ Her şey kendi bilgisayarınızda tek klasörde durur:
 - **Yedek almak sizin sorumluluğunuzdadır.** Ayarlar → Yedekleme bölümünde ikinci bir diskte klasör seçin, her gün otomatik kopya alınır. İsterseniz aynı yerden buluta yedeklemeyi kurun: veriler yüklenmeden önce AES-256 ile şifrelenir, anahtar sizde kalır. Kurtarma dosyası olmadan yedeği kimse açamaz, bu yüzden onu bilgisayardan ayrı bir yerde saklayın.
 - Yeni sürüm veritabanını dönüştürürse eski hâli 30 gün boyunca `Vor dem Update` klasöründe kalır.
 
-[Verfahrensdokumentation](docs/verfahrensdokumentation.md) (işlem belgesi) için Almanca bir taslak da var.
+Neyin saklandığı, verilerin bilgisayardan ne zaman çıktığı ve nasıl silindiği [Gizlilik](PRIVACY.tr.md) sayfasında ayrıntılı yazar. [Verfahrensdokumentation](docs/verfahrensdokumentation.md) (işlem belgesi) için Almanca bir taslak da var.
 
 ## Sınırlar
 
