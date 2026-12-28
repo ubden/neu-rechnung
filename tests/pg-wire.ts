@@ -87,6 +87,6 @@ if (!isMainThread && (workerData as { wire?: Int32Array } | null)?.wire) void ru
 export async function wireServer() {
   const signal = new Int32Array(new SharedArrayBuffer(4)), w = new Worker(new URL('./pg-wire.ts', import.meta.url), { workerData: { wire: signal }, execArgv: [] })
   const next = <T>() => new Promise<T>((ok, no) => { w.once('message', ok); w.once('error', no) }), port = await next<number>()
-  const tell = (m: string) => { Atomics.store(signal, 0, 0); w.postMessage(m); Atomics.wait(signal, 0, 0, 10_000) }
+  const tell = (m: string) => { Atomics.store(signal, 0, 0); w.postMessage(m); while (Atomics.load(signal, 0) === 0) if (Atomics.wait(signal, 0, 0, 10_000) === 'timed-out') throw new Error('Testserver antwortet nicht') }
   return { url: (user = 'besitzer', password = 'geheim') => `postgres://${user}:${password}@127.0.0.1:${port}/postgres`, cut: () => { tell('cut') }, trap: (word: string, after = false) => { tell(`trap ${after ? 'after' : 'before'} ${word}`) }, down: () => { tell('down') }, up: () => { tell('up') }, log: () => { w.postMessage('log'); return next<string[]>() }, stop: async () => { w.postMessage('stop'); await next(); return w.terminate() } }
 }

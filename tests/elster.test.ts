@@ -1,6 +1,6 @@
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { certUntil, elsterXml, ericVersionOf, judge, notesOf, type EricAnswer } from '../src/core/elster.ts'
 import { ericHost, nodeProc } from '../src/elster/eric.ts'
 import { elsterAgree, elsterCert, elsterCheck, elsterFolder, elsterMaker, elsterOn, elsterPdf, elsterSend, elsterState, elsterView } from '../src/service/elster.ts'
@@ -63,6 +63,14 @@ describe('Einrichten', () => {
     // Node selbst ist gültig signiert. Ein verändertes Byte muss auffallen.
     const dir = tempDir(); copyFileSync(process.execPath, join(dir, NAME)); writeFileSync(join(dir, 'checkUStVA_2026.dll'), ''); const h = ericHost(nodeProc('x'), { can: true })
     expect((await h.look(dir)).signer).toMatch(/OpenJS|Node/); const b = readFileSync(join(dir, NAME)); b[b.length >> 1] ^= 1; writeFileSync(join(dir, NAME), b); expect(await code(() => h.look(dir))).toBe('eric_sign')
+  })
+  it.runIf(process.platform === 'win32')('prüft die Signatur auch, wenn das Programm aus PowerShell 7 gestartet wurde', async () => {
+    // Dessen Module stehen dann im geerbten Pfad vorne und lassen sich in Windows PowerShell nicht laden.
+    const mods = tempDir(), own = join(mods, 'Microsoft.PowerShell.Security'), dir = tempDir(); mkdirSync(own)
+    writeFileSync(join(own, 'Microsoft.PowerShell.Security.psd1'), "@{ GUID='A94C8C7E-9810-47C0-B8AF-65089C13A35A'; ModuleVersion='7.0.0.0'; CompatiblePSEditions=@('Core'); PowerShellVersion='3.0'; CmdletsToExport='Get-AuthenticodeSignature'; NestedModules='Microsoft.PowerShell.Security.dll'; TypesToProcess='Security.types.ps1xml' }")
+    writeFileSync(join(own, 'Security.types.ps1xml'), '<Types><Type><Name>System.Security.AccessControl.ObjectSecurity</Name><Members><ScriptProperty><Name>AccessToString</Name><GetScriptBlock>1</GetScriptBlock></ScriptProperty></Members></Type></Types>')
+    copyFileSync(process.execPath, join(dir, NAME)); writeFileSync(join(dir, 'checkUStVA_2026.dll'), ''); vi.stubEnv('PSModulePath', mods)
+    try { expect((await ericHost(nodeProc('x'), { can: true }).look(dir)).signer).toMatch(/OpenJS|Node/) } finally { vi.unstubAllEnvs() }
   })
   it('nimmt aus mehreren Versionen die neueste', async () => {
     const dir = fakeFolder(tempDir(), { version: '44.1.9.0' }); fakeFolder(dir, { version: '45.2.6.0' }); const app = newApp({ elster: fake() }); elsterOn(app, true)

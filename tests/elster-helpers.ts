@@ -28,7 +28,7 @@ export async function ready(plan: Plan = {}, o: { rule?: Partial<VatRule>; since
   const dir = fakeFolder(tempDir(), plan), dataDir = tempDir(), app = newApp({ dataDir, elster: fake(o.host) })
   app.saveCompany({ ...company, taxNumber: '198/815/08152', zip: '80331', city: 'München' })
   saveVatRule(app, { year: 2026, rule: { period: 'quarter', basis: 'soll', extended: false, ...o.rule }, since: o.since ?? '2026-Q1' })
-  elsterOn(app, true); elsterMaker(app, '12345'); await elsterFolder(app, dir); await elsterCert(app, 'C:\\Daten\\firma_elster.pfx', PFX); if (o.agree !== false) elsterAgree(app)
+  elsterOn(app, true); elsterMaker(app, '12345'); await elsterFolder(app, dir); await elsterCert(app, join(dataDir, 'firma_elster.pfx'), PFX); if (o.agree !== false) elsterAgree(app)
   return { app, dir, dataDir }
 }
 export const send = async (app: A, task: ElsterTask = Q, pin = GOOD_PIN) => elsterSend(app, task, pin, (await elsterCheck(app, task)).key)

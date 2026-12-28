@@ -1,7 +1,7 @@
 /** PostgreSQL unter derselben Schnittstelle wie node:sqlite. Jede Firma hat ihr eigenes Schema. */
 import { MessageChannel, receiveMessageOnPort, Worker } from 'node:worker_threads'
 import { MIGRATIONS, type Raw } from './db.ts'
-import type { Reply, Task } from './pg-worker.ts'
+import type { Answered, Asked, Reply, Task } from './pg-worker.ts'
 import { query, script, statements } from './pg-sql.ts'
 import { fromFile, toFile } from './transfer.ts'
 
@@ -21,23 +21,28 @@ export class Bridge {
   busy = false
   /** Der Faden antwortet nicht mehr. Weiterarbeiten wäre nur mit einem Neustart sicher. */
   dead = false; onDead?: () => void
-  private signal = new Int32Array(new SharedArrayBuffer(4)); private port; private worker: Worker
+  /** Nummer der zuletzt beantworteten Frage. Nur der Faden schreibt sie. */
+  private signal = new Int32Array(new SharedArrayBuffer(4)); private asked = 0; private port; private worker: Worker
   readonly url?: string
-  /** `lock`: Ein zweites Programm mit denselben Daten wird abgewiesen. `readOnly`: Diese Verbindung kann nichts ändern und sieht in einem Vorgang durchgehend denselben Stand. */
-  constructor(url?: string, o: { lock?: boolean; readOnly?: boolean } = {}) {
+  /** `lock`: Ein zweites Programm mit denselben Daten wird abgewiesen. `readOnly`: Diese Verbindung kann nichts ändern und sieht in einem Vorgang durchgehend denselben Stand. `thread`: nur für Tests */
+  constructor(url?: string, o: { lock?: boolean; readOnly?: boolean; thread?: URL } = {}) {
     this.url = url; const { port1, port2 } = new MessageChannel()
     this.port = port1
-    this.worker = new Worker(new URL(import.meta.url.endsWith('.ts') ? './pg-worker.ts' : './pg-worker.mjs', import.meta.url), { workerData: { port: port2, signal: this.signal, url, lock: o.lock, readOnly: o.readOnly }, transferList: [port2], execArgv: [] })
+    this.worker = new Worker(o.thread ?? new URL(import.meta.url.endsWith('.ts') ? './pg-worker.ts' : './pg-worker.mjs', import.meta.url), { workerData: { port: port2, signal: this.signal, url, lock: o.lock, readOnly: o.readOnly }, transferList: [port2], execArgv: [] })
     this.worker.unref()
   }
   call(t: Task): Reply {
     if (this.dead) throw Object.assign(new Error('the database does not answer'), { code: 'NR_DEAD' })
-    Atomics.store(this.signal, 0, 0); this.port.postMessage(t)
-    if (Atomics.wait(this.signal, 0, 0, 240_000) === 'timed-out') { this.dead = true; this.onDead?.(); throw Object.assign(new Error('the database does not answer'), { code: 'NR_DEAD' }) }
-    const r = receiveMessageOnPort(this.port)!.message as Reply
+    const n = (this.asked = (this.asked + 1) | 0), end = Date.now() + 240_000; this.port.postMessage([n, t] satisfies Asked)
+    // Ein Weckruf kann noch von der vorigen Antwort stammen. Fertig ist diese Frage erst, wenn ihre Nummer dasteht.
+    for (let seen; (seen = Atomics.load(this.signal, 0)) !== n;) if (Atomics.wait(this.signal, 0, seen, Math.max(0, end - Date.now())) === 'timed-out') this.fail()
+    // Gehörte die Antwort zu einer anderen Frage, stünden ab hier überall falsche Daten. Dann lieber anhalten.
+    const [of, r] = (receiveMessageOnPort(this.port)?.message ?? []) as Partial<Answered>
+    if (!r || of !== n) return this.fail()
     if (r.error) throw Object.assign(new Error(r.error), { code: r.code })
     return r
   }
+  private fail(): never { this.dead = true; this.onDead?.(); throw Object.assign(new Error('the database does not answer'), { code: 'NR_DEAD' }) }
   stop(): Promise<number> { return this.worker.terminate() }
 }
 

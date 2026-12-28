@@ -90,7 +90,7 @@ describe('Übernahme', () => {
     expect(importCsv(app, 'product', f('5,00'), m, true).added).toBe(3000)
     expect(importCsv(app, 'product', f('6,50'), m, true).updated).toBe(3000)
     expect(app.listProducts().every((p) => Number(p.price) === 6.5)).toBe(true)
-    // Die eingebaute Testdatenbank läuft als WebAssembly und braucht je Befehl ein Vielfaches. Für SQLite und einen echten Server gelten 8 Sekunden.
-    expect(Date.now() - t).toBeLessThan(onPg && !process.env.NR_PG ? 40_000 : 8000)
+    // Auf PostgreSQL geht jeder der rund 27.000 Befehle einzeln zum Server und zurück. Die eingebaute Testdatenbank läuft zudem als WebAssembly.
+    expect(Date.now() - t).toBeLessThan(!onPg ? 8000 : process.env.NR_PG ? 20_000 : 40_000)
   })
 })

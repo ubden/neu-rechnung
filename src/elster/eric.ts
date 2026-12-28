@@ -35,10 +35,12 @@ function* walk(dir: string, depth: number, left = { n: 20_000 }): Generator<{ di
   if (depth > 0) for (const f of list) if (f.isDirectory() && !f.name.startsWith('.') && f.name !== 'node_modules') yield* walk(join(dir, f.name), depth - 1, left)
 }
 const hash = (file: string): Promise<string> => new Promise((ok, bad) => { const h = createHash('sha256'), s = createReadStream(file); s.on('data', (d) => h.update(d)); s.once('error', bad); s.once('end', () => ok(h.digest('hex'))) })
+/** Aus PowerShell 7 heraus gestartet erbt das Programm dessen Modulpfad. Windows PowerShell scheitert daran und prüfte dann gar nichts. */
+const plainEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== 'psmodulepath'))
 /** Windows prüft die Signatur selbst. Eine veränderte Datei fällt so auf, eine unsignierte sagt nichts aus. */
 const signer = (file: string): Promise<string | null> => (process.platform !== 'win32' ? Promise.resolve(null) : new Promise((ok, bad) => {
   const script = '[Console]::OutputEncoding = [Text.Encoding]::UTF8; $s = Get-AuthenticodeSignature -LiteralPath $env:NR_FILE; "$($s.Status)|$($s.SignerCertificate.Subject)"'
-  execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...process.env, NR_FILE: file }, windowsHide: true, timeout: 30_000 }, (e, out) => {
+  execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { env: { ...plainEnv(), NR_FILE: file }, windowsHide: true, timeout: 30_000 }, (e, out) => {
     const [status, subject = ''] = String(out ?? '').trim().split('|')
     if (status === 'HashMismatch') bad(new AppError('eric_sign'))
     else ok(!e && status === 'Valid' ? (/CN="?([^",]+)/.exec(subject)?.[1] ?? subject).trim() || null : null)

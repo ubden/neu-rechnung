@@ -222,7 +222,8 @@ export class App {
     const before = old === undefined ? undefined : this.db.get<{ data: string; updated_at: string }>('SELECT data, updated_at FROM products WHERE id = ?', old)
     const id = old ?? this.db.run('INSERT INTO products (name, data, updated_at) VALUES (?, ?, ?)', data.name.trim(), JSON.stringify(data), now)
     if (old !== undefined) this.db.run('UPDATE products SET name = ?, data = ?, updated_at = ? WHERE id = ?', data.name.trim(), JSON.stringify(data), now, id)
-    const price = shelf(data), last = old === undefined ? undefined : this.db.get<{ price: string }>('SELECT price FROM product_prices WHERE product_id = ? ORDER BY id DESC LIMIT 1', id)?.price
+    // „+ 0“ hält PostgreSQL davon ab, für einen Artikel die Preise aller Artikel von hinten durchzusehen.
+    const price = shelf(data), last = old === undefined ? undefined : this.db.get<{ price: string }>('SELECT price FROM product_prices WHERE product_id = ? ORDER BY id + 0 DESC LIMIT 1', id)?.price
     // Der bisherige Preis eines älteren Artikels galt mindestens seit seiner letzten Änderung.
     if (last === undefined && before) { const was = shelf(JSON.parse(before.data) as Product); if (was !== price) this.db.run('INSERT INTO product_prices (product_id, price, at) VALUES (?,?,?)', id, was, before.updated_at) }
     if (last !== price) this.db.run('INSERT INTO product_prices (product_id, price, at) VALUES (?,?,?)', id, price, last === undefined && before && shelf(JSON.parse(before.data) as Product) === price ? before.updated_at : now)

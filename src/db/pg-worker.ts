@@ -13,6 +13,9 @@ export interface Task {
   /** Gibt die Tabellen dieses Schemas für die tägliche Arbeit frei: lesen und schreiben, aber keine Sperre entfernen */ grant?: boolean
 }
 export interface Reply { fields?: string[]; rows?: unknown[][]; error?: string; code?: string }
+/** Frage und Antwort tragen dieselbe Nummer. */
+export type Asked = [n: number, task: Task]
+export type Answered = [n: number, reply: Reply]
 
 /** Zahlen kommen als Zahl zurück, Ja und Nein wie in SQLite als 1 und 0. */
 const PARSE: Record<number, (v: string) => unknown> = { 16: (v) => (v === 't' ? 1 : 0), 20: Number, 21: Number, 23: Number, 700: Number, 701: Number, 1700: Number }
@@ -170,6 +173,6 @@ function serve({ port, signal, url, lock, readOnly }: Setup): void {
       if (m.owner && !l.shared) { clearTimeout(idle); idle = setTimeout(() => { l.owner.close() }, 5000) }
     }
   }
-  port.on('message', (m: Task) => { void work(m).catch((e: unknown): Reply => ({ error: (e as Error).message || String(e), code: codeOf(e) })).then((r) => { port.postMessage(r); Atomics.store(signal, 0, 1); Atomics.notify(signal, 0) }) })
+  port.on('message', ([n, m]: Asked) => { void work(m).catch((e: unknown): Reply => ({ error: (e as Error).message || String(e), code: codeOf(e) })).then((r) => { port.postMessage([n, r] satisfies Answered); Atomics.store(signal, 0, n); Atomics.notify(signal, 0) }) })
 }
 if (!isMainThread && (workerData as Setup | null)?.signal) serve(workerData as Setup)
