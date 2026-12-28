@@ -34,8 +34,8 @@ export function Bar({ start, ready }: { start: Lang; ready: Promise<void> }) {
   const close = () => { setOnly(undefined); document.querySelector<HTMLElement>('.toast.bad .icon-btn')?.click() }
   return <LangCtx.Provider value={lang}>
     <div className={cx('demo-bar', broken && 'bad')}>
-      <b>Demo</b>
-      <p>{s(broken ? 'broken' : CAREFUL.test(at) ? 'careful' : 'about')}{hint && on && !broken && <> <button type="button" className="link" onClick={() => void drop(hint[1])}>{s(hint[2])}</button></>}</p>
+      <b>{s('mode')}</b>
+      <p>{s(broken ? 'broken' : CAREFUL.test(at) ? 'careful' : 'about')}{!broken && <> <strong>{s('full')}</strong></>}{hint && on && !broken && <> <button type="button" className="link" onClick={() => void drop(hint[1])}>{s(hint[2])}</button></>}</p>
       <div className="demo-lang" role="radiogroup" aria-label="Sprache, Language, Dil">{LANGS.map((l) => <button key={l.value} type="button" role="radio" aria-checked={l.value === lang} aria-label={l.label} title={l.label} disabled={!on} onClick={() => void api.prefsSave({ uiLanguage: l.value })}>{l.value.toUpperCase()}</button>)}</div>
       <nav>{(['imprint', 'privacy'] as const).map((k) => LEGAL[k] && <a key={k} href={LEGAL[k]} target="_blank" rel="noopener">{s(k)}</a>)}</nav>
       <Button kind="primary" small icon={Download} onClick={download} title={s('get')}>{s('get_bar')}</Button>

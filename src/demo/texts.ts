@@ -2,13 +2,15 @@ import type { Lang } from '../ui/i18n/index.ts'
 
 /** Texte, die es nur in der Demo gibt. Das installierte Programm kennt sie nicht. */
 const T = {
-  about: ['Erfundene Daten. Nichts wird gesendet oder gespeichert.', 'Made-up data. Nothing is sent or stored.', 'Veriler uydurma. Hiçbir şey gönderilmez, saklanmaz.'],
+  mode: ['Demo-Modus', 'Demo mode', 'Demo modu'],
+  about: ['Live-Vorschau mit eingeschränkten Funktionen und erfundenen Daten. Nichts wird gesendet oder gespeichert.', 'Live preview with limited features and made-up data. Nothing is sent or stored.', 'Kısıtlı özelliklerle canlı gösterim, veriler uydurma. Hiçbir şey gönderilmez, saklanmaz.'],
+  full: ['Die Vollversion ist völlig kostenlos.', 'The full version is completely free.', 'Tam sürüm tamamen ücretsizdir.'],
   careful: ['Hier wird nichts verbunden. Bitte keine echten Passwörter eingeben.', 'Nothing gets connected here. Please do not enter real passwords.', 'Burada hiçbir yere bağlanılmaz. Lütfen gerçek parola girmeyin.'],
   broken: ['Die Demo ist stehen geblieben. Bitte laden Sie die Seite neu.', 'The demo has stopped. Please reload the page.', 'Demo durdu. Lütfen sayfayı yenileyin.'],
   sample_bank: ['Beispiel-Kontoauszug einlesen', 'Import a sample statement', 'Örnek hesap özetini yükle'],
   sample_invoice: ['Beispielrechnung nehmen', 'Use a sample invoice', 'Örnek faturayı kullan'],
   get: ['Programm herunterladen', 'Download the program', 'Programı indir'],
-  get_bar: ['Herunterladen', 'Download', 'İndir'],
+  get_bar: ['Kostenlos laden', 'Free download', 'Ücretsiz indir'],
   later: ['Weiter ausprobieren', 'Keep trying the demo', 'Denemeye devam et'],
   only_t: ['Das kann das installierte Programm', 'The installed program does this', 'Bunu kurulan program yapar'],
   only_mail: ['E-Mails senden und abrufen', 'Sending and fetching e-mail', 'E-posta göndermek ve almak'],

@@ -1,8 +1,8 @@
 /* Die Leiste steht über dem Programm, das den Rest der Höhe bekommt. */
 body { display: flex; flex-direction: column; } #demo { flex: none; } #root { flex: 1; height: auto; min-height: 0; }
-.demo-bar { display: flex; align-items: center; gap: 6px 14px; padding: 6px 12px; background: var(--accent-soft); border-bottom: 1px solid var(--line); font-size: 13px; }
-.demo-bar.bad { background: var(--bad-soft); color: var(--bad); }
-.demo-bar > b { padding: 1px 8px; border-radius: 5px; background: var(--accent); color: var(--accent-ink); font-size: 12px; letter-spacing: .02em; }
+.demo-bar { display: flex; align-items: center; gap: 6px 14px; padding: 6px 12px; background: var(--warn-soft); border-bottom: 1px solid var(--warn); font-size: 13px; }
+.demo-bar > b { padding: 1px 8px; border-radius: 5px; background: var(--warn); color: var(--warn-soft); font-size: 12px; letter-spacing: .02em; white-space: nowrap; }
+.demo-bar.bad { background: var(--bad-soft); border-color: var(--bad); color: var(--bad); } .demo-bar.bad > b { background: var(--bad); color: var(--bad-soft); }
 .demo-bar p { flex: 1; min-width: 0; }
 .demo-bar nav { display: flex; gap: 12px; } .demo-bar nav a { color: var(--muted); }
 .demo-lang { display: flex; } .demo-lang button { min-width: 34px; padding: 3px 7px; border: 0; border-radius: 5px; background: none; color: var(--muted); cursor: pointer; font-size: 12px; font-weight: 600; } .demo-lang button:hover:not(:disabled) { color: var(--ink); } .demo-lang button[aria-checked=true] { background: var(--surface); color: var(--ink); }
@@ -10,4 +10,4 @@ body { display: flex; flex-direction: column; } #demo { flex: none; } #root { fl
 /* Solange der Hinweis offen ist, sagt die Meldung am Rand nur dasselbe noch einmal. */
 :root:has(.modal[open]) .toasts { visibility: hidden; }
 @container (max-width: 460px) { .ms-open { grid-template-columns: 52px minmax(0, 44px) max-content minmax(0, 1fr) max-content minmax(0, 1fr) 32px; padding-left: 0; justify-content: stretch; } .ms-name, .ms-rule, .line-foot { flex-wrap: wrap; } .ms-rule .input { flex: 1 1 150px; min-width: 0; } }
-@media (max-width: 760px) { .modal footer { flex-wrap: wrap; } .demo-bar { flex-wrap: wrap; padding: 6px 10px; } .demo-bar p { order: 1; flex: 1 1 170px; font-size: 12px; } .demo-lang { margin-left: auto; } .demo-lang button { min-height: 32px; } .demo-bar nav { order: 2; flex: none; font-size: 12px; } }
+@media (max-width: 760px) { .modal footer { flex-wrap: wrap; } .demo-bar { flex-wrap: wrap; gap: 4px 10px; padding: 6px 10px; } .demo-bar p { order: 1; flex: 1 1 100%; font-size: 12px; line-height: 1.35; } .demo-lang { margin-left: auto; } .demo-lang button { min-width: 30px; min-height: 32px; padding: 3px 5px; } .demo-bar nav { order: 2; flex: none; font-size: 12px; } }
