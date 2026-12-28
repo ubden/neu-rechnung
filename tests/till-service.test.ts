@@ -7,7 +7,7 @@ import { saleCancel, saleDay, saleLines, salePaid, saleReturn, sell } from '../s
 import { closing, inTurn, receipt, receipts, tillClear, tillClose, tillClosings, tillMove, tillRetire, tillRetry, tillRows, tillSetup, tillSettle, tillStart, tillState, tillUndo } from '../src/service/till.ts'
 import { company, doc, line } from './helpers.ts'
 import { fakeFiskaly, type FakeTse } from './fake-fiskaly.ts'
-import { newApp, tempDir } from './service-helpers.ts'
+import { newApp, tempDir, tamper } from './service-helpers.ts'
 
 let fake: FakeTse
 beforeAll(async () => { fake = await fakeFiskaly() })
@@ -110,7 +110,7 @@ describe('Kasse', () => {
   it('lässt gespeicherte Vorgänge nicht ändern und erkennt Eingriffe', async () => {
     const app = await till(); await sell(app, { lines: cart('10'), pay: 'cash' }); await tillClose(app, {})
     for (const q of ["UPDATE till_receipts SET gross = '1'", 'DELETE FROM till_receipts', "UPDATE till_closings SET cash = '1'", 'DELETE FROM till_closings', 'UPDATE payments SET cash = 0', "INSERT INTO till_receipts SELECT 9, kind, storno, null, null, null, ended_at, gross, cash, data, tse FROM till_receipts"]) expect(() => app.db.run(q)).toThrow('LOCKED')
-    app.db.run('DROP TRIGGER till_receipts_locked_u'); app.db.run("UPDATE till_receipts SET cash = '1.00'"); expect(app.db.verify().problems).toEqual(['till_receipt:1'])
+    tamper(app, 'DROP TRIGGER till_receipts_locked_u'); app.db.run("UPDATE till_receipts SET cash = '1.00'"); expect(app.db.verify().problems).toEqual(['till_receipt:1'])
   })
   it('verlangt nach einem Umzug nur den Schlüssel und lässt sich stilllegen', async () => {
     const app = await till(); await sell(app, { lines: cart('10'), pay: 'giro' }); app.setSetting('till_secrets', 'kaputt')

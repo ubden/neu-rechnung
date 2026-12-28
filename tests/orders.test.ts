@@ -15,7 +15,7 @@ import { addFiles, deleteFile, getExtras, saveNote, setFileSend } from '../src/s
 import { mailDraft } from '../src/service/mailer.ts'
 import { saveRecurring, runRecurring } from '../src/service/recurring.ts'
 import { doc, line, newValidator } from './helpers.ts'
-import { newApp, tempDir, unzip } from './service-helpers.ts'
+import { newApp, tempDir, unzip, dbFile } from './service-helpers.ts'
 
 // Folgebelege tragen das heutige Datum.
 const Y = localToday().slice(0, 4)
@@ -173,7 +173,7 @@ describe('Interne Notiz und Dateien', () => {
 
 it.each(MIGRATIONS.slice(1).map((_, i) => i + 1))('übernimmt eine Datenbank mit Stand %i unverändert', async (v) => {
   const dir = tempDir(), app = newApp({ dataDir: dir }), id = await app.finalize(app.saveDraft(doc())), sum = app.getDoc(id).artifacts[0].sha256
-  app.addPayment({ docId: id, date: '2026-01-05', amount: '10', type: 'payment' }); app.db.raw.close()
+  app.addPayment({ docId: id, date: '2026-01-05', amount: '10', type: 'payment' }); dbFile(app); app.db.raw.close()
   // Eine Datei mit dem alten Aufbau anlegen und die Daten in die damals vorhandenen Spalten übertragen.
   const now = join(dir, 'neu-rechnung.db'), next = join(dir, 'neu.db'); renameSync(now, next)
   const raw = new DatabaseSync(now); raw.exec('PRAGMA foreign_keys = OFF'); for (const m of MIGRATIONS.slice(0, v)) raw.exec(m)

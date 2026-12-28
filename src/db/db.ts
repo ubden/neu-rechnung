@@ -270,10 +270,48 @@ export const MIGRATIONS: string[] = [
   CREATE TRIGGER procedures_locked_u BEFORE UPDATE ON procedures BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   CREATE TRIGGER procedures_locked_d BEFORE DELETE ON procedures BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   `,
+  `
+  -- Mehrere Personen auf dem Server. rev zählt jedes Sichern eines Entwurfs, damit niemand die Eingaben eines anderen überschreibt, ready hält fest, wer ihn wann zur Freigabe vorgelegt hat.
+  ALTER TABLE documents ADD COLUMN rev INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE documents ADD COLUMN saved_by TEXT;
+  ALTER TABLE documents ADD COLUMN ready TEXT;
+  -- Wem ein Zeiteintrag gehört. Am einzelnen Rechner bleibt das leer.
+  ALTER TABLE times ADD COLUMN owner TEXT;
+  -- Kennzeichen vom Telefon. Kommt derselbe Eintrag nach einer Unterbrechung noch einmal an, entsteht kein zweiter.
+  ALTER TABLE times ADD COLUMN once TEXT;
+  CREATE UNIQUE INDEX times_once ON times(once);
+  `,
+  `
+  -- Sendungen an ELSTER. Die Zeile entsteht, bevor etwas hinausgeht. Bleibt offen, ob sie ankam, entscheidet ein Mensch. Von selbst geht nichts ein zweites Mal hinaus.
+  CREATE TABLE elster_ops (
+    id INTEGER PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('return','special','extension')), period TEXT NOT NULL, test INTEGER NOT NULL, state TEXT NOT NULL CHECK (state IN ('open','unknown','sent','failed')), data TEXT NOT NULL, xml TEXT NOT NULL,
+    created_at TEXT NOT NULL, sent_at TEXT, done_at TEXT, ticket TEXT, answer TEXT, code TEXT, reason TEXT, detail TEXT, return_id INTEGER REFERENCES vat_returns(id), sha256 TEXT, bytes BLOB
+  ) STRICT;
+  CREATE INDEX elster_ops_period ON elster_ops(period, kind);
+  CREATE INDEX elster_ops_return ON elster_ops(return_id) WHERE return_id IS NOT NULL;
+  CREATE TRIGGER elster_ops_new BEFORE INSERT ON elster_ops WHEN NEW.state <> 'open' OR NEW.sent_at IS NOT NULL BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER elster_ops_one BEFORE INSERT ON elster_ops WHEN EXISTS (SELECT 1 FROM elster_ops WHERE state IN ('open','unknown') AND kind = NEW.kind AND period = NEW.period AND test = NEW.test) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER elster_ops_locked_u BEFORE UPDATE ON elster_ops WHEN OLD.state IN ('sent','failed') OR NEW.id <> OLD.id OR NEW.kind <> OLD.kind OR NEW.period <> OLD.period OR NEW.test <> OLD.test OR NEW.data <> OLD.data OR NEW.xml <> OLD.xml OR NEW.created_at <> OLD.created_at OR (OLD.sent_at IS NOT NULL AND NEW.sent_at IS NOT OLD.sent_at) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER elster_ops_locked_d BEFORE DELETE ON elster_ops BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  -- Was das Finanzamt über ELSTER schon hat, lässt sich hier nicht zurücknehmen, nur berichtigen.
+  CREATE TRIGGER vat_returns_locked_e BEFORE UPDATE OF voided ON vat_returns WHEN EXISTS (SELECT 1 FROM elster_ops WHERE return_id = OLD.id) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  `,
 ]
-const APP_ID = 0x4e527231 // "NRr1"
+export const APP_ID = 0x4e527231 // "NRr1"
 
 const ZERO = '0'.repeat(64)
+
+/** Was die Dienste von der Datenbank brauchen. Am Rechner ist das SQLite, auf dem Server übersetzt pg.ts nach PostgreSQL. */
+export interface Raw {
+  exec(sql: string): void
+  prepare(sql: string): { all(...p: unknown[]): unknown[]; get(...p: unknown[]): unknown; run(...p: unknown[]): { lastInsertRowid: number | bigint } }
+  close(): void
+  readonly isOpen: boolean
+  /** Ersetzt den Bestand durch den einer Sicherung. Ohne diese Funktion wird die Datei selbst ausgetauscht. */
+  load?(file: string): number
+  /** Der Aufbau steht. Ab jetzt genügen die Rechte für die tägliche Arbeit. */
+  ready?(): void
+}
 
 export type Row = Record<string, string | number | null | Uint8Array>
 export interface Verified { ok: boolean; entries: number; documents: number; problems: string[] }
@@ -287,7 +325,7 @@ export const sha256 = (b: Uint8Array | string): string => createHash('sha256').u
 
 const copies = (path: string) => join(dirname(path), 'Vor dem Update')
 /** Scheitert die Kopie, läuft die Umstellung trotzdem: Sie gelingt ganz oder gar nicht. */
-function keepCopy(raw: DatabaseSync, path: string, version: number): void {
+function keepCopy(raw: Raw, path: string, version: number): void {
   try {
     const dir = copies(path), file = join(dir, `neu-rechnung-v${version}-${new Date().toISOString().slice(0, 10)}.db`)
     mkdirSync(dir, { recursive: true }); rmSync(file, { force: true })
@@ -303,13 +341,17 @@ function dropCopies(path: string): void {
   } catch { /* beim nächsten Start wieder */ }
 }
 export class Db {
-  raw: DatabaseSync
+  raw: Raw
   path: string
+  /** Steigt mit jedem Schreiben. Wer etwas Berechnetes aufhebt, erkennt daran, ob es noch gilt. */
+  writes = 0
+  /** Prüfsumme der letzten Protokollzeile, solange ein Vorgang läuft. Bis zu seinem Ende schreibt niemand anderes. */
+  private tip?: string; private open = false
   /** Wer gerade arbeitet. Das setzt nur der Server mit mehreren Benutzern. */
   actor: () => string | null = () => null
-  constructor(path: string) {
+  constructor(path: string, raw: Raw = new DatabaseSync(path) as Raw) {
     this.path = path
-    this.raw = new DatabaseSync(path)
+    this.raw = raw
     this.raw.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON; PRAGMA secure_delete = ON; PRAGMA busy_timeout = 4000;')
     const version = Number(this.get('PRAGMA user_version')!.user_version)
     if (version > MIGRATIONS.length) { this.raw.close(); throw new AppError('db_newer') }
@@ -317,19 +359,21 @@ export class Db {
     if (version > 0 && version < MIGRATIONS.length) keepCopy(this.raw, path, version)
     dropCopies(path)
     for (let v = version; v < MIGRATIONS.length; v++) this.tx(() => { this.raw.exec(MIGRATIONS[v]); this.raw.exec(`PRAGMA user_version = ${v + 1}; PRAGMA application_id = ${APP_ID};`) })
+    this.raw.ready?.()
   }
-  all<T = Row>(sql: string, ...p: unknown[]): T[] { return this.raw.prepare(sql).all(...(p as never[])) as T[] }
-  get<T = Row>(sql: string, ...p: unknown[]): T | undefined { return this.raw.prepare(sql).get(...(p as never[])) as T | undefined }
-  run(sql: string, ...p: unknown[]): number { return Number(this.raw.prepare(sql).run(...(p as never[])).lastInsertRowid) }
+  all<T = Row>(sql: string, ...p: unknown[]): T[] { return this.raw.prepare(sql).all(...p) as T[] }
+  get<T = Row>(sql: string, ...p: unknown[]): T | undefined { return this.raw.prepare(sql).get(...p) as T | undefined }
+  run(sql: string, ...p: unknown[]): number { this.writes++; return Number(this.raw.prepare(sql).run(...p).lastInsertRowid) }
   tx<T>(fn: () => T): T {
-    this.raw.exec('BEGIN IMMEDIATE')
-    try { const r = fn(); this.raw.exec('COMMIT'); return r } catch (e) { this.raw.exec('ROLLBACK'); throw e }
+    this.raw.exec('BEGIN IMMEDIATE'); this.tip = undefined; this.open = true
+    try { const r = fn(); this.raw.exec('COMMIT'); return r } catch (e) { this.writes++; this.raw.exec('ROLLBACK'); throw e } finally { this.open = false }
   }
 
   /** Verkettetes Änderungsprotokoll: jede Zeile enthält die Prüfsumme der vorherigen. */
   audit(action: string, entity: string, id: string | number | null, detail: unknown = {}): number {
-    const r = { at: new Date().toISOString(), action, entity, entity_id: id === null ? null : String(id), detail: JSON.stringify(detail), prev: this.head()?.hash ?? ZERO, actor: this.actor() }
-    return this.run('INSERT INTO audit (at, action, entity, entity_id, detail, prev, hash, actor) VALUES (?,?,?,?,?,?,?,?)', r.at, r.action, r.entity, r.entity_id, r.detail, r.prev, link(r), r.actor)
+    const r = { at: new Date().toISOString(), action, entity, entity_id: id === null ? null : String(id), detail: JSON.stringify(detail), prev: (this.open ? this.tip : undefined) ?? this.head()?.hash ?? ZERO, actor: this.actor() }, hash = link(r)
+    const row = this.run('INSERT INTO audit (at, action, entity, entity_id, detail, prev, hash, actor) VALUES (?,?,?,?,?,?,?,?)', r.at, r.action, r.entity, r.entity_id, r.detail, r.prev, hash, r.actor)
+    this.tip = hash; return row
   }
   head(): Head | undefined { return this.get<Head & Record<string, never>>('SELECT id, hash, at FROM audit ORDER BY id DESC LIMIT 1') }
   /** Hält eine Änderung an Stammdaten oder Einstellungen fest. Ohne Unterschied entsteht nichts. Passwörter gehören nicht hierher. Nur in einer Transaktion aufrufen. */
@@ -358,7 +402,7 @@ export class Db {
         prev = r.hash; last = r.id; entries++
         if (r.action === 'finalize') finals.set(r.entity_id!, (JSON.parse(r.detail) as { hash: string }).hash)
         else if (r.action === 'contact_delete') gone.add(r.entity_id)
-        else if ((r.entity === 'cash_book' && r.action === 'book') || r.entity === 'till_receipt' || r.entity === 'till_closing' || (r.entity === 'month' && r.action === 'close') || r.entity === 'procedure') booked.set(`${r.entity}:${r.entity_id}`, (JSON.parse(r.detail) as { hash: string }).hash)
+        else if ((r.entity === 'cash_book' && r.action === 'book') || r.entity === 'till_receipt' || r.entity === 'till_closing' || (r.entity === 'month' && r.action === 'close') || r.entity === 'procedure' || (r.entity === 'elster_op' && r.action === 'elster_sent')) booked.set(`${r.entity}:${r.entity_id}`, (JSON.parse(r.detail) as { hash: string }).hash)
         else if (r.detail.includes('"state":"')) { const d = JSON.parse(r.detail) as { state?: unknown }; if (typeof d.state === 'string' && /^[0-9a-f]{64}$/.test(d.state)) states.set(String(r.id), { state: d.state, who: r.entity === 'contact' ? r.entity_id : null }) }
       }
       return rows.length === 500
@@ -394,7 +438,7 @@ export class Db {
     if (finals.size !== documents) problems.push('documents:count')
     const compare = (name: string, entity: string, rows: { id: number | string }[], hash: (id: never) => string) => { for (const { id } of rows) { const k = `${entity}:${id}`; if (booked.get(k) !== hash(id as never)) problems.push(`${name}:${id}`); booked.delete(k) } if ([...booked.keys()].some((k) => k.startsWith(`${entity}:`))) problems.push(`${name}:count`) }
     compare('till_receipt', 'till_receipt', this.all('SELECT id FROM till_receipts'), (id: number) => this.tillHash('receipt', id)); compare('till_closing', 'till_closing', this.all('SELECT id FROM till_closings'), (id: number) => this.tillHash('closing', id))
-    compare('cash', 'cash_book', this.all('SELECT id FROM cash_book'), (id: number) => this.cashHash(id)); compare('month', 'month', this.all('SELECT month AS id FROM closings'), (id: string) => this.closingHash(id)); compare('procedure', 'procedure', this.all('SELECT id FROM procedures'), (id: number) => this.procedureHash(id))
+    compare('cash', 'cash_book', this.all('SELECT id FROM cash_book'), (id: number) => this.cashHash(id)); compare('month', 'month', this.all('SELECT month AS id FROM closings'), (id: string) => this.closingHash(id)); compare('procedure', 'procedure', this.all('SELECT id FROM procedures'), (id: number) => this.procedureHash(id)); compare('elster', 'elster_op', this.all("SELECT id FROM elster_ops WHERE state = 'sent'"), (id: number) => this.elsterHash(id))
     // Frühere Angaben dürfen nur fehlen, wenn der Kunde gelöscht wurde.
     for (const [id, x] of states) if ((x.who === null || !gone.has(x.who)) && !this.get('SELECT 1 FROM history WHERE id = ?', Number(id))) problems.push(`history:${id}`)
     return { ok: problems.length === 0, entries, documents, problems }
@@ -416,6 +460,8 @@ export class Db {
   closingHash(month: string): string { return sha256(JSON.stringify(Object.values(this.get('SELECT month, at, data FROM closings WHERE month = ?', month) ?? {}))) }
 
   /** Prüfsumme einer Fassung der Verfahrensdokumentation */
+  /** Was gesendet wurde und was ELSTER geantwortet hat. Das Protokoll als PDF steht mit seiner Prüfsumme darin. */
+  elsterHash(id: number): string { const r = this.get<Row>('SELECT id, kind, period, test, state, data, xml, created_at, sent_at, done_at, ticket, answer, code, reason, detail, return_id, sha256, bytes FROM elster_ops WHERE id = ?', id); return sha256(JSON.stringify(Object.values({ ...r, bytes: r?.bytes ? sha256(r.bytes as Uint8Array) : null }))) }
   procedureHash(id: number): string { return sha256(JSON.stringify(Object.values(this.get('SELECT id, at, facts, answers, sha256 FROM procedures WHERE id = ?', id) ?? {}))) }
 
   /** Letzte Protokollzeile einer Sicherung, ohne sie umzustellen. Fehlt darin eine der genannten Zeilen, gehört sie zu einem anderen Bestand. */
@@ -423,6 +469,8 @@ export class Db {
     let db: DatabaseSync | undefined
     try { db = new DatabaseSync(path, { readOnly: true }); const has = db.prepare('SELECT 1 FROM audit WHERE id = ? AND hash = ?'); return marks.every((m) => has.get(m.id, m.hash)) ? (db.prepare('SELECT id, hash, at FROM audit ORDER BY id DESC LIMIT 1').get() as Head | undefined) : undefined } catch { return undefined } finally { db?.close() }
   }
+  /** Steht in der Sicherung eine Kasse, die noch in Betrieb ist? */
+  static liveTill(path: string): boolean { const db = new DatabaseSync(path, { readOnly: true }); try { return !!db.prepare('SELECT 1 FROM till_tse WHERE retired_at IS NULL LIMIT 1').get() } catch { return false } finally { db.close() } }
   static check(path: string): void {
     let db: DatabaseSync | undefined
     try {

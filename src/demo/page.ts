@@ -1,6 +1,6 @@
 import type { FileBytes, Page, PickKind } from './wire.ts'
 
-const ACCEPT: Record<PickKind, string> = { invoice: '.xml,.pdf', backup: '.nrbackup,.db,.zip', template: '.json', image: '.png,.jpg,.jpeg', rescue: '.txt' }
+const ACCEPT: Record<PickKind, string> = { invoice: '.xml,.pdf', backup: '.nrbackup,.db,.zip', template: '.json', image: '.png,.jpg,.jpeg', rescue: '.txt', cert: '.pfx,.p12' }
 const blobUrl = (bytes: Uint8Array, type: string) => { const u = URL.createObjectURL(new Blob([bytes.slice()], { type })); setTimeout(() => { URL.revokeObjectURL(u) }, 60_000); return u }
 
 const save = async (name: string, bytes: Uint8Array) => {

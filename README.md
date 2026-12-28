@@ -1,4 +1,4 @@
-# Neu-Rechnung: kostenloses Rechnungsprogramm für E-Rechnungen, Open Source und ohne Cloud
+# Neu-Rechnung: Top #1 Rechnungsprogramm für E-Rechnungen, kostenlos, Open Source und ohne Cloud
 
 **Deutsch** | [Türkçe](README.tr.md) | [English](README.en.md)
 
@@ -16,7 +16,7 @@ Für Windows, macOS und Linux. Mehr Bilder und der Ablauf in drei Schritten steh
 
 Ohne Installation und ohne Anmeldung, mit einer erfundenen Firma. Was Sie eingeben, bleibt im Browser und ist weg, sobald Sie den Tab schließen.
 
-[Vorteile](#was-neu-rechnung-anders-macht) · [Vergleich](#vergleich-mit-anderen-rechnungsprogrammen) · [Funktionen](#funktionen) · [Installieren](#installieren) · [Fragen](#häufige-fragen) · [Grenzen](#grenzen)
+[Vorteile](#was-neu-rechnung-anders-macht) · [Vergleich](#vergleich-mit-anderen-rechnungsprogrammen) · [Funktionen](#funktionen) · [Installieren](#installieren) · [Server](#für-mehrere-personen-und-fürs-handy) · [Fragen](#häufige-fragen) · [Grenzen](#grenzen)
 
 > **E-Rechnungspflicht:** Empfangen müssen Unternehmen E-Rechnungen seit dem 1. Januar 2025. Für das Ausstellen an andere Unternehmen im Inland endet die Übergangsfrist am 31. Dezember 2026, bei höchstens 800.000 € Umsatz im Vorjahr am 31. Dezember 2027 ([§ 27 Abs. 38 UStG](https://www.gesetze-im-internet.de/ustg_1980/__27.html)). Kleinunternehmer dürfen weiterhin sonstige Rechnungen ausstellen, empfangen müssen auch sie.
 
@@ -28,6 +28,7 @@ Ohne Installation und ohne Anmeldung, mit einer erfundenen Firma. Was Sie eingeb
 - **So wenig tippen wie möglich.** Lieferant, Betrag und Datum liest das Programm aus PDF und E-Rechnung. Zu Bankumsätzen schlägt es die Rechnung vor. Wiederkehrendes merkt es sich.
 - **Ein Programm statt vieler.** Angebot, Rechnung, Mahnung, Ausgaben, Bank, EÜR, Lager, Etiketten, Zeiten, Aufmaß, Kasse und Onlineshop. Was Sie nicht brauchen, schalten Sie aus, und es verschwindet aus dem Menü.
 - **Doppelklick, fertig.** Kein Java, kein LibreOffice, kein Docker, keine Datenbank, keine Administratorrechte. Updates kommen von selbst.
+- **Zu mehreren, wenn Sie wollen.** Als eigener [Server](docs/server.md) läuft Neu-Rechnung im Browser und auf dem Handy, mit Benutzern und Rollen. Auch dann liegen die Daten bei Ihnen.
 
 ![Rechnung schreiben, rechts entsteht das PDF](docs/images/de-editor.png)
 
@@ -39,23 +40,23 @@ Stand 25.12.2026, nach den Angaben der Anbieter auf ihren eigenen Seiten.
 |---|---|---|---|---|---|
 | Preis | **0 €** | 0 € | 0 € | ab 7,90 € im Monat, mit E-Rechnungen ab 12,90 € | 3 Rechnungen im Monat kostenlos, sonst ab 12,90 € im Monat |
 | Quelloffen | **ja, Apache-2.0** | ja | ja, AGPL-3.0 | nein | nein |
-| Wo die Daten liegen | **auf Ihrem Rechner** | auf Ihrem Rechner | auf Ihrem Rechner | beim Anbieter (Cloud) | beim Anbieter (Cloud) |
-| Läuft auf | Windows, macOS, Linux | Windows, macOS, Linux | Windows, macOS | Browser, Android, iOS | Browser, mobile Apps |
+| Wo die Daten liegen | **auf Ihrem Rechner oder Ihrem Server** | auf Ihrem Rechner | auf Ihrem Rechner | beim Anbieter (Cloud) | beim Anbieter (Cloud) |
+| Läuft auf | Windows, macOS, Linux, mit eigenem Server im Browser | Windows, macOS, Linux | Windows, macOS | Browser, Android, iOS | Browser, mobile Apps |
 | Braucht zusätzlich | **nichts** | LibreOffice oder OpenOffice | nichts | nichts | nichts |
 | XRechnung und ZUGFeRD | ja | ja | ja | ja | ja |
 | Mahnungen | ja, drei Stufen | ja | Übersicht überfälliger Rechnungen, Mahnstufen in der Web-Version | ja | ja, mit Stufen |
 | Onlineshops | Shopify, Amazon, Gambio, xt:Commerce, modified, osCommerce ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce | – | über Erweiterungen | – |
 | Kasse mit TSE | **Epson, fiskaly** ¹ | – | – | – | – |
-| Bankumsätze | Kontoauszug als Datei, beliebig viele Konten | – | – | Online-Banking | Online-Banking |
+| Bankumsätze | Kontoauszug als Datei, beliebig viele Konten. Direkter Abruf (FinTS) mit eigener Registrierung ¹ | – | – | Online-Banking | Online-Banking |
 | Kassenbuch | ja | – | – | ja, ab Tarif L | [ja](https://hilfe.sevdesk.de/de/articles/9360787-kassenbuch) |
-| Umsatzsteuer-Voranmeldung | Zahlen und Datei zum Hochladen in Mein ELSTER ¹ | über Partner-Software | – | ja, ab Tarif L | ja |
-| App fürs Handy | nein | – | Web-Version | ja | ja |
+| Umsatzsteuer-Voranmeldung | Zahlen und Datei zum Hochladen in Mein ELSTER. Direktes Senden mit eigenem Entwicklerzugang ¹ | über Partner-Software | – | ja, ab Tarif L | ja |
+| App fürs Handy | mit eigenem Server, aus dem Browser installiert ¹ | – | Web-Version | ja | ja |
 
 – : auf den genannten Seiten nicht angegeben. ¹ Noch nicht mit echten Geräten, Shops oder einer echten Übertragung geprüft, siehe [Grenzen](#grenzen). Preise ohne Umsatzsteuer und ohne zeitlich begrenzte Rabatte.
 
 Quellen: Fakturama ([Funktionen](https://www.fakturama.info/), [Download](https://www.fakturama.info/download/), [Version 2.2.0](https://www.fakturama.info/version-2-2-0/)), [Rechly Desktop](https://rechly.de/desktop), [Lexware Office](https://www.lexware.de/preise/), [sevdesk](https://sevdesk.de/preise/). Etwas stimmt nicht mehr? Bitte als [Issue](../../issues) melden, wir berichtigen es.
 
-**Wann ein anderes Programm besser passt:** Sie wollen die Umsatzsteuer-Voranmeldung ohne den Umweg über Mein ELSTER abgeben, Ihr Bankkonto online verbinden oder vom Handy aus arbeiten. Dafür sind Cloud-Dienste wie Lexware Office und sevdesk gemacht.
+**Wann ein anderes Programm besser passt:** Sie wollen die Umsatzsteuer-Voranmeldung ohne Mein ELSTER und ohne eigenen Entwicklerzugang abgeben, Ihr Bankkonto ohne eigene Registrierung online verbinden oder vom Handy aus arbeiten, ohne einen eigenen Server aufzustellen. Dafür sind Cloud-Dienste wie Lexware Office und sevdesk gemacht.
 
 ## Ein Blick ins Programm
 
@@ -66,6 +67,8 @@ Quellen: Fakturama ([Funktionen](https://www.fakturama.info/), [Download](https:
 | ![Einnahmen und Ausgaben je Monat und nach Zeilen der Anlage EÜR](docs/images/de-gewinn.png)<br>**EÜR:** nach den Zeilen der Anlage | ![Aufmaß mit Räumen, Positionen und dem Blatt für den Kunden](docs/images/de-aufmass.png)<br>**Aufmaß:** Räume messen, abrechnen |
 | ![Schnellverkauf mit Warenkorb und Zahlung per Karte oder GiroCode](docs/images/de-verkauf.png)<br>**Schnellverkauf:** scannen, kassieren | ![Bestellungen aus den Onlineshops, fertig für die Rechnung](docs/images/de-shops.png)<br>**Onlineshops:** ein Klick, alle Rechnungen |
 | ![Kasse mit Bestand, Belegen und Tagesabschluss](docs/images/de-kasse.png)<br>**Kasse:** Bestand, Belege, Tagesabschluss | ![Kartengerät, Kassenlade, TSE und Drucker an einer Stelle](docs/images/de-geraete.png)<br>**Geräte:** einmal verbinden, fertig |
+| ![Bankseite mit abgeholten Umsätzen und Vorschlägen zur Zuordnung](docs/images/de-kontoabruf.png)<br>**Kontoabruf (Beta):** Umsätze direkt von der Bank | ![Umsatzsteuer-Voranmeldung mit dem Knopf zum direkten Senden an ELSTER](docs/images/de-elster.png)<br>**ELSTER (Beta):** Voranmeldung direkt senden |
+| ![Archiv, Protokollprüfung, Verfahrensdokumentation und Monatsabschluss auf einer Seite](docs/images/de-ordnung.png)<br>**Betriebsprüfung:** alles Nötige auf einer Seite | ![Benutzer mit ihren Rollen, vom Inhaber bis zur Betriebsprüfung](docs/images/de-benutzer.png)<br>**Benutzer:** jede Person mit ihrer Rolle |
 
 Alle Firmen und Personen auf den Bildern sind erfunden.
 
@@ -86,10 +89,12 @@ Alle Firmen und Personen auf den Bildern sind erfunden.
 
 - **Bankkonten**: Die IBAN aus der Einrichtung ist das Standardkonto und steht auf jeder Rechnung, im GiroCode und in der E-Rechnung. Weitere Konten brauchen nur ihre IBAN. Auf einer einzelnen Rechnung wählen Sie ein anderes, und jede Zahlung zeigt, wo das Geld einging. Auch PayPal und Kreditkarte passen in die Liste.
 - **Kontoauszüge**: Auszug aus dem Online-Banking (CAMT, MT940, CSV oder Excel) ins Fenster ziehen. Das Konto erkennt das Programm an der Datei. Das Programm schlägt zu Zahlungen die passende Rechnung vor, auch bei Skonto, Teilzahlung und Sammelüberweisung, und merkt sich, was wiederkehrt.
+- **Kontoabruf (FinTS, Beta)**, ausgeschaltet, bis jemand ihn braucht: Umsätze kommen auf Knopfdruck oder täglich direkt von der Bank, Freigabe in der Banking-App, per photoTAN oder chipTAN. Dafür beantragen Sie einmal eine kostenlose Registrierungsnummer bei der Deutschen Kreditwirtschaft, das Programm führt durch die Schritte. Es liest nur, überweisen kann es nicht.
 - **Kassenbuch**, ausgeschaltet, bis jemand es braucht: für Betriebe, die ab und zu Bargeld annehmen und eine Quittung von Hand schreiben. Bestand, Zahlungen zu Rechnungen, Ausgaben, Einzahlung bei der Bank, Zählung und ein Monatsblatt als PDF. Einträge lassen sich nur mit einer Gegenbuchung aufheben.
 - **Ausgaben**: Beleg als Foto, PDF oder E-Rechnung ablegen. Aus PDF und E-Rechnung liest das Programm Lieferant, Betrag, Datum und Steuer, bei Fotos bleiben meist drei Felder.
 - **Einnahmen und Ausgaben (EÜR)**: Übersicht nach den Zeilen der Anlage EÜR, mit Abschreibung, Bewirtung zu 70 % und Kilometerpauschale, als PDF und CSV für die Steuerberatung.
 - **Umsatzsteuer-Voranmeldung**: Das Programm rechnet die Kennzahlen aus Rechnungen und Ausgaben, nennt die Frist und erzeugt die Datei zum Hochladen in Mein ELSTER. Zu jeder Zahl zeigt es die Belege dahinter. Abgegeben wird erst dort, von Ihnen.
+- **Direkt an ELSTER senden (Beta)**, ausgeschaltet, bis jemand es braucht: Voranmeldung, Berichtigung, Dauerfristverlängerung und Sondervorauszahlung gehen aus dem Programm an das Finanzamt. Die amtliche Prüfung läuft vorher, Transferticket und Protokoll bleiben gespeichert. Dafür brauchen Sie einen eigenen Entwicklerzugang bei ELSTER und die Software ERiC der Steuerverwaltung. Sie liegt dem Programm nicht bei, und der Antrag kann abgelehnt werden. Für die meisten bleibt die Datei der einfachere Weg.
 - **DATEV-Export** (Buchungsstapel für SKR03 und SKR04) und ein Archiv aller Belege als ZIP.
 - **Ordnung für die Betriebsprüfung**: Monate abschließen, danach gehen Korrekturen nur noch als Gegenbuchung. Die Verfahrensdokumentation füllt das Programm aus Ihren Einstellungen aus und hebt jede Fassung auf. Das Archiv enthält alle Listen mit einer index.xml nach dem Beschreibungsstandard der Finanzverwaltung.
 
@@ -113,6 +118,7 @@ Alle Firmen und Personen auf den Bildern sind erfunden.
 
 ### Büro und Sicherheit
 
+- **Mehrere Personen** mit dem eigenen Server: Rollen von Inhaber bis Steuerberatung, eigene Rollen, Freigabe von Entwürfen, Anmeldung in zwei Schritten.
 - **Mehrere Firmen** in einem Programm, jede mit eigener Datenbank, eigenen Nummern und eigener Sicherung.
 - **Übernahme aus dem alten Programm**: Kunden und Artikel aus CSV oder Excel. Die Spalten erkennt das Programm selbst.
 - **Module**: Was ein Betrieb nicht braucht, lässt sich ausschalten und verschwindet aus dem Menü.
@@ -131,6 +137,23 @@ Weitere Programme wie Java, Docker oder eine Datenbank sind nicht nötig. Beim A
 
 > Die Installationsdateien sind noch nicht mit einem gekauften Zertifikat signiert. Windows zeigt deshalb „Der Computer wurde durch Windows geschützt“ (Weitere Informationen → Trotzdem ausführen), macOS verlangt eine Freigabe unter Systemeinstellungen → Datenschutz & Sicherheit. Zu jeder Version liegt eine `SHA256SUMS.txt` bei, mit der sich die Datei vergleichen lässt. Für Windows bewerben wir uns um die kostenlose Signatur der [SignPath Foundation](https://signpath.org/). Wer die Dateien baut und freigibt, steht in der [Code signing policy](CODE_SIGNING_POLICY.md).
 
+## Für mehrere Personen und fürs Handy
+
+Mit Docker wird aus Neu-Rechnung ein Server, den alle im Browser nutzen. [Eine Datei](packaging/docker/compose.yaml), ein Befehl:
+
+```sh
+docker compose up -d
+```
+
+![Neu-Rechnung auf dem Handy: Übersicht, Beleg fotografieren, Zeiten erfassen](docs/images/de-telefon.png)
+
+- **Rollen:** Inhaber, Buchhaltung, Büro, Mitarbeit, Steuerberatung, Betriebsprüfung oder eigene. Wer nicht festschreiben darf, legt Entwürfe zur Freigabe vor.
+- **Handy:** auf dem Startbildschirm ablegen, Belege fotografieren, Zeiten erfassen, auch ohne Verbindung.
+- **PostgreSQL** ist dabei und richtet sich selbst ein. Zertifikat, tägliche Sicherung und Prüfung laufen von selbst.
+- **Umziehen** geht mit einer Datei, vom Rechner auf den Server und zurück.
+
+Nicht dabei ist die Kasse mit Bargeld, die gibt es nur im installierten Programm. Alles Weitere steht in der [Anleitung für den Server](docs/server.md).
+
 ## Häufige Fragen
 
 **Ist Neu-Rechnung wirklich kostenlos?**
@@ -146,7 +169,7 @@ Ja. XML oder PDF ins Fenster ziehen, das Programm zeigt den Inhalt lesbar an und
 Ja. Schreiben, Prüfen, Drucken und Speichern laufen ohne Verbindung. Internet brauchen nur E-Mail, Updates und die Dienste, die Sie selbst einschalten.
 
 **Ist Neu-Rechnung eine Alternative zu Lexware Office (früher lexoffice) oder sevdesk?**
-Für Rechnungen, Angebote, Mahnungen, Ausgaben, die Vorbereitung der EÜR und die Zahlen der Umsatzsteuer-Voranmeldung ja. Online-Banking, Lohnabrechnung und eine Handy-App gibt es hier nicht.
+Für Rechnungen, Angebote, Mahnungen, Ausgaben, die Vorbereitung der EÜR und die Zahlen der Umsatzsteuer-Voranmeldung ja. Überweisungen und Lohnabrechnung gibt es hier nicht.
 
 **Darf ich Bargeld annehmen?**
 Ja. Wer es nur ab und zu tut, schreibt eine Quittung von Hand und trägt sie ins Kassenbuch des Programms ein. Wer am Tresen verkauft und den Beleg vom Programm drucken lässt, braucht die Kasse mit TSE. Ab 2028 wird eine elektronische Kasse für viele Betriebe [zur Pflicht](https://www.haufe.de/steuern/gesetzgebung-politik/gesetz-zur-einfuehrung-einer-kassenpflicht_168_691756.html), wenn der Gesamtumsatz über 100.000 Euro im Jahr liegt.
@@ -157,8 +180,11 @@ Ja. Ein Haken bei der Einrichtung genügt, dann schreibt das Programm Rechnungen
 **Ist das Programm GoBD-zertifiziert?**
 Nein. Festgeschriebene Belege sind gegen Änderungen gesperrt, und ein Protokoll macht Eingriffe erkennbar. Monate lassen sich abschließen, und die Verfahrensdokumentation füllt das Programm für Sie aus. Ob Ihr Ablauf die GoBD erfüllt, hängt auch von Ihnen ab. Ein amtliches Siegel dafür gibt es nicht.
 
+**Können mehrere Personen gleichzeitig damit arbeiten?**
+Ja, mit dem [eigenen Server](docs/server.md). Jede Person hat ein Konto und eine Rolle, und alle sehen Änderungen sofort. Das installierte Programm ist für eine Person an einem Rechner gedacht.
+
 **Komme ich mit meinen Daten wieder heraus?**
-Ja. Alle Belege gibt es als ZIP-Archiv, Buchungen für DATEV, Auswertungen als CSV. Die Datenbank ist eine gewöhnliche SQLite-Datei.
+Ja. Alle Belege gibt es als ZIP-Archiv, Buchungen für DATEV, Auswertungen als CSV. Die Datenbank ist eine gewöhnliche SQLite-Datei, auf dem Server auf Wunsch PostgreSQL.
 
 ## Belegarten
 
@@ -198,7 +224,7 @@ Alles liegt in einem Ordner auf dem eigenen Rechner:
 | macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
 | Linux | `~/.config/Neu-Rechnung/Daten` |
 
-- Keine Telemetrie. Verbindungen gehen nur zum eigenen Mailserver und, falls eingeschaltet, zum eigenen Cloud-Speicher, zur TSE der Kasse, zum Kartengerät und zu Ihren Onlineshops. Dazu kommt zweimal am Tag die Frage nach einer neuen Version bei GitHub. Sie enthält keine Kennung und keine Ihrer Daten und lässt sich abschalten. Geräte im eigenen Netz sucht das Programm nur auf Knopfdruck.
+- Keine Telemetrie. Verbindungen gehen nur zum eigenen Mailserver und, falls eingeschaltet, zum eigenen Cloud-Speicher, zur TSE der Kasse, zum Kartengerät, zu Ihrer Bank, zu ELSTER und zu Ihren Onlineshops. Dazu kommt zweimal am Tag die Frage nach einer neuen Version bei GitHub. Sie enthält keine Kennung und keine Ihrer Daten und lässt sich abschalten. Geräte im eigenen Netz sucht das Programm nur auf Knopfdruck.
 - Mail-Passwörter und Zugänge zu Diensten verschlüsselt das Betriebssystem. Sie gelten nur auf diesem Rechner und müssen nach einem Umzug neu eingegeben werden.
 - Festgeschriebene Belege, Zahlungen und empfangene Dateien sind gegen Ändern und Löschen gesperrt. Ein verkettetes Protokoll macht Eingriffe in die Datenbank erkennbar. Das Programm rechnet es einmal in der Woche nach und meldet sich, wenn eine ältere Datenbank eingesetzt wurde.
 - **Die Sicherung ist Ihre Aufgabe.** Unter Einstellungen → Sicherung einen Ordner auf einem zweiten Laufwerk wählen, dann entsteht täglich eine Kopie. Oder dort „In der Cloud sichern“ einrichten: Die Daten werden vor dem Hochladen mit AES-256 verschlüsselt, der Schlüssel bleibt bei Ihnen. Ohne die Rettungsdatei kann niemand die Sicherung öffnen, bewahren Sie sie deshalb getrennt vom Rechner auf.
@@ -213,10 +239,11 @@ Lesen Sie diese Punkte, bevor Sie sich auf das Programm verlassen.
 - Das Programm ist keine Steuerberatung und nicht nach GoBD zertifiziert. Die Rechtslage ist mit Stand 25.12.2026 eingearbeitet. Lassen Sie Ihren Ablauf von einer Steuerberatung prüfen. Die index.xml im Archiv ist gegen die veröffentlichte Beschreibung geprüft, nicht mit der Prüfsoftware der Finanzverwaltung.
 - **Kasse, TSE, Kartengeräte und Kassenlade sind bisher nur mit Nachbauten geprüft, nicht mit echten Geräten oder Zugängen.** Probieren Sie sie zuerst in einer eigenen Testfirma aus, bei fiskaly mit einem Testschlüssel und bei Epson mit einer Entwickler-TSE, und lassen Sie Einrichtung und Export von Ihrer Steuerberatung ansehen, bevor Sie echtes Bargeld buchen. Der DSFinV-K-Export wurde gegen die veröffentlichte Beschreibung geprüft, nicht mit der Prüfsoftware der Finanzverwaltung. Für Aufzeichnungen ab 2029 ist eine neuere Fassung vorgeschrieben.
 - **Die Anbindung der Onlineshops ist bisher nur mit Nachbauten geprüft, nicht mit echten Shops und Konten.** Die Datei für xt:Commerce, modified und osCommerce lief dazu auf echtem PHP (5.6 bis 8.4) mit MySQL und MariaDB, aber mit selbst angelegten Tabellen. Beginnen Sie mit wenigen Bestellungen und lassen Sie „Rechnungen von selbst schreiben“ zuerst ausgeschaltet.
-- **Die Umsatzsteuer-Voranmeldung sendet das Programm nicht selbst.** Es erzeugt eine Datei, die Sie in Mein ELSTER hochladen, prüfen und dort absenden. Mit einer echten Übertragung ist sie noch nicht erprobt. Vergleichen Sie beim ersten Mal jede Zahl.
+- **Der Kontoabruf (FinTS) ist bisher nur mit einer nachgebauten Bank geprüft, nicht mit einer echten.** Vergleichen Sie die ersten Umsätze mit dem Kontoauszug Ihrer Bank.
+- **Die Umsatzsteuer-Voranmeldung ist noch nicht mit einer echten Übertragung erprobt.** Ohne eigenen Entwicklerzugang sendet das Programm nichts, sondern erzeugt eine Datei, die Sie in Mein ELSTER hochladen, prüfen und dort absenden. Das direkte Senden ist bisher nur mit einem Nachbau von ERiC geprüft. Schalten Sie dort zuerst „Nur testen“ ein, und vergleichen Sie beim ersten Mal jede Zahl. Auf Rechnern mit Linux und ARM-Prozessor gibt es ERiC nicht.
 - **Das Kassenbuch ersetzt keine Kasse.** Es übernimmt, was Sie schon auf Papier festgehalten haben, und druckt deshalb selbst keine Quittung. Ob es für Ihren Betrieb reicht, klären Sie mit Ihrer Steuerberatung.
 - Der DATEV-Export folgt der veröffentlichten Formatbeschreibung (EXTF 700). Er enthält Ausgangsrechnungen, aber keine Gutschriften nach § 14 Abs. 2 UStG und keine Eingangsrechnungen. Machen Sie vor dem ersten echten Einsatz einen Probeimport mit Ihrer Kanzlei.
-- Ein Benutzer, ein Rechner. Mehrplatzbetrieb gibt es nicht.
+- Das installierte Programm ist für eine Person an einem Rechner. Für mehrere gibt es den [Server](docs/server.md). **Er ist neu.** Geprüft wird er automatisch, auch mit PostgreSQL, im Alltag und auf vielen Handys ist er noch nicht erprobt. Kasse, Kartengerät und Kassenlade gibt es dort nicht.
 - Unter macOS und Linux wird jede Version automatisch installiert, gestartet und mit einer E-Rechnung geprüft. Im Alltag ist sie dort noch wenig erprobt.
 
 <details>
@@ -224,7 +251,7 @@ Lesen Sie diese Punkte, bevor Sie sich auf das Programm verlassen.
 
 - Microsoft 365 und Outlook.com erlauben keinen Abruf mit Passwort. Solche Rechnungen als Datei speichern und in den Eingang ziehen.
 - Die Übersicht der Einnahmen und Ausgaben ist keine Steuererklärung und ersetzt keine Bilanz. Die Zeilennummern folgen den Vordrucken 2025 und 2026. Die private Nutzung eines Firmenwagens, Rücklagen und Sonderabschreibungen fehlen.
-- Kontoauszüge kommen als Datei, einen direkten Abruf bei der Bank gibt es nicht. CSV-Dateien erkennt das Programm an ihren Spalten. Geprüft ist das mit nachgebauten Beispielen, nicht mit einer echten Datei von jeder Bank.
+- Der Kontoabruf geht mit deutschen Banken, die FinTS mit PIN und TAN anbieten. Bei einigen kennt das Programm die Adresse, bei den übrigen steht sie auf der Website der Bank. Kreditkarten, Depots und Konten in fremder Währung holt es nicht. CSV-Dateien erkennt das Programm an ihren Spalten. Geprüft ist das mit nachgebauten Beispielen, nicht mit einer echten Datei von jeder Bank.
 - Text auf Fotos liest das Programm nicht. Ausgaben sind noch nicht im DATEV-Export enthalten.
 - Bar kassieren und den Beleg dazu drucken geht nur mit einer zertifizierten technischen Sicherheitseinrichtung (TSE), so verlangt es [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html). Das Programm kennt zwei Wege: die TSE von Epson und die Cloud-TSE von fiskaly, deren kostenpflichtigen Vertrag Sie selbst mit dem Anbieter schließen. Der USB-Stick von Epson steckt am Computer und braucht den Windows-Treiber von Epson. Im Epson-Bondrucker mit Netzwerkanschluss funktioniert die microSD-Ausführung. TSE von Swissbit und Diebold Nixdorf gehen nicht, weil ihre Schnittstellen nicht offen sind.
 - Kartengeräte müssen am Netzwerk hängen und die ZVT-Schnittstelle für Kassen anbieten, die Ihr Zahlungsanbieter freischaltet. Außerdem geht der SumUp Solo. Geräte, die nur ein serielles oder USB-Kabel haben, werden nicht unterstützt.

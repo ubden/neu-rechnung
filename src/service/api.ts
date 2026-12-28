@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { basename } from 'node:path'
+import { mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import type { Company, DocData, DocKind } from '../core/types.ts'
 import { localToday } from '../core/calc.ts'
 import { DOC_TYPES } from '../core/doctypes.ts'
@@ -10,8 +10,11 @@ import { RULES_LABEL } from '../validation/label.ts'
 import type { App } from './app.ts'
 import { accountBack, accountDrop, accountMain, accountSave, docAccount, type AccountInput } from './accounts.ts'
 import { cashCount, cashMove, cashPay, cashSheet, cashStart, cashState, cashUndo } from './cashbook.ts'
+import type { BankAnswer } from '../bank/fints.ts'
+import type { ElsterTask } from './types.ts'
+import { elsterAgree, elsterAnswer, elsterCert, elsterCheck, elsterFolder, elsterMaker, elsterOn, elsterPdf, elsterSend, elsterState, elsterTest, elsterView } from './elster.ts'
+import { fintsAccount, fintsAnswer, fintsConnect, fintsDaily, fintsFetch, fintsForget, fintsNumber, fintsOff, fintsOn, fintsState, fintsStop } from './fints.ts'
 import { acceptBank, assignBank, bankChoices, bankState, importBank, releaseBank, undoImport } from './bank.ts'
-import type { Companies } from './companies.ts'
 import { bookWaiting, draftFromIncoming, dropFile, entryFile, gaps, getEntry, knownFile, listEntries, saveEntry, suppliers, voidEntry, waiting } from './entries.ts'
 import { profit, profitExport } from './profit.ts'
 import { dropVatOwn, fileVat, saveVatOwn, saveVatRule, saveVatSpecial, unfileVat, vatExport, vatPage } from './vat.ts'
@@ -31,9 +34,11 @@ import { closedUntil, closeMonth, closingInfo } from './closing.ts'
 import { procedureFile, procedurePreview, procedureSave } from './procedure.ts'
 import { checkNow, guardOk, recordsState } from './watch.ts'
 import { legalText, systemName, type LegalFile } from './legal.ts'
-import { SUPPORT_MAIL } from '../core/about.ts'
+import { linkOk } from '../core/links.ts'
 import { shopBill, shopConnect, shopDraft, shopFile, shopLinkFile, shopOff, shopProducts, deliver, shopRefund, shopRefundDraft, shopRefundSkip, shopRows, shopSend, shopSent, shopSet, shopSettled, shopSkip, shopState, shopSync, shopView } from './shops.ts'
 import { cloudConnect, cloudFind, cloudOff, cloudRelink, cloudRestore, cloudRun, cloudState, rescueFile, rescueSaved, type CloudInput } from './cloud.ts'
+import { moveBack, moved, moveOut } from './move.ts'
+import { still } from './reads.ts'
 import { addFiles, deleteFile, extraFile, getExtras, saveNote, setFileSend } from './extras.ts'
 import { deleteDesign, keepLabelPrefs, labels, listDesigns, saveDesign, type LabelRequest } from './labels.ts'
 import { bestSellers, saleCancel, saleDay, saleDoc, saleLines, salePaid, saleQr, saleReturn, sell, type SaleInput } from './sale.ts'
@@ -46,14 +51,14 @@ import type { MeasureData } from '../core/measure.ts'
 import type { LabelDesign } from '../core/labels.ts'
 import { computeTotals } from '../core/calc.ts'
 import { byMail, type ShopId } from '../shops/order.ts'
-import type { BankCreate, BankItem, CardInput, CashInput, EntryInput, MailSettings, Prefs, ProcedureAnswers, ProductRow, ShopChange, ShopInput, TillMove, TimeInput, Timer, UpdateState } from './types.ts'
+import type { BankCreate, BankItem, CardInput, CashInput, CompanyInfo, EntryInput, FintsInput, MailSettings, Prefs, ProcedureAnswers, ProductRow, ShopChange, ShopInput, TillMove, TimeInput, Timer, UpdateState } from './types.ts'
 
 /** Was die Umgebung bereitstellt: Dateidialoge und das Öffnen von Links. */
 export interface Host {
   saveFile(name: string, bytes: Uint8Array): Promise<string | null>
   /** Zielpfad für eine Datei, die der Dienst selbst schreibt */
   pickSave(name: string): Promise<string | null>
-  pickOpen(kind: 'invoice' | 'backup' | 'template' | 'image' | 'rescue'): Promise<string[]>
+  pickOpen(kind: 'invoice' | 'backup' | 'template' | 'image' | 'rescue' | 'cert'): Promise<string[]>
   pickDir(): Promise<string | null>
   openExternal(url: string): Promise<void>
   showFolder(path: string): Promise<void>
@@ -62,29 +67,36 @@ export interface Host {
   print(bytes: Uint8Array, o: { printer?: string; width: number; height: number }): Promise<boolean>
   /** Neue Versionen. Fehlt beim Entwickeln im Browser. */
   updates?: { state(): UpdateState; check(): Promise<UpdateState>; load(): Promise<UpdateState>; setAuto(on: boolean): UpdateState; install(): void }
+  /** Übernimmt eine fertige Datei, statt sie erst in den Speicher zu holen */
+  giveFile?(name: string, path: string): string
   /** Schickt Bytes ungefiltert an einen Drucker, für die Kassenlade */
   raw(printer: string, bytes: Uint8Array): Promise<void>
 }
+/** Die Firmen, zwischen denen man wechseln kann. Am Rechner sind es Ordner, auf dem Server die Firmen, zu denen jemand Zugang hat. */
+export interface Hub { list(): CompanyInfo[]; add(): void; select(id: string): void; discard(): void }
 export interface PrinterInfo { name: string; label: string; isDefault: boolean }
 const NO_UPDATES: UpdateState = { mode: 'none', auto: false, restart: false, checked: null, updated: false, state: 'idle' }
 type PrintUse = keyof Prefs['printers']
 /** Seitengröße der ersten Seite in Millimetern */
 const paperOf = (pdf: Uint8Array): { width: number; height: number } => { const x = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(Buffer.from(pdf).toString('latin1')); return x ? { width: Number(x[1]) / 2.834645669, height: Number(x[2]) / 2.834645669 } : { width: 210, height: 297 } }
-const LINKS = /^https:\/\/(hub\.fiskaly\.com|www\.elster\.de|github\.com|www\.gesetze-im-internet\.de|www\.bundesbank\.de|e-rechnung-bund\.de|xeinkauf\.de|www\.datev\.de|docs\.(hetzner|ionos|ovhcloud|wasabi)\.com|docs\.aws\.amazon\.com|me\.sumup\.com|www\.epson\.de|(dev|admin)\.shopify\.com|shopify\.dev|sellercentral(-europe)?\.amazon\.(de|com)|solutionproviderportal\.amazon\.com|developer-docs\.amazon|www\.bzst\.de|www\.ubden\.com)\//
 
 /** Vollständige Schnittstelle zwischen Oberfläche und Dienst. Nur diese Namen sind von außen aufrufbar. */
-export function createApi(app: App, host: Host, hub?: Companies) {
+export function createApi(app: App, host: Host, hub?: Hub) {
   const file = async (f: { name: string; bytes: Uint8Array }) => host.saveFile(f.name, f.bytes)
   const print = async (bytes: Uint8Array, use: PrintUse, printer?: string | null, size = paperOf(bytes)) => {
     const ok = await host.print(bytes, { ...size, ...(printer ? { printer } : {}) }), known = app.prefs().printers
-    if (ok && (printer || undefined) !== known[use]) app.savePrefs({ printers: { ...known, [use]: printer || undefined } })
+    // Auf dem Server druckt der Browser, da gibt es keinen Drucker zu merken.
+    if (ok && !app.opt.server && (printer || undefined) !== known[use]) app.savePrefs({ printers: { ...known, [use]: printer || undefined } })
     return ok
   }
   /** Führt einen Vorgang an der Kasse aus und öffnet danach die Lade, falls Bargeld dabei war. Fehler der Lade halten ihn nicht auf. */
   const cashNr = async (run: Promise<number>) => { const nr = await run; void drawerAfter(app, host, { nr }).catch(() => undefined); return nr }
   const cashDoc = async (run: Promise<number>) => { const doc = await run; void drawerAfter(app, host, { doc }).catch(() => undefined); return doc }
+  /** Eine Arbeit, die nebenher in eine Datei schreibt. Bleibt sie liegen, verschwindet sie hier. */
+  let count = 0
+  const aside = async <T>(run: (tmp: string) => Promise<T>): Promise<T> => { const dir = join(app.opt.dataDir, 'backups'), tmp = join(dir, `paket-${Date.now()}-${++count}.tmp`); mkdirSync(dir, { recursive: true }); try { return await run(tmp) } finally { rmSync(tmp, { force: true }) } }
   const rescue = async () => { const [p] = await host.pickOpen('rescue'); return p ? readFileSync(p, 'utf8') : null }
-  return {
+  const api = {
     state: () => ({ ...app.state(), companies: hub?.list() ?? [] }),
     companyAdd: () => hub?.add(), companySelect: (id: string) => hub?.select(id), companyDiscard: () => hub?.discard(),
     meta: () => ({ rules: RULES_LABEL, presets: MAIL_PRESETS, accounts: ACCOUNTS, today: localToday(), system: systemName() }),
@@ -107,9 +119,9 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     templateImport: async () => { const [p] = await host.pickOpen('template'); return p ? app.importTemplate(readFileSync(p, 'utf8')) : null },
 
     docs: (f?: Parameters<App['listDocs']>[0]) => app.listDocs(f), doc: (id: number) => app.getDoc(id), docNew: (kind: DocKind) => app.newDraft(kind),
-    docSave: (d: DocData, id?: number) => app.saveDraft(d, id), docDelete: (id: number) => app.deleteDraft(id), docCheck: (d: DocData) => app.check(d),
+    docSave: (d: DocData, id?: number, rev?: number | null) => app.saveDraft(d, id, undefined, rev), docReady: (id: number, on: boolean) => app.readyDoc(id, on), docDelete: (id: number) => app.deleteDraft(id), docCheck: (d: DocData) => app.check(d),
     docPreview: (d: DocData, tpl?: Partial<Template>, as?: Company) => app.preview(d, tpl, as),
-    docFinalize: (id: number) => app.finalize(id), docFollowUp: (id: number, kind: DocKind | 'copy', more?: number[], pick?: string[]) => app.createFollowUp(id, kind, more ?? [], pick ?? []),
+    docFinalize: (id: number, rev?: number | null) => { app.sameDraft(id, rev); return app.finalize(id) }, docFollowUp: (id: number, kind: DocKind | 'copy', more?: number[], pick?: string[]) => app.createFollowUp(id, kind, more ?? [], pick ?? []),
     docVoid: (id: number, on: boolean) => app.voidDoc(id, on), docDeliveries: (id: number) => app.openDeliveries(id),
     extras: (id: number) => getExtras(app, id), noteSave: (id: number, text: string) => saveNote(app, id, text), fileAdd: (id: number, files: { name: string; bytes: Uint8Array }[]) => addFiles(app, id, files),
     fileSend: (id: number, on: boolean) => setFileSend(app, id, on), fileDelete: (id: number) => deleteFile(app, id), extraSave: (id: number) => file(extraFile(app, id)),
@@ -137,20 +149,33 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     bank: () => bankState(app), bankChoices: (id: number) => bankChoices(app, id), bankImport: (files: { name: string; bytes: Uint8Array }[], into?: string | null) => importBank(app, files, into),
     bankAssign: (id: number, items: BankItem[], create?: BankCreate | null, also?: number[] | null) => assignBank(app, id, items, create, also ?? []), bankAccept: (ids?: number[] | null) => acceptBank(app, ids),
     bankRelease: (id: number) => releaseBank(app, id), bankUndo: (id: number) => undoImport(app, id),
+    fints: () => fintsState(app), fintsOn: (on: boolean) => fintsOn(app, on), fintsNumber: (raw: string) => fintsNumber(app, raw), fintsConnect: (x: FintsInput) => fintsConnect(app, x), fintsFetch: (id: string, x?: { pin: string; keep?: boolean } | null) => fintsFetch(app, id, x), fintsAnswer: (run: string, x?: BankAnswer | null) => fintsAnswer(app, run, x ?? {}), fintsStop: (run: string) => fintsStop(app, run),
+    fintsAccount: (id: string, iban: string, on: boolean) => fintsAccount(app, id, iban, on), fintsForget: (id: string) => fintsForget(app, id), fintsOff: (id: string) => fintsOff(app, id), fintsDaily: () => fintsDaily(app),
 
     entries: (f?: { q?: string; year?: number }) => listEntries(app, f), entry: (id: number) => getEntry(app, id), entrySave: (x: EntryInput) => saveEntry(app, x), entryVoid: (id: number) => voidEntry(app, id),
     entryFile: (id: number) => entryFile(app, id), entryFileSave: (id: number) => file(entryFile(app, id)), entryFileVoid: (id: number) => dropFile(app, id), entryKnown: (bytes: Uint8Array) => knownFile(app, bytes),
     suppliers: () => suppliers(app), entryGaps: (x: Parameters<typeof gaps>[1]) => gaps(app, x), entryFrom: (incomingId: number) => draftFromIncoming(app, incomingId), entryWaiting: () => waiting(app).length, entryBook: () => bookWaiting(app),
     profit: (year: number) => profit(app, year), profitExport: async (year: number, as: 'pdf' | 'csv') => file(await profitExport(app, year, as)),
-    vat: (period?: string | null) => { const d = vatPage(app, period), to = d.report?.state === 'filed' ? d.report.to.slice(0, 7) : null; return { ...d, close: to && to > (closedUntil(app) ?? '') ? to : null } }, vatExport: async (period: string, as: 'xml' | 'pdf' | 'csv') => file(await vatExport(app, period, as)), vatRule: (x: Parameters<typeof saveVatRule>[1]) => saveVatRule(app, x), vatSpecial: (year: number, amount: string) => saveVatSpecial(app, year, amount),
+    vat: (period?: string | null) => { const d = vatPage(app, period), to = d.report?.state === 'filed' ? d.report.to.slice(0, 7) : null; return { ...d, close: to && to > (closedUntil(app) ?? '') ? to : null, elster: elsterView(app, d.report) } }, vatExport: async (period: string, as: 'xml' | 'pdf' | 'csv') => file(await vatExport(app, period, as)), vatRule: (x: Parameters<typeof saveVatRule>[1]) => saveVatRule(app, x), vatSpecial: (year: number, amount: string) => saveVatSpecial(app, year, amount),
     vatOwn: (x: Parameters<typeof saveVatOwn>[1]) => saveVatOwn(app, x), vatOwnDrop: (id: number, period: string) => dropVatOwn(app, id, period), vatFile: (period: string) => fileVat(app, period), vatUnfile: (id: number) => unfileVat(app, id),
+    elster: () => elsterState(app), elsterOn: (on: boolean) => elsterOn(app, on), elsterMaker: (raw: string) => elsterMaker(app, raw), elsterTest: (on: boolean) => elsterTest(app, on),
+    // Auf dem Server steht der Ordner fest, dort wählt ihn niemand aus.
+    elsterFolder: async () => { const dir = app.opt.server ? '' : await host.pickDir(); return dir === null ? null : elsterFolder(app, dir) },
+    elsterCert: async () => { const [p] = await host.pickOpen('cert'); return p ? elsterCert(app, basename(p), new Uint8Array(readFileSync(p))) : null },
+    elsterAgree: () => elsterAgree(app), elsterCheck: (t: ElsterTask) => elsterCheck(app, t), elsterSend: (t: ElsterTask, pin: string, key: string) => elsterSend(app, t, pin, key), elsterAnswer: (id: number, arrived: boolean) => elsterAnswer(app, id, arrived), elsterPdf: async (id: number) => file(elsterPdf(app, id)),
 
     mail: () => mailSettings(app), mailSave: async (s: MailSettings, pw?: { smtp?: string; imap?: string }) => { const x = await saveMailSettings(app, s, pw); /* Was auf ein richtiges Passwort gewartet hat, geht jetzt hinaus. */ if (shopState(app).links.some((l) => byMail(l.shop) && l.hold)) void deliver(app); return x },
     mailTestSmtp: (s: MailSettings, pw?: string) => checkSmtp(app, s, pw), mailTestImap: (s: MailSettings, pw?: string) => checkImap(app, s, pw),
     mailDraft: (ref: { docId?: number; dunningId?: number }) => mailDraft(app, ref), mailSend: (m: Parameters<typeof sendDocument>[1]) => sendDocument(app, m), mailFetch: () => fetchMail(app),
 
-    datevExport: async (from: string, to: string, withDocs: boolean) => { const r = datevExport(app, from, to, withDocs); return { path: r.count || r.cash ? await host.saveFile(r.name, r.zip) : null, count: r.count + r.cash, files: r.files.length, skipped: r.skipped } },
-    archiveExport: async (from: string, to: string) => { const r = archiveExport(app, from, to); return { path: await host.saveFile(r.name, r.zip), count: r.count } },
+    datevExport: async (from: string, to: string, withDocs: boolean) => {
+      const h = app.opt.heavy; if (h && host.giveFile) return aside(async (tmp) => { const r = await h.datev(from, to, withDocs, tmp); app.db.audit('export', 'datev', null, r.log); return { path: r.count || r.cash ? host.giveFile!(r.name, tmp) : null, count: r.count + r.cash, files: r.files, skipped: r.skipped } })
+      const r = datevExport(app, from, to, withDocs); return { path: r.count || r.cash ? await host.saveFile(r.name, r.zip) : null, count: r.count + r.cash, files: r.files.length, skipped: r.skipped }
+    },
+    archiveExport: async (from: string, to: string) => {
+      const h = app.opt.heavy; if (h && host.giveFile) return aside(async (tmp) => { const r = await h.archive(from, to, tmp); app.db.audit('export', 'archive', null, r.log); return { path: host.giveFile!(r.name, tmp), count: r.count } })
+      const r = archiveExport(app, from, to); return { path: await host.saveFile(r.name, r.zip), count: r.count }
+    },
 
     printers: () => host.printers(), docPrint: (artifactId: number, use: PrintUse, printer?: string | null) => print(app.artifact(artifactId).bytes, use, printer),
     labelDesigns: () => listDesigns(app), labelDesignSave: (d: Partial<LabelDesign>) => saveDesign(app, d), labelDesignDelete: (id: string) => deleteDesign(app, id),
@@ -171,7 +196,7 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     timesExport: async (from: string, to: string) => { const s = timesCsv(app, from, to); return s === null ? null : host.saveFile(`Arbeitszeiten_${from}_${to}.csv`, new TextEncoder().encode(s)) },
     docSheets: (id: number) => app.sheets(id),
 
-    measures: () => listMeasures(app), measureNew: (docId?: number | null) => newMeasure(app, docId), measure: (id: number) => getMeasure(app, id), measureSave: (id: number, d: MeasureData) => saveMeasure(app, id, d), measureDelete: (id: number) => deleteMeasure(app, id),
+    measures: () => listMeasures(app), measureNew: (docId?: number | null) => newMeasure(app, docId), measure: (id: number) => getMeasure(app, id), measureSave: (id: number, d: MeasureData, at?: string | null) => saveMeasure(app, id, d, at), measureDelete: (id: number) => deleteMeasure(app, id),
     measurePreview: async (id: number, d: MeasureData) => (await measureSheet(app, id, false, d)).bytes, measureSheetSave: async (id: number, blank: boolean) => file(await measureSheet(app, id, blank)), measureSheetPrint: async (id: number, blank: boolean, printer?: string | null) => print((await measureSheet(app, id, blank)).bytes, 'documents', printer),
     measureBillInfo: (id: number) => measureBill(app, id), measureBill: (id: number, x: MeasureInvoice) => billMeasure(app, id, x),
 
@@ -195,18 +220,21 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     dashboard: () => app.dashboard(), verify: () => checkNow(app),
     records: () => recordsState(app), guardOk: (kind: 'older' | 'clock') => guardOk(app, kind), monthInfo: (month: string) => closingInfo(app, month), monthClose: (month: string) => closeMonth(app, month),
     procedurePreview: (a: ProcedureAnswers) => procedurePreview(app, a), procedureSave: (a: ProcedureAnswers) => procedureSave(app, a), procedureBytes: (id: number) => procedureFile(app, id).bytes, procedureFile: async (id: number) => file(procedureFile(app, id)),
-    backup: async () => { const p = await host.pickSave(`neu-rechnung-${localToday()}.nrbackup`); if (p) app.backup(p); return p },
+    backup: async () => { const p = await host.pickSave(`neu-rechnung-${localToday()}.nrbackup`); if (p) await app.backupSoon(p); return p },
     backupDir: async () => { const d = await host.pickDir(); if (d) app.savePrefs({ backupDir: d }); return d },
-    restore: async () => { const [p] = await host.pickOpen('backup'); return p ? app.restore(p) : null },
+    restore: async () => { const [p] = await host.pickOpen('backup'); if (!p) return null; await app.opt.heavy?.idle(); return app.restore(p) },
+    moveOut: async () => { const p = await host.pickSave(`neu-rechnung-umzug-${localToday()}.nrbackup`); if (p) await moveOut(app, p); return p }, moveBack: () => moveBack(app),
     cloud: () => cloudState(app), cloudConnect: (i: CloudInput) => cloudConnect(app, i), cloudRun: () => cloudRun(app), cloudOff: () => cloudOff(app),
     cloudRescue: async () => { const p = await file(await rescueFile(app)); if (p) rescueSaved(app); return p },
     cloudRelink: async () => { const s = await rescue(); return s === null ? null : cloudRelink(app, s) },
     cloudOpen: async () => { const s = await rescue(); return s === null ? null : cloudFind(app, { rescue: s }) },
     cloudFind: (i: (CloudInput & { key: string }) | null) => cloudFind(app, i), cloudRestore: (key: string) => cloudRestore(app, key),
-    openExternal: async (url: string) => { if (!LINKS.test(url) && !SUPPORT_MAIL.test(url)) throw new AppError('link_blocked'); await host.openExternal(url) },
+    openExternal: async (url: string) => { if (!linkOk(url)) throw new AppError('link_blocked'); await host.openExternal(url) },
     showData: () => host.showFolder(app.opt.dataDir),
   }
+  for (const [k, run] of Object.entries(api) as [string, (...a: unknown[]) => unknown][]) if (!still(k)) (api as Record<string, unknown>)[k] = (...a: unknown[]) => { if (moved(app)) throw new AppError('moved'); return run(...a) }
+  return api
 }
 export type Api = ReturnType<typeof createApi>
 export type ApiError = { code: string; detail?: unknown }
-export const toApiError = (e: unknown): ApiError => (e instanceof AppError ? { code: e.code, detail: e.detail } : { code: String((e as Error).message).includes('LOCKED') ? 'locked' : 'unexpected', detail: (e as Error).message })
+export const toApiError = (e: unknown): ApiError => (e instanceof AppError ? { code: e.code, detail: e.detail } : { code: (e as { code?: string }).code === 'NR_UNSURE' ? 'maybe_saved' : String((e as Error).message).includes('LOCKED') ? 'locked' : 'unexpected', detail: (e as Error).message })

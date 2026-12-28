@@ -1,0 +1,27 @@
+{
+  "id": "/",
+  "name": "Neu-Rechnung",
+  "short_name": "Neu-Rechnung",
+  "description": "Rechnungen, Belege und Zeiten",
+  "lang": "de",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f5",
+  "theme_color": "#0b6e4f",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-rund-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Beleg fotografieren", "url": "/#/receipt" },
+    { "name": "Zeit eintragen", "url": "/#/time" }
+  ],
+  "share_target": {
+    "action": "/teilen",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": { "files": [{ "name": "dateien", "accept": ["image/*", "application/pdf", "application/xml", "text/xml", ".pdf", ".xml", ".jpg", ".jpeg", ".png"] }] }
+  }
+}

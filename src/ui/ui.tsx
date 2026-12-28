@@ -4,6 +4,7 @@ import { fmtDate, fmtEur as euro, fmtNum } from '../core/format.ts'
 import { plain } from '../core/calc.ts'
 import { BRAND } from '../core/about.ts'
 import { CallError, onChange } from './api.ts'
+import { useMay, type Call } from './may.ts'
 import { isKey, useT } from './i18n/index.ts'
 
 export const cx = (...c: (string | false | undefined | null)[]) => c.filter(Boolean).join(' ')
@@ -49,16 +50,17 @@ export function useToast() {
   const push = useContext(ToastCtx), { t } = useT()
   const text = (e: unknown): string => {
     const c = e instanceof CallError ? e : null, k = `e_${c?.code ?? 'unexpected'}`
-    return t(isKey(k) ? k : 'e_unexpected', { d: String(typeof c?.detail === 'string' ? c.detail : (e as Error).message ?? '').slice(0, 220) })
+    const d = c?.detail
+    return t(isKey(k) ? k : 'e_unexpected', { d: String(typeof d === 'string' ? d : (e as Error).message ?? '').slice(0, 220), ...(d && typeof d === 'object' && !Array.isArray(d) ? d as Record<string, string> : {}) })
   }
   return { ok: (s: string) => push(s), fail: (e: unknown) => push(typeof e === 'string' ? e : text(e), true), text }
 }
 
-/** Lädt Daten und aktualisiert sie nach jeder Änderung. */
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []): { data: T | undefined; reload: () => void; error: unknown } {
+/** Lädt Daten und aktualisiert sie nach jeder Änderung. `own`: Änderungen anderer Personen berühren diese Daten nicht, etwa die Vorschau der eigenen Eingaben. */
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[] = [], own = false): { data: T | undefined; reload: () => void; error: unknown } {
   const [data, set] = useState<T>(), [error, setError] = useState<unknown>(), n = useRef(0)
   const run = useCallback(() => { const k = ++n.current; load().then((d) => { if (k === n.current) { set(d); setError(undefined) } }, (e: unknown) => { if (k === n.current) setError(e) }) }, deps)
-  useEffect(() => { run(); return onChange(run) }, [run])
+  useEffect(() => { run(); return onChange((far) => { if (!far || !own) run() }) }, [run])
   return { data, reload: run, error }
 }
 export function useBusy() {
@@ -68,10 +70,13 @@ export function useBusy() {
 }
 
 // ---- Schaltflächen ----
-export function Button({ kind = 'plain', icon: Icon, busy, small, children, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'primary' | 'plain' | 'ghost' | 'danger'; icon?: LucideIcon; busy?: boolean; small?: boolean }) {
+// `call` nennt den Aufruf dahinter. Wer ihn auf dem Server nicht machen darf, sieht die Schaltfläche nicht.
+export function Button({ kind = 'plain', icon: Icon, busy, small, children, call, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { call?: Call; kind?: 'primary' | 'plain' | 'ghost' | 'danger'; icon?: LucideIcon; busy?: boolean; small?: boolean }) {
+  const may = useMay(); if (call && !may(call)) return null
   return <button type="button" {...p} disabled={p.disabled || busy} className={cx('btn', kind, small && 'small', p.className)}>{busy ? <LoaderCircle size={16} className="spin" /> : Icon && <Icon size={small ? 15 : 17} aria-hidden />}{children && <span>{children}</span>}</button>
 }
-export function IconButton({ icon: Icon, label, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: LucideIcon; label: string }) {
+export function IconButton({ icon: Icon, label, call, ...p }: ButtonHTMLAttributes<HTMLButtonElement> & { icon: LucideIcon; label: string; call?: Call }) {
+  const may = useMay(); if (call && !may(call)) return null
   return <button type="button" {...p} className={cx('icon-btn', p.className)} aria-label={label} title={label}><Icon size={17} aria-hidden /></button>
 }
 /** Nächster Bereich, der rollt oder abschneidet */
@@ -110,8 +115,8 @@ function MenuList({ children }: { children: ReactNode }) { const ref = useFloat<
 /** Vorschläge unter einem Feld. Der Fokus bleibt im Feld, auch beim Ziehen am Rollbalken. */
 export function Options({ id, children }: { id: string; children: ReactNode }) { const ref = useFloat<HTMLUListElement>(); return <ul ref={ref} popover="manual" className="float combo-list" id={id} role="listbox" onMouseDown={(e) => e.preventDefault()}>{children}</ul> }
 
-export function Menu({ label, icon: Icon, items, kind = 'plain', small }: { label: string; small?: boolean; icon?: LucideIcon; kind?: 'primary' | 'plain' | 'ghost'; items: { label: string; icon?: LucideIcon; onClick: () => void; danger?: boolean; disabled?: boolean }[] }) {
-  const [open, set] = useState(false), ref = useRef<HTMLDivElement>(null)
+export function Menu({ label, icon: Icon, items: all, kind = 'plain', small }: { label: string; small?: boolean; icon?: LucideIcon; kind?: 'primary' | 'plain' | 'ghost'; items: { label: string; icon?: LucideIcon; onClick: () => void; danger?: boolean; disabled?: boolean; call?: Call }[] }) {
+  const [open, set] = useState(false), ref = useRef<HTMLDivElement>(null), may = useMay(), items = all.filter((i) => !i.call || may(i.call))
   useEffect(() => {
     if (!open) return
     const f = (e: Event) => {
@@ -129,6 +134,7 @@ export function Menu({ label, icon: Icon, items, kind = 'plain', small }: { labe
     const l = [...ref.current!.querySelectorAll<HTMLButtonElement>('[role=menuitem]:not(:disabled)')], i = l.indexOf(document.activeElement as HTMLButtonElement)
     l[(i + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length]?.focus()
   }
+  if (!items.length) return null
   return <div className="menu" ref={ref} onKeyDown={move}>
     <button type="button" className={cx('btn', kind, small && 'small')} aria-haspopup="menu" aria-expanded={open} onClick={() => set(!open)}>{Icon && <Icon size={17} aria-hidden />}<span>{label}</span><ChevronDown size={15} aria-hidden /></button>
     {open && <MenuList>{items.map((i) => <button key={i.label} type="button" role="menuitem" disabled={i.disabled} className={cx(i.danger && 'danger')} onClick={() => { set(false); i.onClick() }}>{i.icon && <i.icon size={16} aria-hidden />}{i.label}</button>)}</MenuList>}
@@ -146,7 +152,7 @@ export function Field({ label, error, warn, hint, children, optional, className 
 }
 type InProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> & { value?: string; onChange: (v: string) => void }
 export function Text({ value, onChange, ...p }: InProps) { return <input type="text" autoComplete="off" spellCheck={false} {...p} className={cx('input', p.className)} value={value ?? ''} onChange={(e) => onChange(e.target.value)} /> }
-export function Area({ value, onChange, rows = 3, ...p }: { value?: string; onChange: (v: string) => void; rows?: number; id?: string; placeholder?: string }) { return <textarea {...p} rows={rows} className="input" value={value ?? ''} onChange={(e) => onChange(e.target.value)} /> }
+export function Area({ value, onChange, rows = 3, ...p }: { value?: string; onChange: (v: string) => void; rows?: number; id?: string; placeholder?: string; readOnly?: boolean }) { return <textarea {...p} rows={rows} className="input" value={value ?? ''} onChange={(e) => onChange(e.target.value)} /> }
 export function Select<T extends string>({ value, onChange, options, ...p }: { value: T; onChange: (v: T) => void; options: readonly { value: T; label: string }[]; id?: string; 'aria-label'?: string; className?: string; disabled?: boolean }) {
   return <select {...p} className={cx('input', p.className)} value={value} onChange={(e) => onChange(e.target.value as T)}>{options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
 }
@@ -204,12 +210,14 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
 export function Page({ title, sub, actions, children, wide }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; children: ReactNode; wide?: boolean }) {
   return <div className={cx('page', wide && 'wide')}><header className="page-head"><div><h1>{title}</h1>{sub && <p>{sub}</p>}</div>{actions && <div className="actions">{actions}</div>}</header>{children}</div>
 }
-export function Empty({ title, body, children, icon: Icon }: { title: string; body: string; children?: ReactNode; icon?: LucideIcon }) { return <div className="empty">{Icon && <Icon size={30} strokeWidth={1.4} aria-hidden />}<h2>{title}</h2><p>{body}</p>{children && <div className="actions">{children}</div>}</div> }
+/** `call`: Der Text sagt, was zu tun ist. Wer das nicht darf, sieht nur, dass noch nichts da ist. */
+export function Empty({ title, body, children, icon: Icon, call }: { title: string; body: string; children?: ReactNode; icon?: LucideIcon; call?: Call }) { const may = useMay(); return <div className="empty">{Icon && <Icon size={30} strokeWidth={1.4} aria-hidden />}<h2>{title}</h2>{(!call || may(call)) && <p>{body}</p>}{children && <div className="actions">{children}</div>}</div> }
 const TONE: Record<string, string> = { draft: 'dim', open: 'info', overdue: 'bad', partial: 'warn', paid: 'good', cancelled: 'dim', corrected: 'dim', settled: 'dim', none: 'dim', pending: 'info', in_progress: 'warn', delivered: 'info', unbilled: 'warn', declined: 'dim', new: 'info', checked: 'good', rejected: 'bad', ignored: 'dim' }
 export function Badge({ status, prefix = 'st' }: { status: string; prefix?: 'st' | 'in' }) { const { t } = useT(), k = `${prefix}_${status}`; return <span className={cx('badge', TONE[status])}>{TONE[status] === 'good' && <Check size={12} strokeWidth={3} aria-hidden />}{isKey(k) ? t(k) : status}</span> }
-export function Drop({ onFiles, onPick, compact, title, body, accept = '.xml,.pdf,.eml' }: { onFiles: (f: { name: string; bytes: Uint8Array }[]) => void; onPick?: () => void; compact?: boolean; title?: string; body?: string; accept?: string }) {
+export function Drop({ onFiles, onPick, compact, title, body, call, accept = '.xml,.pdf,.eml' }: { call?: Call; onFiles: (f: { name: string; bytes: Uint8Array }[]) => void; onPick?: () => void; compact?: boolean; title?: string; body?: string; accept?: string }) {
   const { t } = useT(), [over, set] = useState(false), input = useRef<HTMLInputElement>(null)
   const read = async (l: FileList | null) => { if (l?.length) onFiles(await Promise.all([...l].map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })))) }
+  const may = useMay(); if (call && !may(call)) return null
   return <div className={cx('drop', over && 'over', compact && 'compact')} onDragOver={(e) => { e.preventDefault(); set(true) }} onDragLeave={() => set(false)} onDrop={(e) => { e.preventDefault(); set(false); void read(e.dataTransfer.files) }}>
     <div><b>{title ?? t('drop_t')}</b><span>{body ?? t('drop_b')}</span></div><Button onClick={() => (onPick ? onPick() : input.current?.click())}>{t('drop_pick')}</Button>
     <input ref={input} type="file" hidden multiple accept={accept} onChange={(e) => { void read(e.target.files); e.target.value = '' }} />

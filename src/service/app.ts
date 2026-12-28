@@ -11,8 +11,8 @@ import { unitLabel } from '../core/units.ts'
 import { byCode, shelf } from '../core/goods.ts'
 import { cleanCode } from '../core/barcode.ts'
 import { obligation } from '../core/legal-rules.ts'
-import { MODULES } from '../core/modules.ts'
-import { Db, sha256 } from '../db/db.ts'
+import { MODULES, type ModuleId } from '../core/modules.ts'
+import { Db, sha256, type Raw } from '../db/db.ts'
 import { writeCii } from '../einvoice/cii.ts'
 import { toSemantic } from '../einvoice/model.ts'
 import { writeUbl } from '../einvoice/ubl.ts'
@@ -32,19 +32,36 @@ import type { Fetch, SyncFolder } from '../cloud/store.ts'
 import { cloudNotice } from './cloud.ts'
 import { cardDevice } from './cards.ts'
 import { followUp, type SourceDoc } from './followup.ts'
+import type { EricHost } from '../elster/eric.ts'
+import { elsterSettle } from './elster.ts'
+import { fintsFault } from './fints.ts'
 import { shopCount, shopDone, shopFault, shopHold } from './shops.ts'
 import { vatDue, vatShown } from './vat.ts'
 import { beforeCompany, beforePrefs, tillFlag, tillForget, tillReady } from './till.ts'
 import { timer } from './times.ts'
+import { moved } from './move.ts'
 import { guardNotice, keepStand } from './watch.ts'
 import { copyWork, releaseLines, worksheets, workState } from './work.ts'
+import type { DatevPack } from './exports.ts'
 import { formatNumber, sequenceKey, validFormat } from './numbering.ts'
-import type { AppState, CheckResult, Contact, DocDetail, DocSummary, PayStatus, Prefs, Product } from './types.ts'
+import type { AppState, CheckResult, Contact, DocDetail, DocSummary, PayStatus, Person, Prefs, Product } from './types.ts'
 import { safeName } from './zip.ts'
 
 export const VERSION = '0.5.0'
 export interface Secrets { encrypt(s: string): Promise<string>; decrypt(s: string): Promise<string> }
+/** Lange Arbeiten, die nur lesen. Auf dem Server laufen sie in einem eigenen Faden, damit die übrigen Personen nicht warten. */
+export interface Heavy {
+  copy(target: string): Promise<void>
+  archive(from: string, to: string, target: string): Promise<{ name: string; count: number; log: Record<string, unknown> }>
+  datev(from: string, to: string, docs: boolean, target: string): Promise<Omit<DatevPack, 'files'> & { files: number }>
+  /** Wartet, bis nichts mehr liest. Danach darf die Datenbank ausgetauscht werden. */
+  idle(): Promise<void>
+}
 export interface AppOptions {
+  /** Fehlt am Rechner, dort wartet nur, wer die Arbeit selbst angestoßen hat. */
+  heavy?: Heavy
+  /** Nur lesen, etwa für ein Archiv neben dem laufenden Programm */
+  readOnly?: boolean
   dataDir: string; fontsDir: string; secrets: Secrets
   /** Kennung einer weiteren Firma. Steht im Namen automatischer Sicherungen, damit sich zwei Firmen im selben Ordner nicht in die Quere kommen. */
   tag?: string
@@ -53,6 +70,18 @@ export interface AppOptions {
   syncFolders?(): SyncFolder[]
   /** Wer gerade arbeitet, für das Protokoll. Das gibt es nur auf dem Server mit mehreren Benutzern. */
   actor?(): string | null
+  /** Dieselbe Person mit ihrer Kennung. Ihr gehören die eigenen Zeiteinträge und die laufende Zeitmessung. */
+  user?(): { id: string; name: string } | null
+  /** Wer mit dieser Firma arbeitet und was die Person darf, für die Verfahrensdokumentation */
+  people?(): Person[]
+  /** Läuft als Server. `split`: Das Programm arbeitet mit einem Datenbankbenutzer, der die Sperren nicht aufheben kann. */
+  server?: { database: 'PostgreSQL' | 'SQLite'; split: boolean }
+  /** Fester Ordner für die tägliche Sicherung. Auf dem Server wählt ihn niemand aus. */
+  backupDir?: string
+  /** Module, die es hier nicht gibt, etwa die Kasse auf dem Server */
+  without?: readonly ModuleId[]
+  /** Andere Datenbank als die Datei im Datenordner, zum Beispiel PostgreSQL auf dem Server */
+  database?(path: string): Raw
   validate(bytes: Uint8Array, name?: string): Promise<ValidationResult>
   /** Nachgebaute TSE auf diesem Rechner, nur zum Entwickeln und Testen. Ihre Belege tragen immer den Aufdruck „Test“. */
   tseUrl?: string
@@ -60,12 +89,18 @@ export interface AppOptions {
   devices?: { zvt?: number[]; epson?: number[]; sumup?: string; lan?: false }
   /** Nachgebaute Shops auf diesem Rechner, nur zum Entwickeln und Testen */
   shops?: { shopify?: string; amazon?: string }
+  /** Nachgebaute Bank auf diesem Rechner, nur zum Entwickeln und Testen. Sonst sind für den Kontoabruf nur verschlüsselte Adressen erlaubt. */
+  bankUrl?: string
+  /** ERiC, die Bibliothek der Steuerverwaltung, in einem eigenen Prozess. Fehlt in der Browser-Demo. */
+  elster?: EricHost
 }
 /** Ergänzt einen Beleg beim Festschreiben. `patch` läuft vor dem Erzeugen der Dateien, `commit` in derselben Transaktion wie der Beleg. */
 export interface FinalHook { patch(number: string): Promise<Partial<DocData>>; commit(id: number, number: string): void }
 type Series = keyof Prefs['numberFormats']
-interface DocRow { id: number; status: 'draft' | 'final'; kind: DocKind; number: string | null; series: string; date: string; partner: string; net: string; tax: string; gross: string; due_date: string | null; data: string; report: string | null }
+interface DocRow { id: number; status: 'draft' | 'final'; kind: DocKind; number: string | null; series: string; date: string; partner: string; net: string; tax: string; gross: string; due_date: string | null; data: string; report: string | null; rev: number; saved_by: string | null; ready: string | null }
 const enc = new TextEncoder()
+/** Zeilen nach einer Nummer geordnet, damit niemand für jeden Beleg alle Zeilen durchsehen muss. */
+const groupBy = <T>(list: T[], key: (x: T) => number): Map<number, T[]> => { const m = new Map<number, T[]>(); for (const x of list) { const k = key(x), l = m.get(k); if (l) l.push(x); else m.set(k, [x]) } return m }
 /** Welche Wörter eines Lieferanten welchen Artikel meinen, lernt das Programm nebenbei. */
 const known = ({ alias: _a, ...x }: Omit<Product, 'id'>) => x
 
@@ -77,12 +112,13 @@ export class App {
     this.opt = opt
     mkdirSync(opt.dataDir, { recursive: true })
     this.db = this.open(join(opt.dataDir, 'neu-rechnung.db'))
+    if (opt.readOnly) return
     // Updates kommen von selbst. Das Protokoll hält deshalb fest, ab wann welche Version im Einsatz war.
     const from = this.setting<string>('version') ?? null
     if (from !== VERSION && this.setting('company')) this.db.tx(() => { this.db.audit('version', 'program', null, { from, to: VERSION }); this.setSetting('version', VERSION) })
-    ensureAccounts(this)
+    ensureAccounts(this); elsterSettle(this)
   }
-  private open(file: string): Db { const db = new Db(file); if (this.opt.actor) db.actor = this.opt.actor; return db }
+  private open(file: string): Db { const db = new Db(file, this.opt.database?.(file)); if (this.opt.actor) db.actor = this.opt.actor; return db }
   close(): void { tillForget(this); keepStand(this); this.db.raw.close() }
 
   /** Reiht Vorgänge auf, die Nummern vergeben. So entsteht nie eine Lücke oder doppelte Nummer. */
@@ -98,12 +134,12 @@ export class App {
   company(): Company { const c = this.setting<Company>('company'); if (!c) throw new AppError('no_company'); return c }
   prefs(): Prefs {
     const p = this.setting<Partial<Prefs>>('prefs') ?? {}
-    return { ...DEFAULT_PREFS, ...p, modules: MODULES.filter((m) => (p.modules ?? DEFAULT_PREFS.modules).includes(m)), numberFormats: { ...DEFAULT_PREFS.numberFormats, ...p.numberFormats }, datev: { ...DEFAULT_PREFS.datev, ...p.datev } }
+    return { ...DEFAULT_PREFS, ...p, modules: MODULES.filter((m) => (p.modules ?? DEFAULT_PREFS.modules).includes(m) && !this.opt.without?.includes(m)), numberFormats: { ...DEFAULT_PREFS.numberFormats, ...p.numberFormats }, datev: { ...DEFAULT_PREFS.datev, ...p.datev } }
   }
   state(): AppState {
     const company = this.setting<Company>('company') ?? null
     const n = (s: string) => Number(this.db.get<{ n: number }>(s)!.n), prefs = this.prefs()
-    return { setup: !!company, company, accounts: accounts(this), cashbook: cashOn(this), cloud: cloudNotice(this), guard: guardNotice(this), closed: closedUntil(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, shopOpen: company && prefs.modules.includes('shops') ? shopCount(this) : 0, shopFault: prefs.modules.includes('shops') ? shopFault(this) : null, shopHold: prefs.modules.includes('shops') ? shopHold(this) : null, vat: { shown: !!company && vatShown(this), due: company ? vatDue(this) : null }, timer: timer(this), till: tillFlag(this), card: cardDevice(this)?.provider ?? null, companies: [] }
+    return { moved: moved(this), ready: n("SELECT count(*) n FROM documents WHERE status = 'draft' AND ready IS NOT NULL"), setup: !!company, company, accounts: accounts(this), cashbook: cashOn(this), cloud: cloudNotice(this), guard: guardNotice(this), closed: closedUntil(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, shopOpen: company && prefs.modules.includes('shops') ? shopCount(this) : 0, shopFault: prefs.modules.includes('shops') ? shopFault(this) : null, shopHold: prefs.modules.includes('shops') ? shopHold(this) : null, bankFault: prefs.modules.includes('bank') ? fintsFault(this) : null, vat: { shown: !!company && vatShown(this), due: company ? vatDue(this) : null }, timer: timer(this), till: tillFlag(this), card: cardDevice(this)?.provider ?? null, companies: [] }
   }
   saveCompany(input: Company): Company {
     let c = input
@@ -142,6 +178,7 @@ export class App {
   takeNumber(p: { key: string; seq: number }): void {
     const cur = this.db.get<{ next: number }>('SELECT next FROM sequences WHERE key = ?', p.key)?.next ?? 1
     if (cur !== p.seq) throw new AppError('number_race')
+    if (moved(this)) throw new AppError('moved')
     this.db.run('INSERT INTO sequences (key, next) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET next = excluded.next', p.key, p.seq + 1)
   }
   /** Startnummer beim Umstieg von einem anderen Programm. Zurücksetzen ist nicht möglich. */
@@ -156,14 +193,14 @@ export class App {
   }
 
   // ---- Kontakte und Produkte ----
-  listContacts(): Contact[] { return this.db.all<{ id: number; data: string }>('SELECT id, data FROM contacts WHERE archived = 0 ORDER BY name COLLATE NOCASE').map((r) => ({ ...(JSON.parse(r.data) as Contact), id: r.id })) }
+  listContacts(): Contact[] { return this.db.all<{ id: number; data: string }>('SELECT id, data FROM contacts WHERE archived = 0 ORDER BY lower(name)').map((r) => ({ ...(JSON.parse(r.data) as Contact), id: r.id })) }
   saveContact(c: Omit<Contact, 'id'> & { id?: number }): Contact { return this.db.tx(() => this.saveContactRow(c)) }
   /** Nur in einer Transaktion aufrufen. */
   saveContactRow(c: Omit<Contact, 'id'> & { id?: number }): Contact {
     if (!c.name?.trim()) throw new AppError('required', 'name')
     const { id: old, ...data } = c, now = new Date().toISOString()
     const was = old === undefined ? undefined : this.db.get<{ data: string }>('SELECT data FROM contacts WHERE id = ?', old)
-    const id = old ?? this.db.run('INSERT INTO contacts (id, name, data, updated_at) VALUES (max((SELECT coalesce(max(id), 0) FROM contacts), ?) + 1, ?, ?, ?)', this.setting<number>('contactSeq') ?? 0, data.name, '{}', now)
+    const id = old ?? this.db.run('INSERT INTO contacts (id, name, data, updated_at) VALUES ((SELECT max(n) + 1 FROM (SELECT coalesce(max(id), 0) n FROM contacts UNION ALL SELECT CAST(? AS INTEGER)) s), ?, ?, ?)', this.setting<number>('contactSeq') ?? 0, data.name, '{}', now)
     // Übernommene Kundennummern können in denselben Bereich fallen, daher die nächste freie Nummer.
     const taken = (n: number) => !!this.db.get("SELECT 1 FROM contacts WHERE id <> ? AND json_extract(data, '$.customerNo') = ?", id, String(n))
     if (!data.customerNo) { let n = 10000 + id; while (taken(n)) n++; data.customerNo = String(n) }
@@ -172,7 +209,7 @@ export class App {
     return { ...data, id }
   }
   archiveContact(id: number): void { this.db.tx(() => { this.db.run('UPDATE contacts SET archived = 1 WHERE id = ?', id); this.db.audit('archive', 'contact', id) }) }
-  listProducts(): Product[] { return this.db.all<{ id: number; data: string }>('SELECT id, data FROM products WHERE archived = 0 ORDER BY name COLLATE NOCASE').map((r) => ({ ...(JSON.parse(r.data) as Product), id: r.id })) }
+  listProducts(): Product[] { return this.db.all<{ id: number; data: string }>('SELECT id, data FROM products WHERE archived = 0 ORDER BY lower(name)').map((r) => ({ ...(JSON.parse(r.data) as Product), id: r.id })) }
   /** Auch archivierte Artikel, damit alte Belege und Bewegungen lesbar bleiben */
   product(id: number): Product | undefined { const r = this.db.get<{ data: string }>('SELECT data FROM products WHERE id = ?', id); return r && { ...(JSON.parse(r.data) as Product), id } }
   saveProduct(p: Omit<Product, 'id'> & { id?: number }): Product { return this.db.tx(() => this.saveProductRow(p)) }
@@ -183,9 +220,9 @@ export class App {
     // Ein Scan muss immer genau einen Artikel treffen.
     if (gtin) { const same = byCode(this.listProducts().filter((x) => x.id !== old && x.gtin), gtin); if (same?.gtin) throw new AppError('gtin_taken', same.name) }
     const before = old === undefined ? undefined : this.db.get<{ data: string; updated_at: string }>('SELECT data, updated_at FROM products WHERE id = ?', old)
-    const id = old ?? this.db.run('INSERT INTO products (name, data, updated_at) VALUES (?, ?, ?)', data.name, '{}', now)
-    this.db.run('UPDATE products SET name = ?, data = ?, updated_at = ? WHERE id = ?', data.name.trim(), JSON.stringify(data), now, id)
-    const price = shelf(data), last = this.db.get<{ price: string }>('SELECT price FROM product_prices WHERE product_id = ? ORDER BY id DESC LIMIT 1', id)?.price
+    const id = old ?? this.db.run('INSERT INTO products (name, data, updated_at) VALUES (?, ?, ?)', data.name.trim(), JSON.stringify(data), now)
+    if (old !== undefined) this.db.run('UPDATE products SET name = ?, data = ?, updated_at = ? WHERE id = ?', data.name.trim(), JSON.stringify(data), now, id)
+    const price = shelf(data), last = old === undefined ? undefined : this.db.get<{ price: string }>('SELECT price FROM product_prices WHERE product_id = ? ORDER BY id DESC LIMIT 1', id)?.price
     // Der bisherige Preis eines älteren Artikels galt mindestens seit seiner letzten Änderung.
     if (last === undefined && before) { const was = shelf(JSON.parse(before.data) as Product); if (was !== price) this.db.run('INSERT INTO product_prices (product_id, price, at) VALUES (?,?,?)', id, was, before.updated_at) }
     if (last !== price) this.db.run('INSERT INTO product_prices (product_id, price, at) VALUES (?,?,?)', id, price, last === undefined && before && shelf(JSON.parse(before.data) as Product) === price ? before.updated_at : now)
@@ -196,7 +233,7 @@ export class App {
 
   // ---- Vorlagen ----
   listTemplates(): Template[] {
-    return [...BUILTIN_TEMPLATES, ...this.db.all<{ id: string; data: string }>('SELECT id, data FROM templates ORDER BY name COLLATE NOCASE').map((r) => ({ ...sanitizeTemplate(JSON.parse(r.data)), id: r.id }))]
+    return [...BUILTIN_TEMPLATES, ...this.db.all<{ id: string; data: string }>('SELECT id, data FROM templates ORDER BY lower(name)').map((r) => ({ ...sanitizeTemplate(JSON.parse(r.data)), id: r.id }))]
   }
   template(id: string): Template { const all = this.listTemplates(); return all.find((t) => t.id === id) ?? all.find((t) => t.id === this.prefs().defaultTemplate) ?? BUILTIN_TEMPLATES[0] }
   templateFor(kind: DocKind): string { return this.listTemplates().find((t) => t.defaultFor.includes(kind))?.id ?? this.prefs().defaultTemplate }
@@ -226,21 +263,21 @@ export class App {
 
   // ---- Belege ----
   /** Offene Beträge und Zustände aller festgeschriebenen Belege. */
-  private payStates(): Map<number, { open: string; status: PayStatus; refund: string }> {
+  private payStates(rows: DocRow[]): Map<number, { open: string; status: PayStatus; refund: string }> {
     const today = localToday()
-    const docs = this.db.all<{ id: number; kind: DocKind; gross: string; due_date: string | null }>("SELECT id, kind, gross, due_date FROM documents WHERE status = 'final'")
+    const docs = rows.filter((r) => r.status === 'final')
     const paid = new Map<number, string>()
     for (const p of this.db.all<{ doc_id: number; amount: string }>('SELECT doc_id, amount FROM live_payments WHERE doc_id IS NOT NULL')) paid.set(p.doc_id, m2(dec(paid.get(p.doc_id)).plus(dec(p.amount))))
-    const links = this.db.all<{ doc_id: number; ref_id: number; kind: DocKind }>('SELECT doc_id, ref_id, kind FROM doc_links')
+    const links = this.db.all<{ doc_id: number; ref_id: number; kind: DocKind }>('SELECT doc_id, ref_id, kind FROM doc_links'), to = groupBy(links, (l) => l.ref_id), of = groupBy(links, (l) => l.doc_id)
     const gross = new Map(docs.map((d) => [d.id, d.gross])), voids = new Set(this.db.all<{ doc_id: number }>('SELECT doc_id FROM doc_voids').map((r) => r.doc_id))
     const chain = docs.some((d) => d.kind === 'order' || d.kind === 'delivery') ? readChain(this) : undefined
-    const by = (ref: number, kind: DocKind) => links.filter((l) => l.ref_id === ref && l.kind === kind)
-    const inherited = (id: number): string => links.filter((l) => l.doc_id === id && l.kind === 'correction').reduce((s, l) => m2(dec(s).plus(dec(paid.get(l.ref_id))).plus(dec(inherited(l.ref_id)))), '0.00')
+    const by = (ref: number, kind: DocKind) => (to.get(ref) ?? []).filter((l) => l.kind === kind)
+    const inherited = (id: number): string => (of.get(id) ?? []).filter((l) => l.kind === 'correction').reduce((s, l) => m2(dec(s).plus(dec(paid.get(l.ref_id))).plus(dec(inherited(l.ref_id)))), '0.00')
     const out = new Map<number, { open: string; status: PayStatus; refund: string }>()
     for (const d of docs) {
       const set = (status: PayStatus, open = '0.00', refund = dec(0)) => out.set(d.id, { open, status, refund: refund.gt(0) ? m2(refund) : '0.00' })
       if (!DOC_TYPES[d.kind].isInvoice) {
-        const linked = links.some((l) => l.ref_id === d.id && !voids.has(l.doc_id))
+        const linked = !!to.get(d.id)?.some((l) => !voids.has(l.doc_id))
         set(voids.has(d.id) ? (d.kind === 'quote' ? 'declined' : 'cancelled') : d.kind === 'order' || d.kind === 'delivery' ? orderStatus(chain!, d.id, linked) : linked ? 'settled' : 'none')
         continue
       }
@@ -248,7 +285,7 @@ export class App {
       if (by(d.id, 'cancellation').length) { set('cancelled', '0.00', got); continue }
       if (by(d.id, 'correction').length) { set('corrected'); continue }
       // Eine Erstattung ohne Bezug auf eine Rechnung wird direkt ausgezahlt, sonst zählt sie bei der Rechnung.
-      if (d.kind === 'cancellation' || d.kind === 'credit_note') { set('settled', '0.00', d.kind === 'credit_note' && !links.some((l) => l.doc_id === d.id) ? dec(d.gross).plus(got) : dec(0)); continue }
+      if (d.kind === 'cancellation' || d.kind === 'credit_note') { set('settled', '0.00', d.kind === 'credit_note' && !of.has(d.id) ? dec(d.gross).plus(got) : dec(0)); continue }
       const credits = by(d.id, 'credit_note').reduce((s, l) => s.plus(dec(gross.get(l.doc_id))), dec(0))
       const total = dec(d.gross).minus(credits)
       const open = total.minus(got)
@@ -257,16 +294,24 @@ export class App {
     }
     return out
   }
-  listDocs(f: { status?: 'draft' | 'final'; kinds?: DocKind[]; q?: string; from?: string; to?: string } = {}): DocSummary[] {
-    const states = this.payStates()
+  private kept?: { db: Db; writes: number; day: string; rows: DocSummary[] }
+  /** Alle Belege mit ihrem Zustand. Das Ergebnis gilt, bis etwas geschrieben wird oder ein neuer Tag beginnt. */
+  private summaries(): DocSummary[] {
+    const day = localToday(), k = this.kept; if (k && k.db === this.db && k.writes === this.db.writes && k.day === day) return k.rows
     const sent = new Map(this.db.all<{ doc_id: number; at: string }>('SELECT doc_id, max(sent_at) at FROM mail_log WHERE doc_id IS NOT NULL GROUP BY doc_id').map((r) => [r.doc_id, r.at]))
     const levels = new Map<number, number>()
     for (const d of this.db.all<{ level: number; doc_ids: string }>('SELECT level, doc_ids FROM dunnings')) for (const id of JSON.parse(d.doc_ids) as number[]) levels.set(id, Math.max(levels.get(id) ?? 0, d.level))
+    const all = this.db.all<DocRow>("SELECT id, status, kind, number, date, partner, net, gross, due_date, ready FROM documents ORDER BY status = 'final', date DESC, id DESC"), states = this.payStates(all)
+    const rows = all.map((r): DocSummary => { const s = states.get(r.id); return { id: r.id, status: r.status, kind: r.kind, number: r.number, date: r.date, dueDate: r.due_date, partner: r.partner, net: r.net, gross: r.gross, open: s?.open ?? '0.00', refund: s?.refund ?? '0.00', payStatus: s?.status ?? 'draft', sentAt: sent.get(r.id) ?? null, dunningLevel: levels.get(r.id) ?? 0, ready: r.ready && r.status === 'draft' ? (JSON.parse(r.ready) as DocSummary['ready']) : null } })
+    this.kept = { db: this.db, writes: this.db.writes, day, rows }
+    return rows
+  }
+  listDocs(f: { status?: 'draft' | 'final'; kinds?: DocKind[]; q?: string; from?: string; to?: string } = {}): DocSummary[] {
     const q = f.q?.trim().toLocaleLowerCase('de')
-    return this.db.all<DocRow>('SELECT id, status, kind, number, date, partner, net, gross, due_date FROM documents ORDER BY status = \'final\', date DESC, id DESC')
+    return this.summaries()
       .filter((r) => (!f.status || r.status === f.status) && (!f.kinds || f.kinds.includes(r.kind)) && (!f.from || r.date >= f.from) && (!f.to || r.date <= f.to)
         && (!q || `${r.number ?? ''} ${r.partner} ${r.gross.replace('.', ',')}`.toLocaleLowerCase('de').includes(q)))
-      .map((r) => ({ id: r.id, status: r.status, kind: r.kind, number: r.number, date: r.date, dueDate: r.due_date, partner: r.partner, net: r.net, gross: r.gross, open: states.get(r.id)?.open ?? '0.00', refund: states.get(r.id)?.refund ?? '0.00', payStatus: states.get(r.id)?.status ?? 'draft', sentAt: sent.get(r.id) ?? null, dunningLevel: levels.get(r.id) ?? 0 }))
+      .map((r) => ({ ...r }))
   }
   private row(id: number): DocRow { const r = this.db.get<DocRow & Record<string, never>>('SELECT * FROM documents WHERE id = ?', id); if (!r) throw new AppError('not_found'); return r }
   /** Entstand der Beleg an der Kasse? Dann gehören auch Storno und Rückgabe dorthin, solange sie in Betrieb ist. */
@@ -274,9 +319,9 @@ export class App {
   source(id: number): SourceDoc { const r = this.row(id); if (r.status !== 'final') throw new AppError('not_final'); return { id, number: r.number!, date: r.date, data: JSON.parse(r.data) } }
   getDoc(id: number): DocDetail {
     const r = this.row(id), data = JSON.parse(r.data) as DocData, names = accountNames(this)
-    const sum = this.listDocs({ status: r.status }).find((d) => d.id === id)!
+    const sum = this.summaries().find((d) => d.id === id)!
     return {
-      ...sum, data, totals: computeTotals(data), report: r.report ? (JSON.parse(r.report) as ValidationReport) : null,
+      ...sum, rev: r.rev, data, totals: computeTotals(data), report: r.report ? (JSON.parse(r.report) as ValidationReport) : null,
       artifacts: this.db.all('SELECT id, role, name, mime, sha256, length(bytes) size FROM artifacts WHERE doc_id = ? ORDER BY id', id),
       till: this.tillDoc(id), payments: this.db.all<DocDetail['payments'][number] & { account: string | null; tx: string | null }>('SELECT p.id, p.date, p.amount, p.type, p.note, p.id NOT IN (SELECT id FROM live_payments WHERE doc_id = p.doc_id) voided, p.bank_tx IS NOT NULL bank, p.cash, p.till_receipt till, p.cash_id cashNo, p.account, t.account tx FROM payments p LEFT JOIN bank_tx t ON t.id = p.bank_tx WHERE p.doc_id = ? AND p.undoes IS NULL ORDER BY p.date, p.id', id).map(({ tx, ...p }) => ({ ...p, account: names({ account: p.account, tx })?.label ?? null })),
       links: [
@@ -295,15 +340,26 @@ export class App {
       payment: 'transfer', eformat: DOC_TYPES[kind].isInvoice ? p.defaultEFormat : 'pdf', templateId: this.templateFor(kind), language: p.docLanguage,
     }
   }
-  saveDraft(data: DocData, id?: number, recurringId?: number): number {
-    const t = computeTotals(data), now = new Date().toISOString(), type = DOC_TYPES[data.kind]
+  /** `rev` nennt den Stand, von dem die Eingaben ausgehen. Hat inzwischen jemand anderes gesichert, bleibt dessen Stand stehen. */
+  saveDraft(data: DocData, id?: number, recurringId?: number, rev?: number | null): number {
+    const t = computeTotals(data), now = new Date().toISOString(), type = DOC_TYPES[data.kind], who = this.opt.user?.()?.name ?? null
     if (!type) throw new AppError('not_found')
     const v = [data.kind, type.series, data.date || localToday(), data.partner.name ?? '', data.contactId ?? null, t.net, t.tax, t.gross, data.dueDate ?? null, JSON.stringify(data)]
-    if (id === undefined) return this.db.run("INSERT INTO documents (status, kind, series, date, partner, contact_id, net, tax, gross, due_date, data, created_at, recurring_id) VALUES ('draft',?,?,?,?,?,?,?,?,?,?,?,?)", ...v, now, recurringId ?? null)
-    if (this.row(id).status !== 'draft') throw new AppError('locked')
-    this.db.run('UPDATE documents SET kind=?, series=?, date=?, partner=?, contact_id=?, net=?, tax=?, gross=?, due_date=?, data=? WHERE id=?', ...v, id)
+    if (id === undefined) return this.db.run("INSERT INTO documents (status, kind, series, date, partner, contact_id, net, tax, gross, due_date, data, created_at, recurring_id, saved_by) VALUES ('draft',?,?,?,?,?,?,?,?,?,?,?,?,?)", ...v, now, recurringId ?? null, who)
+    const old = this.row(id)
+    if (old.status !== 'draft') throw new AppError('locked')
+    this.sameDraft(id, rev, old)
+    // Wer nach dem Vorlegen noch etwas ändert, legt neu vor.
+    this.db.run('UPDATE documents SET kind=?, series=?, date=?, partner=?, contact_id=?, net=?, tax=?, gross=?, due_date=?, data=?, rev = rev + 1, saved_by = ?, ready = NULL WHERE id=?', ...v, who, id)
     releaseLines(this, id, data)
     return id
+  }
+  sameDraft(id: number, rev?: number | null, r = this.row(id)): void { if (typeof rev === 'number' && r.status === 'draft' && r.rev !== rev) throw new AppError('draft_changed', { by: r.saved_by, rev: r.rev }) }
+  /** Legt einen fertigen Entwurf jemandem vor, der festschreiben darf, oder zieht ihn zurück. */
+  readyDoc(id: number, on: boolean): void {
+    const r = this.row(id); if (r.status !== 'draft') throw new AppError('locked')
+    if (on) { const errors = this.check(JSON.parse(r.data) as DocData).issues.filter((i) => i.severity === 'error'); if (errors.length) throw new AppError('check_failed', errors) }
+    this.db.run('UPDATE documents SET ready = ? WHERE id = ?', on ? JSON.stringify({ by: this.opt.user?.()?.name ?? '', at: new Date().toISOString() }) : null, id)
   }
   /** Ein Entwurf ist noch kein Beleg. Das Protokoll nennt nur Art, Datum und Betrag, damit vom Kunden nichts zurückbleibt. */
   deleteDraft(id: number): void { const r = this.row(id); if (r.status !== 'draft') throw new AppError('locked'); this.db.tx(() => { this.db.run('DELETE FROM documents WHERE id = ?', id); this.db.audit('delete', 'draft', id, { kind: r.kind, date: r.date, gross: r.gross }) }) }
@@ -443,7 +499,7 @@ export class App {
     const later = this.db.get<{ number: string }>('SELECT d.number FROM doc_links l JOIN documents d ON d.id = l.doc_id WHERE l.ref_id = ? AND l.doc_id NOT IN (SELECT doc_id FROM doc_voids)', id)
     if (on && later) throw new AppError('void_linked', later.number)
     this.db.tx(() => {
-      if (on) this.db.run('INSERT OR IGNORE INTO doc_voids (doc_id, at) VALUES (?, ?)', id, new Date().toISOString()); else this.db.run('DELETE FROM doc_voids WHERE doc_id = ?', id)
+      if (on) this.db.run('INSERT INTO doc_voids (doc_id, at) VALUES (?, ?) ON CONFLICT DO NOTHING', id, new Date().toISOString()); else this.db.run('DELETE FROM doc_voids WHERE doc_id = ?', id)
       moveForDoc(this, id, JSON.parse(row.data) as DocData, on ? 'void' : 'restore')
       this.db.audit(on ? 'void' : 'unvoid', 'document', id, { number: row.number })
     })
@@ -488,36 +544,52 @@ export class App {
     rmSync(target, { force: true })
     this.db.raw.prepare('VACUUM INTO ?').run(target); Db.check(target)
   }
+  /** Dieselbe Kopie, auf dem Server ohne die anderen aufzuhalten */
+  async copySoon(target: string): Promise<void> { if (this.opt.heavy) await this.opt.heavy.copy(target); else this.snapshot(target) }
   backup(target: string, auto = false): void {
     // Erst vollständig schreiben und prüfen, dann an den Zielnamen verschieben.
     const tmp = `${target}.${Date.now()}.tmp`
     try { this.snapshot(tmp); renameSync(tmp, target) } finally { rmSync(tmp, { force: true }) }
+    this.backedUp(target, auto)
+  }
+  async backupSoon(target: string, auto = false): Promise<void> {
+    const tmp = `${target}.${Date.now()}.tmp`, db = this.db
+    try { await this.copySoon(tmp); renameSync(tmp, target) } finally { rmSync(tmp, { force: true }) }
+    // Inzwischen kann ein anderer Stand eingespielt worden sein. Der weiß von dieser Sicherung nichts.
+    if (this.db === db) this.backedUp(target, auto)
+  }
+  private backedUp(target: string, auto: boolean): void {
     this.db.tx(() => { this.setSetting('prefs', { ...this.prefs(), lastBackup: new Date().toISOString() }); this.db.audit('backup', 'database', null, { name: basename(target), ...(auto ? { auto } : {}) }) })
     keepStand(this)
   }
   /** Anfang der Namen automatischer Sicherungen dieser Firma */
   autoName(): string { return `neu-rechnung-auto-${this.opt.tag ? `${this.opt.tag}-` : ''}` }
+  autoDir(): string | undefined { return this.opt.backupDir ?? this.prefs().backupDir }
   /** Tägliche Kopie in den gewählten Ordner. Es werden nur eigene Dateien ab der 15. entfernt. */
-  autoBackup(): string | null {
-    const dir = this.prefs().backupDir
-    if (!dir || !existsSync(dir)) return null
-    const own = this.autoName(), name = `${own}${localToday()}.nrbackup`
-    if (existsSync(join(dir, name))) return null
-    this.backup(join(dir, name), true)
+  autoBackup(): string | null { const x = this.autoDue(); if (!x) return null; this.backup(join(x.dir, x.name), true); this.autoTidy(x.dir); return x.name }
+  async autoBackupSoon(): Promise<string | null> { const x = this.autoDue(); if (!x) return null; await this.backupSoon(join(x.dir, x.name), true); this.autoTidy(x.dir); return x.name }
+  private autoDue(): { dir: string; name: string } | null {
+    const dir = this.autoDir(), name = `${this.autoName()}${localToday()}.nrbackup`
+    // Kopien eines umgezogenen Stands verdrängten nur die letzten guten.
+    return dir && !moved(this) && existsSync(dir) && !existsSync(join(dir, name)) ? { dir, name } : null
+  }
+  private autoTidy(dir: string): void {
+    const own = this.autoName()
     for (const old of readdirSync(dir).filter((f) => f.startsWith(own) && /^\d{4}-\d\d-\d\d\.nrbackup$/.test(f.slice(own.length))).sort().slice(0, -14)) rmSync(join(dir, old))
-    return name
   }
   /** Ersetzt die Datenbank und behält den bisherigen Stand als Sicherheitskopie. */
   restore(source: string): string {
     Db.check(source)
+    // Ohne Kassenmodul liefe eine angemeldete Kasse unbemerkt weiter. Sie muss vorher am Rechner abgeschlossen und stillgelegt sein.
+    if (this.opt.without?.includes('till') && Db.liveTill(source)) throw new AppError('server_till')
     const file = this.db.path, dir = join(this.opt.dataDir, 'backups'), was = this.db.head()
     mkdirSync(dir, { recursive: true })
     const safety = join(dir, `vor-wiederherstellung-${new Date().toISOString().replace(/[:.]/g, '-')}.nrbackup`)
     this.db.raw.prepare('VACUUM INTO ?').run(safety)
-    this.db.raw.close()
-    for (const s of ['-wal', '-shm']) rmSync(file + s, { force: true })
-    try { copyFileSync(source, file); this.db = this.open(file); const now = this.db.head(); this.db.run("DELETE FROM settings WHERE key IN ('guard', 'check')"); this.db.audit('restore', 'database', null, { source: basename(source), was, now }) }
-    catch (e) { try { this.db.raw.close() } catch { /* war nicht offen */ } copyFileSync(safety, file); this.db = this.open(file); throw e }
+    let rows: number | undefined
+    const put = (from: string) => { if (this.db.raw.load) { rows = this.db.raw.load(from); this.db.raw.close() } else { this.db.raw.close(); for (const s of ['-wal', '-shm']) rmSync(file + s, { force: true }); copyFileSync(from, file) } this.db = this.open(file) }
+    try { put(source); const now = this.db.head(); this.db.run("DELETE FROM settings WHERE key IN ('guard', 'check', 'moved')"); this.db.audit('restore', 'database', null, { source: basename(source), was, now, ...(rows === undefined ? {} : { rows }) }) }
+    catch (e) { put(safety); throw e }
     keepStand(this, true)
     return safety
   }

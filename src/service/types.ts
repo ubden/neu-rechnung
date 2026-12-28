@@ -4,8 +4,11 @@ import type { ModuleId } from '../core/modules.ts'
 import type { CategoryId } from '../core/categories.ts'
 import type { Goods } from '../core/goods.ts'
 import type { CloudNotice } from './cloud.ts'
+import type { Me } from './rights.ts'
 import type { SaleInput } from './sale.ts'
 import type { CardStep } from '../devices/card.ts'
+import type { BankAsk } from '../bank/fints.ts'
+import type { ElsterKind, ElsterNote } from '../core/elster.ts'
 import type { ShopPay, ShopStatus, StatusRole } from '../shops/classic.ts'
 import type { ShopId, ShopIssue } from '../shops/order.ts'
 import type { LabelPrefs } from '../core/labels.ts'
@@ -53,8 +56,10 @@ export interface ProcedureAnswers {
   responsible: string; advisor: string; /** Wer außerdem mit dem Programm arbeitet */ access: string; guard: ('password' | 'disk')[]; /** Kopie der Sicherung an einem anderen Ort */ copy: string
   /** Wie oft Belege erfasst werden */ rhythm: 'day' | 'week'; /** Papier: aufheben, nach dem Scannen vernichten, gibt es nicht */ paper: 'keep' | 'scan' | 'none'; more: string
 }
-export type ProcedureArea = 'company' | 'place' | 'modules' | 'numbers' | 'accounts' | 'mail' | 'backup' | 'vat' | 'datev' | 'till' | 'shops' | 'oss'
-export interface ProcedureState { /** Neueste zuerst */ versions: { id: number; at: string; by: string }[]; answers: ProcedureAnswers; /** Was sich seit der letzten Fassung geändert hat */ changed: ProcedureArea[]; cloud: boolean }
+/** Eine Person mit Zugang. Eigene Rollen stehen mit Namen und Rechten da. */
+export interface Person { name: string; role: string; rights?: string[] }
+export type ProcedureArea = 'company' | 'place' | 'people' | 'modules' | 'numbers' | 'accounts' | 'mail' | 'backup' | 'vat' | 'datev' | 'till' | 'shops' | 'oss' | 'fetch' | 'elster'
+export interface ProcedureState { /** Neueste zuerst */ versions: { id: number; at: string; by: string }[]; answers: ProcedureAnswers; /** Was sich seit der letzten Fassung geändert hat */ changed: ProcedureArea[]; cloud: boolean; server: boolean }
 export interface MailSettings {
   fromName: string; fromAddress: string
   smtp: { host: string; port: number; secure: boolean; user: string; hasPassword: boolean }
@@ -62,8 +67,9 @@ export interface MailSettings {
   subject: string; body: string; bcc?: string
 }
 export type PayStatus = 'draft' | 'open' | 'overdue' | 'partial' | 'paid' | 'cancelled' | 'corrected' | 'settled' | 'none' | 'pending' | 'in_progress' | 'delivered' | 'unbilled' | 'declined'
-export interface DocSummary { id: number; status: 'draft' | 'final'; kind: DocKind; number: string | null; date: string; dueDate: string | null; partner: string; net: string; gross: string; open: string; /** Was dem Kunden zurückgezahlt werden muss, etwa nach einem Storno */ refund: string; payStatus: PayStatus; sentAt: string | null; dunningLevel: number }
+export interface DocSummary { id: number; status: 'draft' | 'final'; kind: DocKind; number: string | null; date: string; dueDate: string | null; partner: string; net: string; gross: string; open: string; /** Was dem Kunden zurückgezahlt werden muss, etwa nach einem Storno */ refund: string; payStatus: PayStatus; sentAt: string | null; dunningLevel: number; /** Entwurf, der auf die Freigabe wartet */ ready: { by: string; at: string } | null }
 export interface DocDetail extends DocSummary {
+  /** Zählt jedes Sichern des Entwurfs */ rev: number
   /** An der Kasse entstanden. Storno und Rückgabe laufen dann über sie. */ till: boolean
   data: DocData; totals: Totals; report: ValidationReport | null
   artifacts: { id: number; role: string; name: string; mime: string; sha256: string; size: number }[]
@@ -107,7 +113,9 @@ export interface RecordsState {
   guard: GuardNotice; check: CheckState | null; backup: { last: string | null; dir: string | null; cloud: { last: string | null } | null }; procedure: ProcedureState
   /** Vergangene Monate, die noch offen sind */ open: string[]; /** Letzter abgeschlossener Monat */ closed: string | null
 }
-export interface AppState { cloud: CloudNotice; guard: GuardNotice; /** Letzter abgeschlossener Monat */ closed: string | null; setup: boolean; company: Company | null; /** Eigene Konten, das Standardkonto zuerst */ accounts: Account[]; /** Kassenbuch eingeschaltet und zuständig */ cashbook: boolean; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; /** Bestellungen aus Onlineshops, bei denen etwas zu tun ist */ shopOpen: number; /** Shop, dessen Zugang erneuert werden muss */ shopFault: ShopId | null; /** Shop, dessen Rechnungen nicht hinausgehen */ shopHold: ShopId | null; /** Umsatzsteuer-Voranmeldung: im Menü zu sehen und der nächste offene Zeitraum */ vat: { shown: boolean; due: VatDue | null }; timer: Timer | null; /** Kasse eingeschaltet: `setup` ohne TSE, `ready` betriebsbereit */ till: 'setup' | 'ready' | null; /** Angeschlossenes Kartengerät */ card: CardDevice['provider'] | null; companies: CompanyInfo[] }
+/** Dieser Stand ist auf einen Server oder einen anderen Rechner umgezogen. */
+export interface Moved { at: string; name: string }
+export interface AppState { moved: Moved | null; /** Wer angemeldet ist. Nur auf dem Server. */ me?: Me; /** Entwürfe, die auf die Freigabe warten */ ready: number; cloud: CloudNotice; guard: GuardNotice; /** Letzter abgeschlossener Monat */ closed: string | null; setup: boolean; company: Company | null; /** Eigene Konten, das Standardkonto zuerst */ accounts: Account[]; /** Kassenbuch eingeschaltet und zuständig */ cashbook: boolean; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; /** Bestellungen aus Onlineshops, bei denen etwas zu tun ist */ shopOpen: number; /** Shop, dessen Zugang erneuert werden muss */ shopFault: ShopId | null; /** Shop, dessen Rechnungen nicht hinausgehen */ shopHold: ShopId | null; /** Bank, bei der es ohne Zutun nicht weitergeht */ bankFault: string | null; /** Umsatzsteuer-Voranmeldung: im Menü zu sehen und der nächste offene Zeitraum */ vat: { shown: boolean; due: VatDue | null }; timer: Timer | null; /** Kasse eingeschaltet: `setup` ohne TSE, `ready` betriebsbereit */ till: 'setup' | 'ready' | null; /** Angeschlossenes Kartengerät */ card: CardDevice['provider'] | null; companies: CompanyInfo[] }
 
 /** Verbindung zu einem Onlineshop */
 export interface ShopLink {
@@ -135,7 +143,7 @@ export interface OssRow { country: string; rate: string; net: string; tax: strin
 export interface ContactUse { final: number; drafts: number; recurring: number; times: number; measures: number }
 export interface Timer { contactId: number | null; customer: string; project: string; activity: string; productId: number | null; note: string; person: string; rate: string; billable: boolean; at: string }
 export interface TimeRow extends TimeEntry { state: 'open' | 'draft' | 'billed'; docId: number | null; number: string | null }
-export type TimeInput = Partial<Omit<TimeEntry, 'id'>> & { id?: number | null; minutes: number }
+export type TimeInput = Partial<Omit<TimeEntry, 'id'>> & { id?: number | null; minutes: number; /** Kennzeichen vom Telefon gegen doppelte Einträge */ once?: string }
 export interface TimeCustomer { key: string; contactId: number | null; customer: string; minutes: number; net: string; count: number }
 export interface TimesState {
   rows: TimeRow[]; more: boolean; today: number; week: number; openMinutes: number; openNet: string; /** Kunden mit offenen Zeiten */ customers: TimeCustomer[]
@@ -143,7 +151,7 @@ export interface TimesState {
   projects: { key: string; project: string }[]; persons: string[]; last: TimeEntry | null; empty: boolean
 }
 export interface MeasureSummary { id: number; title: string; customer: string; date: string; source: string | null; positions: number; net: string; state: 'open' | 'draft' | 'partial' | 'billed'; docId: number | null; number: string | null }
-export interface MeasureDetail { id: number; data: MeasureData; docs: { id: number; number: string | null; kind: DocKind; status: 'draft' | 'final'; gross: string }[] }
+export interface MeasureDetail { id: number; data: MeasureData; /** Zeitpunkt des letzten Sicherns */ at: string; docs: { id: number; number: string | null; kind: DocKind; status: 'draft' | 'final'; gross: string }[] }
 export interface MeasureBill { positions: { id: string; name: string; qty: string; unit: string; net: string; how: 'measured' | 'planned' | 'none'; /** Rechnung, in der die Position schon voll berechnet ist */ billed?: string }[]; /** Abschläge, die abgezogen werden können. `own`: gehören zu diesem Aufmaß oder Auftrag */ partials: (DocSummary & { own: boolean })[]; kind: 'invoice' | 'partial' | 'final' }
 
 /** Zeile im Warenkorb. Ohne Artikel braucht sie einen Namen, einen Endpreis und einen Steuersatz. */
@@ -241,6 +249,13 @@ export interface BankRow { id: number; account: string; date: string; amount: st
 export interface AccountCard extends Account { /** So heißt es bei den Umsätzen */ key: string; main: boolean; /** Stand laut letztem Auszug */ balance: { date: string; amount: string } | null; /** Umsätze ohne Zuordnung */ open: number; count: number; /** Letzter eingelesener Tag */ last: string | null }
 export interface BankState { rows: BankRow[]; open: number; sure: number; accounts: AccountCard[]; imports: { id: number; name: string; at: string; count: number; from: string; to: string }[] }
 export interface BankChoices { targets: BankTarget[]; /** weitere offene Umsätze desselben Partners */ alike: number[]; create: BankCreate }
+/** Verbindung zu einer Bank über FinTS. Die PIN steht nie darin. */
+export interface FintsLink { id: string; bank: string; login: string; accounts: { iban: string; name: string; /** Umsätze dieses Kontos holen */ on: boolean }[]; /** Verfahren für die Freigabe */ methodName: string; lastOk: string | null; error: { code: string; detail?: string } | null; /** PIN ist gespeichert, der Abruf läuft täglich von selbst */ saved: boolean }
+export interface FintsState { on: boolean; /** Eingeschaltet und mit Registrierungsnummer */ ready: boolean; /** Ende der Registrierungsnummer */ number: string | null; links: FintsLink[] }
+export interface FintsInput { iban: string; /** Leer: die Adresse, die zur IBAN bekannt ist */ url?: string; login: string; pin: string; /** PIN merken und täglich abrufen */ keep: boolean }
+export interface FintsDone { link: string; bank: string; added: number; known: number; pending: number; foreign: number; /** Kein Konto ausgewählt */ none: boolean; /** Weiter zurück liefert die Bank nichts, davor fehlt etwas */ gap?: string }
+/** Nächster Schritt: eine Frage der Bank oder das Ergebnis */
+export type FintsStep = (BankAsk & { run: string }) | ({ ask: 'done' } & FintsDone)
 export interface BankImportResult { name: string; added: number; known: number; pending: number; foreign: number; error?: string; /** Konten, in die eingelesen wurde */ into?: string[]; /** Darunter eines, das bisher fehlte */ created?: boolean }
 
 export type CashKind = 'opening' | 'settle' | 'expense' | 'income' | 'bank_out' | 'bank_in' | 'private_out' | 'private_in' | 'count'
@@ -250,3 +265,10 @@ export interface CashState {
   on: boolean; started: boolean; since: string | null; balance: string; month: string; months: string[]; /** Bestand zu Monatsbeginn */ carried: string; rows: CashRow[]; closing: string
   personal: boolean; vatFree: boolean; expenses: boolean; /** Vorschlag für die nächste Quittungsnummer */ receipt: string; /** Zuletzt gezählt */ counted: string | null
 }
+/** Direkt an ELSTER senden. Alles davon richtet der Nutzer selbst ein. */
+export interface ElsterState { /** Auf diesem Rechner möglich */ here: boolean; server: boolean; on: boolean; /** Vollständig eingerichtet */ ready: boolean; /** Ende der Hersteller-ID */ maker: string | null; eric: { version: string; years: number[]; signer: string | null } | null; cert: { name: string; until: string | null } | null; /** ELSTER verwirft die Daten nach der Prüfung */ test: boolean }
+export type ElsterTask = { kind: 'return'; period: string } | { kind: 'special'; year: number; amount: string } | { kind: 'extension'; year: number }
+export interface ElsterCheck { /** Steht für genau diese Zahlen */ key: string; errors: ElsterNote[]; hints: ElsterNote[]; pdf?: Uint8Array; corrected: boolean; test: boolean; amount: string | null; /** Hinweis der Steuerverwaltung schon gelesen */ read: boolean; cert: { name: string; until: string | null } }
+/** Eine Sendung. `unknown`: Ob sie ankam, muss ein Mensch klären. */
+export interface ElsterOp { id: number; kind: ElsterKind; period: string; test: boolean; state: 'run' | 'unknown' | 'sent' | 'failed'; at: string; ticket: string | null; reason: string | null; detail: string | null; pdf: boolean; amount: string | null; corrected: boolean; returnId: number | null }
+export interface ElsterView { ready: boolean; /** ERiC kennt das Jahr dieses Zeitraums */ year: boolean; test: boolean; ops: ElsterOp[]; /** Sondervorauszahlung, die noch zu melden ist */ special: { year: number; amount: string | null; due: string } | null; /** Jahr, für das sich die Dauerfristverlängerung beantragen lässt */ ask: number | null }

@@ -151,7 +151,7 @@ async function backup(app: App): Promise<CloudBackup> {
   const note = (x: Partial<Config>) => { const n = config(app); if (n) app.setSetting('cloud', { ...n, ...x } satisfies Config) }
   try {
     const a = await access(app), at = store(app, a), prefix = `${keyId(a.key)}/`, time = new Date().toISOString().slice(0, 19), key = `${prefix}neu-rechnung-${time.replaceAll(':', '-')}Z.nrcloud`
-    app.snapshot(plain)
+    await app.copySoon(plain)
     const u = await encryptFile(plain, sealed, a.key)
     await at.put(key, { file: sealed, ...u })
     const all = await at.list(prefix), mine = all.find((x) => x.key === key)
@@ -196,7 +196,7 @@ async function restore(app: App, key: string): Promise<string> {
     await store(app, a).get(key, sealed)
     await decryptFile(sealed, plain, a.key)
     // Ohne Schlüsselspeicher (manche Linux-Rechner) bleibt die Cloud-Sicherung danach aus.
-    const keep = await seal(app, a).catch(() => undefined), safety = app.restore(plain)
+    const keep = await seal(app, a).catch(() => undefined), safety = (await app.opt.heavy?.idle(), app.restore(plain))
     if (keep) save(app, a, keep, { rescued: true, lastOk: stamp(key)! }); else cloudOff(app)
     return safety
   } finally { for (const f of [plain, sealed]) rmSync(f, { force: true }) }

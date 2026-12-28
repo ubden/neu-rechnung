@@ -16,7 +16,7 @@ export interface LabelRequest extends LabelPrefs {
 }
 export interface LabelResult { bytes: Uint8Array; pages: number; labels: number; size: { width: number; height: number }; hints: { code: 'base_missing' | 'tight' | 'too_small' | 'was_none'; names: string[] }[] }
 
-export const listDesigns = (app: App): LabelDesign[] => [...BUILTIN_DESIGNS, ...app.db.all<{ id: string; data: string }>('SELECT id, data FROM label_designs ORDER BY name COLLATE NOCASE').map((r) => ({ ...sanitizeDesign(JSON.parse(r.data) as LabelDesign), id: r.id }))]
+export const listDesigns = (app: App): LabelDesign[] => [...BUILTIN_DESIGNS, ...app.db.all<{ id: string; data: string }>('SELECT id, data FROM label_designs ORDER BY lower(name)').map((r) => ({ ...sanitizeDesign(JSON.parse(r.data) as LabelDesign), id: r.id }))]
 const designRow = (app: App, id: string): object | null => { const r = app.db.get<{ data: string }>('SELECT data FROM label_designs WHERE id = ?', id); return r ? (JSON.parse(r.data) as object) : null }
 export function saveDesign(app: App, x: Partial<LabelDesign>): LabelDesign {
   const d = sanitizeDesign(x), id = d.id && !BUILTIN_DESIGNS.some((b) => b.id === d.id) ? d.id : `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`

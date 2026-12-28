@@ -101,7 +101,7 @@ export function EntryDialog({ src, at, more, onClose, onDone }: { src: EntrySour
     toast.ok(t('saved')); (onDone ?? onClose)(id)
   })
   const drop = (list: FileIn[]) => void run(async () => { const next: FileIn[] = []; for (const x of list) { if (isPdfName(x.name)) next.push(x); else if (isPhotoName(x.name)) next.push(await photo(x).catch(() => x)); else toast.fail(t('e_entry_file', { d: x.name })) } if (next.length) setF((o) => o && { ...o, files: [...o.files, ...next] }) })
-  const foot = <>{entry && <Button kind="ghost" className="danger left" icon={Trash2} onClick={() => setAsk(true)}>{t('xp_remove')}</Button>}<Button onClick={onClose}>{t(more ? 'skip' : 'cancel')}</Button><Button kind="primary" busy={busy} disabled={!ready} onClick={() => void save()}>{t(more ? 'xp_next' : 'save')}</Button></>
+  const foot = <>{entry && <Button call="entryVoid" kind="ghost" className="danger left" icon={Trash2} onClick={() => setAsk(true)}>{t('xp_remove')}</Button>}<Button onClick={onClose}>{t(more ? 'skip' : 'cancel')}</Button><Button call="entrySave" kind="primary" busy={busy} disabled={!ready} onClick={() => void save()}>{t(more ? 'xp_next' : 'save')}</Button></>
   return <Modal wide title={at ?? t(entry ? 'xp_edit' : 'xp_new')} onClose={onClose} footer={foot}><div className={cx('entry', plain && 'plain')}>
     <div className="grid">
       {l.read && <p className="muted">{t('xp_read')}</p>}
@@ -139,9 +139,9 @@ function Receipt({ l, files, onDrop, onRemove, onGone }: { l: Loaded; files: Fil
   const names = [...saved.map((x) => x.name), ...files.map((x) => x.name)], accept = '.pdf,.png,.jpg,.jpeg,.webp'
   return <div className="receipt">
     {n > 0 && <div className="files">{names.map((name, i) => <button key={`${i}${name}`} type="button" className={cx('chip', i === at && 'on')} onClick={() => setSel(i)}>{name}</button>)}
-      {old && <IconButton icon={FileDown} label={t('save')} onClick={() => void run(async () => { const p = await api.entryFileSave(old.id); if (p) toast.ok(t('file_saved', { p })) })} />}<IconButton icon={X} label={t('delete')} onClick={() => { if (old) void run(async () => { await api.entryFileVoid(old.id); onGone() }); else onRemove(at - saved.length) }} /></div>}
+      {old && <IconButton icon={FileDown} label={t('save')} onClick={() => void run(async () => { const p = await api.entryFileSave(old.id); if (p) toast.ok(t('file_saved', { p })) })} />}<IconButton call="entrySave" icon={X} label={t('delete')} onClick={() => { if (old) void run(async () => { await api.entryFileVoid(old.id); onGone() }); else onRemove(at - saved.length) }} /></div>}
     {show ? <div className="view"><FileView file={show} /></div> : l.incoming ? <div className="view">{l.incoming.isPdf ? <PdfView bytes={inc?.bytes} /> : l.incoming.parsed && <InvoiceView p={l.incoming.parsed} />}</div> : null}
-    {!l.incoming && <Drop compact={n > 0} title={t(n ? 'add' : 'xp_no_preview')} body={n ? '' : t('xp_no_preview_b')} accept={accept} onFiles={onDrop} />}
+    {!l.incoming && <Drop call="entrySave" compact={n > 0} title={t(n ? 'add' : 'xp_no_preview')} body={n ? '' : t('xp_no_preview_b')} accept={accept} onFiles={onDrop} />}
   </div>
 }
 function FileView({ file }: { file: FileIn }) {

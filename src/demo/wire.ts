@@ -1,7 +1,7 @@
 import type { ApiError } from '../service/api.ts'
 
 export type Reply = { ok: true; value: unknown } | { ok: false; error: ApiError }
-export type PickKind = 'invoice' | 'backup' | 'template' | 'image' | 'rescue'
+export type PickKind = 'invoice' | 'backup' | 'template' | 'image' | 'rescue' | 'cert'
 export interface FileBytes { name: string; bytes: Uint8Array }
 /** Was der Dienst von der Seite braucht: Dateien auswählen und speichern, drucken, Links öffnen */
 export interface Page {

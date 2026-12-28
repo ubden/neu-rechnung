@@ -1,4 +1,4 @@
-/** Umsatzsteuer-Voranmeldung aus Rechnungen, Zahlungen und Ausgaben. Gesendet wird sie vom Nutzer in Mein ELSTER. */
+/** Umsatzsteuer-Voranmeldung aus Rechnungen, Zahlungen und Ausgaben. Gesendet wird sie vom Nutzer in Mein ELSTER oder, wenn er das eingerichtet hat, direkt (elster.ts). */
 import type Big from 'big.js'
 import { addDays, computeTotals, dec, localToday, m2, r2 } from '../core/calc.ts'
 import { category, entryTitle, type CategoryId } from '../core/categories.ts'
@@ -7,7 +7,7 @@ import { AppError } from '../core/errors.ts'
 import { taxOf } from '../core/tax.ts'
 import { findTaxNo, isLand, type Land } from '../core/taxno.ts'
 import type { DocData, DocKind, TaxCase } from '../core/types.ts'
-import { buyKz, dueOf, firstPeriod, isPeriod, KIND_KZ, nextPeriod, PAID_KZ, periodOf, periodsOf, prevPeriod, rangeOf, saleKz, VAT_FIELDS, vatField, vatFigures, vatXml, XML_FROM, type VatKind, type VatRule } from '../core/vat.ts'
+import { buyKz, dueOf, firstPeriod, isPeriod, KIND_KZ, nextPeriod, PAID_KZ, periodOf, periodsOf, prevPeriod, rangeOf, saleKz, VAT_FIELDS, vatField, vatFigures, vatXml, whole, XML_FROM, XML_KNOWN, type VatKind, type VatRule } from '../core/vat.ts'
 import { vatPdf } from '../pdf/vat.ts'
 import type { App } from './app.ts'
 import { bankOpen } from './bank.ts'
@@ -19,7 +19,7 @@ import { safeName } from './zip.ts'
 /** Alles, was der Nutzer festlegt. Regeln gelten ab ihrem Jahr, bis eine neue kommt. */
 interface Config { since: string; land?: Land; years: Record<string, VatRule>; /** Sondervorauszahlung je Jahr */ special: Record<string, string>; own: VatOwn[] }
 interface Filed { id: number; period: string; at: string; corrected: number; data: string }
-interface Snapshot { kz: Record<string, string>; result: string; /** Feld, Beleg und Betrag, damit eine spätere Abweichung erklärt werden kann */ items: [string, string, string][] }
+export interface Snapshot { kz: Record<string, string>; result: string; /** Feld, Beleg und Betrag, damit eine spätere Abweichung erklärt werden kann */ items: [string, string, string][] }
 const config = (app: App): Config | undefined => app.setting<Config>('vat')
 const filings = (app: App): Filed[] => app.db.all<Filed>('SELECT id, period, at, corrected, data FROM vat_returns WHERE voided = 0 ORDER BY id')
 const DEFAULT: VatRule = { period: 'quarter', basis: 'soll', extended: false }
@@ -222,13 +222,13 @@ export function vatPage(app: App, want?: string | null): VatPage {
   if (!pick) return { setup, rule: ruleOf(cfg, Number(today.slice(0, 4))), periods: known, report: null, years }
 
   const y = Number(pick.slice(0, 4)), rule = ruleOf(cfg, y), f = figures(pick), { from, to } = rangeOf(pick), mine = sent.filter((x) => x.period === pick), last = mine.at(-1)
-  const lines: VatLine[] = VAT_FIELDS.flatMap((d) => (f.kz[d.kz] === undefined && !(d.taxKz && f.kz[d.taxKz] !== undefined) && !f.items.has(d.kz) ? [] : [{ kz: d.kz, line: y === XML_FROM ? d.line : null, label: d.label, unit: d.unit, sign: d.sign, value: f.kz[d.kz] ?? '0', taxKz: d.taxKz ?? null, tax: d.unit === 'net' && d.sign ? f.tax[d.kz] ?? '0.00' : null, items: f.items.get(d.kz) ?? [] }]))
+  const lines: VatLine[] = VAT_FIELDS.flatMap((d) => (f.kz[d.kz] === undefined && !(d.taxKz && f.kz[d.taxKz] !== undefined) && !f.items.has(d.kz) ? [] : [{ kz: d.kz, line: y >= XML_FROM && y <= XML_KNOWN ? d.line : null, label: d.label, unit: d.unit, sign: d.sign, value: f.kz[d.kz] ?? '0', taxKz: d.taxKz ?? null, tax: d.unit === 'net' && d.sign ? f.tax[d.kz] ?? '0.00' : null, items: f.items.get(d.kz) ?? [] }]))
   const inside = (d: string) => d >= from && d <= to, sumItems = (l: VatItem[]) => m2(l.reduce((s, x) => s.plus(x.amount), dec(0)))
   const files = new Set(app.db.all<{ entry_id: number }>('SELECT DISTINCT entry_id FROM entry_files WHERE voided = 0').map((r) => r.entry_id)), linked = new Set(app.db.all<{ id: number }>('SELECT id FROM entries WHERE incoming_id IS NOT NULL').map((r) => r.id))
   const noFile = (f.items.get('66') ?? []).filter((x) => x.entryId && !files.has(x.entryId) && !linked.has(x.entryId)), plain = untaxed.filter((x) => inside(x.date)), tax = findTaxNo(c?.taxNumber, c?.zip, cfg.land)
   const report: VatReport = {
     period: pick, from, to, due: dueOf(pick, rule.extended), year: y, lines, kz: f.kz, result: f.result, filed: mine.map((x) => ({ id: x.id, at: x.at, corrected: !!x.corrected, result: (JSON.parse(x.data) as Snapshot).result })), changes: last ? changesOf(app, JSON.parse(last.data) as Snapshot, f) : [],
-    state: known.find((p) => p.period === pick)?.state ?? (last ? 'filed' : to >= today ? 'running' : dueOf(pick, rule.extended) < today ? 'late' : 'open'), taxNo: tax?.number ?? null, land: tax?.land ?? null, xml: y >= XML_FROM, fresh: y > XML_FROM,
+    state: known.find((p) => p.period === pick)?.state ?? (last ? 'filed' : to >= today ? 'running' : dueOf(pick, rule.extended) < today ? 'late' : 'open'), taxNo: tax?.number ?? null, land: tax?.land ?? null, xml: y >= XML_FROM, fresh: y > XML_KNOWN,
     hints: {
       noTaxNo: !c?.taxNumber, badTaxNo: !!c?.taxNumber && !tax, waiting: waiting(app).length, bankOpen: rule.basis === 'ist' ? bankOpen(app, y) : 0, drafts: Number(app.db.get<{ n: number }>("SELECT count(*) n FROM documents WHERE status = 'draft' AND kind NOT IN ('quote','order','delivery','proforma') AND date BETWEEN ? AND ?", from, to)!.n),
       noFile: { count: noFile.length, tax: sumItems(noFile) }, margin: sumItems(f.items.get('margin') ?? []), untaxed: { count: plain.length, sum: m2(plain.reduce((s, x) => s.plus(x.kz.get('')!), dec(0))) }, recap: ['41', '42', '21'].some((k) => f.kz[k] !== undefined), mixed: f.kz['48'] !== undefined && f.kz['66'] !== undefined && !small,
@@ -255,7 +255,8 @@ function changesOf(app: App, was: Snapshot, now: Sums & { kz: Record<string, str
 }
 
 // ---- Festlegen und merken ----
-const setConfig = (app: App, c: Config, detail: unknown): void => app.db.tx(() => { app.setSetting('vat', c); app.db.audit('update', 'vat', null, detail) })
+const putConfig = (app: App, c: Config, detail: unknown): void => { app.setSetting('vat', c); app.db.audit('update', 'vat', null, detail) }
+const setConfig = (app: App, c: Config, detail: unknown): void => app.db.tx(() => putConfig(app, c, detail))
 const need = (app: App): Config => { const c = config(app); if (!c) throw new AppError('vat_setup'); return c }
 export function saveVatRule(app: App, x: { year: number; rule: VatRule; since?: string; land?: Land | null }): void {
   const r: VatRule = { period: x.rule.period === 'month' ? 'month' : 'quarter', basis: x.rule.basis === 'ist' ? 'ist' : 'soll', extended: !!x.rule.extended }, old = config(app)
@@ -265,7 +266,9 @@ export function saveVatRule(app: App, x: { year: number; rule: VatRule; since?: 
   const c: Config = { special: {}, own: [], ...old, years, since: periodOf(day, ruleOf({ years }, Number(day.slice(0, 4))).period), land: isLand(x.land) ? x.land : x.land === null ? undefined : old?.land }
   setConfig(app, c, { year: x.year, ...r, since: c.since, land: c.land })
 }
-export function saveVatSpecial(app: App, year: number, amount: string): void { const c = need(app), a = dec(amount); const special = { ...c.special }; if (a.gt(0)) special[year] = m2(a); else delete special[year]; setConfig(app, { ...c, special }, { special: { [year]: special[year] ?? null } }) }
+/** Gehört in die Transaktion des Aufrufers. */
+export function putVatSpecial(app: App, year: number, amount: string): void { const c = need(app), a = dec(amount); const special = { ...c.special }; if (a.gt(0)) special[year] = m2(a); else delete special[year]; putConfig(app, { ...c, special }, { special: { [year]: special[year] ?? null } }) }
+export const saveVatSpecial = (app: App, year: number, amount: string): void => app.db.tx(() => putVatSpecial(app, year, amount))
 /** Eigener Betrag, den kein Beleg hergibt, etwa die private Nutzung des Firmenwagens. `stop` beendet eine Wiederholung nach diesem Zeitraum. */
 export function saveVatOwn(app: App, x: Omit<VatOwn, 'id'>): void {
   const c = need(app), a = dec(x.amount).round(2, 1), note = x.note.trim().slice(0, 120)
@@ -281,16 +284,36 @@ export function dropVatOwn(app: App, id: number, period: string): void {
   const own = o.each && rangeOf(o.from).from < rangeOf(period).from ? c.own.map((x) => (x.id === id ? { ...x, to: prevPeriod(period) } : x)) : c.own.filter((x) => x.id !== id)
   setConfig(app, { ...c, own }, { own: { ...o, removed: period } })
 }
-export function fileVat(app: App, period: string): void {
+/** Die Zahlen eines abgelaufenen Zeitraums, so wie sie jetzt gesendet würden. `same`: Genau das ist schon abgegeben. */
+export function vatSnapshot(app: App, period: string): { snap: Snapshot; corrected: boolean; same: boolean } {
   if (!isPeriod(period)) throw new AppError('not_found')
   need(app)
   if (rangeOf(period).to >= localToday()) throw new AppError('vat_running')
-  const { figures, sent } = reports(app), f = figures(period), again = sent.some((x) => x.period === period), snap: Snapshot = { kz: f.kz, result: f.result, items: f.refs }
-  app.db.tx(() => { const id = app.db.run('INSERT INTO vat_returns (period, at, corrected, data) VALUES (?,?,?,?)', period, new Date().toISOString(), again ? 1 : 0, JSON.stringify(snap)); app.db.audit('file', 'vat', id, { period, corrected: again, result: f.result, kz: f.kz }) })
+  const { figures, sent } = reports(app), f = figures(period), last = sent.filter((x) => x.period === period).at(-1)
+  return { snap: { kz: f.kz, result: f.result, items: f.refs }, corrected: !!last, same: !!last && same((JSON.parse(last.data) as Snapshot).kz, f.kz) }
 }
+/** Hält fest, was abgegeben wurde. Gehört in die Transaktion des Aufrufers. */
+export function vatRecord(app: App, period: string, snap: Snapshot, corrected: boolean, at = new Date().toISOString()): number {
+  const id = app.db.run('INSERT INTO vat_returns (period, at, corrected, data) VALUES (?,?,?,?)', period, at, corrected ? 1 : 0, JSON.stringify(snap)); app.db.audit('file', 'vat', id, { period, corrected, result: snap.result, kz: snap.kz }); return id
+}
+export function fileVat(app: App, period: string): void {
+  const { snap, corrected } = vatSnapshot(app, period)
+  // Ist noch offen, ob eine Sendung ankam, muss das zuerst geklärt sein. Sonst stünde der Zeitraum zweimal da.
+  if (app.db.get("SELECT 1 FROM elster_ops WHERE kind = 'return' AND period = ? AND test = 0 AND state IN ('open','unknown')", period)) throw new AppError('elster_open')
+  app.db.tx(() => vatRecord(app, period, snap, corrected))
+}
+/** Regel des Jahres und Sondervorauszahlung in vollen Euro: der eingetragene Betrag, sonst ein Elftel des Vorjahres. `null`: Das Vorjahr steht nicht ganz im Programm. */
+export function vatSpecial(app: App, year: number): { rule: VatRule; amount: string | null; own: boolean; /** Das Jahr läuft von Januar an in diesem Programm */ whole: boolean } {
+  const { cfg, figures, sent } = reports(app); if (!cfg) throw new AppError('vat_setup')
+  const own = cfg.special[year], amount = own ?? (rangeOf(cfg.since).from <= `${year - 1}-01-01` && year <= Number(localToday().slice(0, 4)) ? specialFor(year, cfg, figures, sent) : null)
+  return { rule: ruleOf(cfg, year), amount: amount === null ? null : whole(dec(amount)).toFixed(0), own: own !== undefined, whole: rangeOf(cfg.since).from <= `${year}-01-01` }
+}
+/** Steuernummer für ELSTER */
+export function vatTaxNo(app: App): string { const c = app.company(), n = findTaxNo(c.taxNumber, c.zip, config(app)?.land)?.number; if (!n) throw new AppError('vat_taxno'); return n }
 /** Nimmt den letzten Haken zurück, etwa nach einem versehentlichen Klick. */
 export function unfileVat(app: App, id: number): void {
   if (!app.db.get('SELECT 1 FROM vat_returns r WHERE id = ? AND voided = 0 AND NOT EXISTS (SELECT 1 FROM vat_returns n WHERE n.period = r.period AND n.voided = 0 AND n.id > r.id)', id)) throw new AppError('not_found')
+  if (app.db.get('SELECT 1 FROM elster_ops WHERE return_id = ?', id)) throw new AppError('elster_filed')
   app.db.tx(() => { app.db.run('UPDATE vat_returns SET voided = 1 WHERE id = ?', id); app.db.audit('unfile', 'vat', id) })
 }
 export async function vatExport(app: App, period: string, as: 'xml' | 'pdf' | 'csv'): Promise<{ name: string; bytes: Uint8Array }> {

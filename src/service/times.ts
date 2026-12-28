@@ -21,9 +21,9 @@ const worth = (app: App, l: TimeEntry[]) => sum(linesOf(app, l, app.prefs().work
 const sum = (l: ReturnType<typeof billLines>) => m2(l.reduce((s, b) => s.plus(r2(dec(b.line.qty).times(dec(b.line.unitPrice)))), dec(0)))
 const total = (l: { minutes: number }[]) => l.reduce((s, e) => s + e.minutes, 0)
 
-export function timesState(app: App, f: { show?: 'open' | 'billed' | 'all'; q?: string; key?: string | null; from?: string | null; to?: string | null; limit?: number } = {}): TimesState {
+export function timesState(app: App, f: { /** Nur die Einträge dieser Person */ owner?: string; show?: 'open' | 'billed' | 'all'; q?: string; key?: string | null; from?: string | null; to?: string | null; limit?: number } = {}): TimesState {
   const used = usage(app), today = localToday(), day = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7, monday = addDays(today, -day), q = f.q?.trim().toLocaleLowerCase('de'), limit = f.limit ?? 200
-  const all: TimeRow[] = timeRows(app).reverse().map((e) => { const u = used.get(e.id); return { ...e, state: !u ? 'open' : u.status === 'final' ? 'billed' : 'draft', docId: u?.doc ?? null, number: u?.number ?? null } })
+  const all: TimeRow[] = (f.owner === undefined ? timeRows(app) : timeRows(app, 'owner = ?', f.owner)).reverse().map((e) => { const u = used.get(e.id); return { ...e, state: !u ? 'open' : u.status === 'final' ? 'billed' : 'draft', docId: u?.doc ?? null, number: u?.number ?? null } })
   const hit = all.filter((e) => (f.show === 'billed' ? e.state === 'billed' : f.show === 'open' ? e.state !== 'billed' : true) && (!f.key || customerKey(e) === f.key) && (!f.from || e.date >= f.from) && (!f.to || e.date <= f.to) && (!q || `${e.customer} ${e.project} ${e.activity} ${e.note} ${e.person} ${e.number ?? ''}`.toLocaleLowerCase('de').includes(q)))
   const open = all.filter((e) => e.state === 'open' && e.billable), customers = new Map<string, TimeRow[]>(), acts = new Map<string, TimesState['activities'][number]>(), projects = new Map<string, TimesState['projects'][number]>()
   for (const e of all) {
@@ -35,23 +35,31 @@ export function timesState(app: App, f: { show?: 'open' | 'billed' | 'all'; q?: 
   const list: TimeCustomer[] = [...customers].map(([key, l]) => ({ key, contactId: l[0].contactId, customer: l[0].customer, minutes: total(l), net: worth(app, l), count: l.length }))
   return {
     rows: hit.slice(0, limit), more: hit.length > limit, today: total(all.filter((e) => e.date === today)), week: total(all.filter((e) => e.date >= monday && e.date <= addDays(monday, 6))), openMinutes: total(open), openNet: m2(list.reduce((s, c) => s.plus(dec(c.net)), dec(0))),
-    customers: list.sort((a, b) => b.minutes - a.minutes), activities: [...acts.values()].slice(0, 400), projects: [...projects.values()].slice(0, 400), persons: [...new Set(all.map((e) => e.person).filter(Boolean))], last: timeRows(app, 'id = (SELECT id FROM times ORDER BY billable DESC, id DESC LIMIT 1)')[0] ?? null, empty: !all.length,
+    customers: list.sort((a, b) => b.minutes - a.minutes), activities: [...acts.values()].slice(0, 400), projects: [...projects.values()].slice(0, 400), persons: [...new Set(all.map((e) => e.person).filter(Boolean))], last: (f.owner === undefined ? timeRows(app, 'id = (SELECT id FROM times ORDER BY billable DESC, id DESC LIMIT 1)') : timeRows(app, 'id = (SELECT id FROM times WHERE owner = ? ORDER BY billable DESC, id DESC LIMIT 1)', f.owner))[0] ?? null, empty: !all.length,
   }
+}
+/** Der übliche Satz: von der Leistung oder vom letzten Eintrag für denselben Kunden */
+export function usualRate(app: App, x: { contactId?: number | null; customer?: string; activity?: string; productId?: number | null }): string {
+  const p = x.productId ? app.product(x.productId) : undefined; if (p) return p.price
+  const last = (where: string, ...v: unknown[]) => app.db.get<{ rate: string }>(`SELECT rate FROM times WHERE rate <> '0' AND rate <> '' AND ${where} ORDER BY id DESC LIMIT 1`, ...v)?.rate, who = x.contactId ? 'contact_id = ?' : 'customer = ?', key = x.contactId ?? x.customer ?? ''
+  return last(`${who} AND activity = ?`, key, x.activity ?? '') ?? last(who, key) ?? ''
 }
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/
 /** Nur in einer Transaktion aufrufen. */
 function write(app: App, x: TimeInput): number {
-  const old = x.id ? timeRows(app, 'id = ?', x.id)[0] : undefined
+  const old = x.id ? timeRows(app, 'id = ?', x.id)[0] : undefined, me = app.opt.user?.() ?? null
   if (x.id && !old) throw new AppError('not_found')
-  const e = { contactId: null, customer: '', project: '', activity: '', productId: null, note: '', person: '', date: localToday(), start: null, end: null, pause: 0, rate: '', billable: true, ...old, ...Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) } as TimeEntry
+  const mark = !x.id && typeof x.once === 'string' && /^[\w-]{20,60}$/.test(x.once) ? x.once : null
+  if (mark) { const r = app.db.get<{ id: number; owner: string | null }>('SELECT id, owner FROM times WHERE once = ?', mark); if (r && r.owner === (me?.id ?? null)) return r.id }
+  const e = { contactId: null, customer: '', project: '', activity: '', productId: null, note: '', person: '', date: localToday(), start: null, end: null, pause: 0, rate: '', billable: true, ...(mark && x.rate === undefined ? { rate: usualRate(app, x as { customer?: string }) } : {}), ...old, ...Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) } as TimeEntry
   const contact = contactOf(app, e.contactId) ?? contactNamed(app, e.customer), name = (contact?.name ?? e.customer).trim(), product = e.productId ? app.product(e.productId) : undefined
   if (!name && e.billable) throw new AppError('time_customer')
   if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) throw new AppError('required', 'date')
   if (!Number.isInteger(e.minutes) || e.minutes < 1 || e.minutes > DAY) throw new AppError('time_minutes')
   if ((e.start === null) !== (e.end === null) || (e.start && (!HHMM.test(e.start) || !HHMM.test(e.end!)))) throw new AppError('time_minutes')
   const taxCase: TaxCase = app.company().smallBusiness ? 'KU' : product?.taxCase ?? (old && old.taxCase !== 'KU' ? old.taxCase : 'S19'), now = new Date().toISOString()
-  const v = [contact?.id ?? null, name, e.project.trim(), e.activity.trim(), product && product.name === e.activity.trim() ? product.id : null, e.note.trim(), e.person.trim(), e.date, e.start, e.end, e.start ? e.pause : 0, e.minutes, plain(dec(e.rate)), taxCase, e.billable ? 1 : 0, now]
-  if (!old) return app.db.run('INSERT INTO times (contact_id, customer, project, activity, product_id, note, person, date, start_at, end_at, pause, minutes, rate, tax_case, billable, updated_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', ...v, now)
+  const v = [contact?.id ?? null, name, e.project.trim(), e.activity.trim(), product && product.name === e.activity.trim() ? product.id : null, e.note.trim(), e.person.trim() || (!old && me?.name) || '', e.date, e.start, e.end, e.start ? e.pause : 0, e.minutes, plain(dec(e.rate)), taxCase, e.billable ? 1 : 0, now]
+  if (!old) return app.db.run('INSERT INTO times (contact_id, customer, project, activity, product_id, note, person, date, start_at, end_at, pause, minutes, rate, tax_case, billable, updated_at, created_at, owner, once) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', ...v, now, me?.id ?? null, mark)
   const u = usage(app).get(old.id)
   if (u?.status === 'final') throw new AppError('time_billed', u.number)
   app.db.run('UPDATE times SET contact_id=?, customer=?, project=?, activity=?, product_id=?, note=?, person=?, date=?, start_at=?, end_at=?, pause=?, minutes=?, rate=?, tax_case=?, billable=?, updated_at=? WHERE id=?', ...v, old.id)
@@ -82,34 +90,42 @@ export function deleteTime(app: App, id: number): void {
 }
 
 // ---- Laufende Zeitmessung ----
-export const timer = (app: App): Timer | null => app.setting<Timer | null>('timer') ?? null
+/** Auf dem Server misst jede Person ihre eigene Zeit. */
+const timerKey = (app: App): string => { const u = app.opt.user?.(); return u ? `timer:${u.id}` : 'timer' }
+export const timer = (app: App): Timer | null => app.setting<Timer | null>(timerKey(app)) ?? null
+export const allTimers = (app: App): Timer[] => app.db.all<{ value: string }>("SELECT value FROM settings WHERE key = 'timer' OR key LIKE 'timer:%'").map((r) => JSON.parse(r.value) as Timer | null).filter((t) => t !== null)
 const floor = (d: Date) => { const x = new Date(d); x.setSeconds(0, 0); return x }
 /** Hält an und trägt die Zeit ein. `long` meldet eine wohl vergessene Messung. Weniger als eine halbe Minute zählt nicht. */
 export function stopTimer(app: App, now = new Date()): { id: number; minutes: number; long: boolean } | null {
   const t = timer(app)
   if (!t) return null
   return app.db.tx(() => {
-    app.setSetting('timer', null)
+    app.setSetting(timerKey(app), null)
     const from = new Date(t.at), { at: _at, ...rest } = t
     if (now.getTime() - from.getTime() < 30_000) return null
     const minutes = Math.min(DAY, Math.max(1, Math.round((floor(now).getTime() - floor(from).getTime()) / 60_000))), whole = minutes < DAY, start = from.getHours() * 60 + from.getMinutes()
-    return { id: write(app, { ...rest, date: localToday(from), minutes, start: whole ? clock(start) : null, end: whole ? clock(start + minutes) : null, pause: 0 }), minutes, long: minutes > 600 }
+    return { id: write(app, { ...rest, id: undefined, date: localToday(from), minutes, start: whole ? clock(start) : null, end: whole ? clock(start + minutes) : null, pause: 0 }), minutes, long: minutes > 600 }
   })
 }
 export function startTimer(app: App, x: Partial<Timer>, now = new Date()): { stopped: ReturnType<typeof stopTimer> } {
   const contact = contactOf(app, x.contactId) ?? contactNamed(app, x.customer), customer = (contact?.name ?? x.customer ?? '').trim()
   if (!customer && x.billable !== false) throw new AppError('time_customer')
   const stopped = stopTimer(app, now)
-  app.setSetting('timer', { contactId: contact?.id ?? null, customer, project: x.project ?? '', activity: x.activity ?? '', productId: x.productId ?? null, note: x.note ?? '', person: x.person ?? '', rate: x.rate ?? '', billable: x.billable !== false, at: now.toISOString() } satisfies Timer)
+  app.setSetting(timerKey(app), { contactId: contact?.id ?? null, customer, project: x.project ?? '', activity: x.activity ?? '', productId: x.productId ?? null, note: x.note ?? '', person: x.person ?? '', rate: x.rate ?? '', billable: x.billable !== false, at: now.toISOString() } satisfies Timer)
   return { stopped }
 }
 /** Ändert eine laufende Messung, etwa die Notiz, ohne sie anzuhalten */
-export function editTimer(app: App, x: Partial<Timer>): void { const t = timer(app); if (t) app.setSetting('timer', { ...t, ...x }) }
+export function editTimer(app: App, x: Partial<Timer>): void {
+  const t = timer(app); if (!t) return
+  if (x.at !== undefined && Number.isNaN(Date.parse(x.at))) throw new AppError('time_minutes')
+  const next = Object.fromEntries((Object.keys({ contactId: 0, customer: 0, project: 0, activity: 0, productId: 0, note: 0, person: 0, rate: 0, billable: 0, at: 0 } satisfies Record<keyof Timer, 0>) as (keyof Timer)[]).map((k) => [k, x[k] === undefined ? t[k] : x[k]]))
+  app.setSetting(timerKey(app), next)
+}
 
 // ---- Abrechnen ----
 export interface TimeBill { ids: number[]; group: TimeGroup; step: number; sheet: boolean; /** Vorhandener Entwurf, sonst entsteht eine neue Rechnung */ docId?: number | null }
 function pick(app: App, ids: number[]): TimeEntry[] {
-  const list = timeRows(app, 'id IN (SELECT value FROM json_each(?))', JSON.stringify(ids)), used = usage(app), taken = list.find((e) => used.has(e.id))
+  const list = timeRows(app, 'id IN (SELECT CAST(value AS INTEGER) FROM json_each(?))', JSON.stringify(ids)), used = usage(app), taken = list.find((e) => used.has(e.id))
   if (!list.length) throw new AppError('time_none')
   if (taken) throw new AppError('time_taken', used.get(taken.id)!.number ?? '')
   if (new Set(list.map(customerKey)).size > 1) throw new AppError('time_mixed')

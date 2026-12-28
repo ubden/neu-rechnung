@@ -20,9 +20,21 @@ Mit Neu-Rechnung schreibt, prüft, versendet und empfängt das Unternehmen Rechn
 
 ## 2. Technik
 
-- Das Programm läuft auf [Rechner, Betriebssystem]. Es gibt keinen Server. Eine Cloud dient höchstens als Ablage für verschlüsselte Sicherungen (Abschnitt 9).
+- Das Programm läuft auf [Rechner, Betriebssystem]. Es gibt keinen Server. [Oder: Das Programm läuft auf einem eigenen Server (Ort, Betriebssystem, Datenbank). Gearbeitet wird im Browser.] Eine Cloud dient höchstens als Ablage für verschlüsselte Sicherungen (Abschnitt 9).
 - Alle Daten liegen in einer SQLite-Datenbank im Ordner [Pfad, siehe Einstellungen → Über].
 - Zugang haben [Personen]. Der Rechner ist geschützt durch [Benutzerkonto, Kennwort, Festplattenverschlüsselung].
+
+### Benutzer und Rechte
+
+[Nur ausfüllen, wenn mehrere Personen auf einem Server arbeiten.]
+
+- Jede Person hat ein eigenes Konto mit eigenem Passwort [und Anmeldung in zwei Schritten].
+- Rollen: [Person, Rolle]. Eigene Rollen: [Name, Rechte].
+- Festschreiben dürfen [Personen]. Andere legen ihre Entwürfe zur Freigabe vor.
+- Das Protokoll nennt zu jedem Vorgang die Person. Es hält auch fest, wer wann einen Zugang oder eine andere Rolle bekommen hat.
+- Wer ausscheidet, wird von [Person] am selben Tag gesperrt. Das Konto bleibt erhalten, damit alte Einträge lesbar bleiben.
+- Eine Betriebsprüfung bekommt ein eigenes Konto, das nur die gewählten Jahre liest und an einem festen Tag endet.
+- Den Server betreut [Person oder Dienstleister]. Sie spielt neue Versionen ein und verwahrt die Sicherungen [Ort].
 
 ## 3. Ausgangsrechnungen
 
@@ -48,7 +60,7 @@ Mit Neu-Rechnung schreibt, prüft, versendet und empfängt das Unternehmen Rechn
 1. [Person] erfasst Belege [täglich / wöchentlich] als Foto, PDF oder E-Rechnung. PDF-Dateien und E-Rechnungen speichert das Programm unverändert, Fotos verkleinert es vor dem Speichern auf höchstens 2.400 Bildpunkte. [Person] prüft, ob alle Angaben lesbar sind.
 2. Betrag, Datum und Steuer liest das Programm aus PDF und E-Rechnung vor. [Person] vergleicht die Werte mit dem Beleg und wählt die Kategorie.
 3. Einträge lassen sich ändern und entfernen. Das Protokoll hält alte und neue Werte fest, entfernte Einträge und ersetzte Dateien bleiben in der Datenbank gespeichert. In abgeschlossenen Monaten ändert sich nichts mehr (Abschnitt 8): Der alte Eintrag bleibt stehen und wird mit einer Gegenbuchung aufgehoben.
-4. Kontoauszüge lädt [Person] [monatlich] als Datei aus dem Online-Banking und liest sie ein. Eingelesene Umsätze sind nicht änderbar. Bereits vorhandene Umsätze erkennt das Programm und übergeht sie. Die Originaldateien der Bank werden in [Ablage] aufbewahrt.
+4. Kontoauszüge lädt [Person] [monatlich] als Datei aus dem Online-Banking und liest sie ein. Eingelesene Umsätze sind nicht änderbar. Bereits vorhandene Umsätze erkennt das Programm und übergeht sie. Die Originaldateien der Bank werden in [Ablage] aufbewahrt. [Falls der Kontoabruf eingeschaltet ist: Umsätze von [Bank] holt das Programm über FinTS [täglich selbst / auf Knopfdruck]. Es liest nur und löst keine Zahlungen aus. Der Abruf ersetzt den Kontoauszug nicht, die Auszüge der Bank werden weiterhin in [Ablage] aufbewahrt.]
 5. Das Unternehmen führt diese Konten im Programm: [Name und letzte vier Stellen der IBAN, Standardkonto kennzeichnen]. Jeder Auszug und jede Zahlung gehört zu einem davon. Nicht mehr genutzte Konten werden stillgelegt und bleiben in den alten Belegen lesbar.
 6. Das Programm schlägt zu jedem Umsatz eine Rechnung, einen Beleg oder eine Kategorie vor. [Person] bestätigt oder ändert den Vorschlag. Ohne Bestätigung wird nichts zugeordnet.
 7. Die Übersicht der Einnahmen und Ausgaben ordnet Zahlungen nach den Zeilen der Anlage EÜR. Sie dient [der Vorbereitung für die Kanzlei / der eigenen Kontrolle] und ersetzt keine Steuererklärung.
@@ -58,8 +70,8 @@ Mit Neu-Rechnung schreibt, prüft, versendet und empfängt das Unternehmen Rechn
 [Nur ausfüllen, wenn das Modul „Umsatzsteuer“ eingeschaltet ist. Sonst: Die Voranmeldung erstellt Kanzlei.]
 
 1. Das Programm rechnet die Kennzahlen nach [vereinbarten / vereinnahmten] Entgelten aus den festgeschriebenen Rechnungen und den Ausgaben. [Person] gleicht sie vor der Abgabe [monatlich / vierteljährlich] mit den Belegen ab, die das Programm zu jeder Zahl zeigt.
-2. [Person] erzeugt die Datei, lädt sie in Mein ELSTER hoch, prüft sie dort und sendet sie ab. Das Programm überträgt nichts an das Finanzamt.
-3. Das Übertragungsprotokoll aus Mein ELSTER wird in [Ablage] aufbewahrt. Danach markiert [Person] den Zeitraum im Programm als abgegeben. Ändert sich später ein Beleg aus diesem Zeitraum, weist das Programm darauf hin, und [Person] gibt eine berichtigte Voranmeldung ab.
+2. [Person] erzeugt die Datei, lädt sie in Mein ELSTER hoch, prüft sie dort und sendet sie ab. Das Programm überträgt nichts an das Finanzamt. [Falls das direkte Senden eingeschaltet ist, stattdessen: Das Programm prüft die Meldung mit ERiC, der Software der Steuerverwaltung. [Person] sieht die Vorschau durch und sendet mit Zertifikat und PIN. Meldung, Antwort, Transferticket und Protokoll bleiben unveränderbar gespeichert, der Zeitraum gilt danach als abgegeben. Ist nach einem Abbruch offen, ob die Meldung ankam, fragt [Person] beim Finanzamt nach und hält das Ergebnis im Programm fest.]
+3. [Nur beim Hochladen:] Das Übertragungsprotokoll aus Mein ELSTER wird in [Ablage] aufbewahrt. Danach markiert [Person] den Zeitraum im Programm als abgegeben. Ändert sich später ein Beleg aus diesem Zeitraum, weist das Programm darauf hin, und [Person] gibt eine berichtigte Voranmeldung ab.
 
 ### Kassenbuch
 

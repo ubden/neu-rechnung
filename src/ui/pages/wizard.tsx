@@ -17,7 +17,7 @@ const STEPS: { t: Key; b: Key }[] = [{ t: 'wz_lang_t', b: 'wz_lang_b' }, { t: 'w
 /** Ersteinrichtung. Rechts entsteht mit jeder Eingabe die eigene Rechnung. */
 export function Wizard({ state, lang, setLang }: { state: AppState; lang: Lang; setLang: (l: Lang) => void }) {
   const { t } = useT(), [step, setStep] = useState(0), [strict, setStrict] = useState(false), [tpl, setTpl] = useState('modern'), [trade, setTrade] = useState<Trade>(tradeOf(state.prefs.modules) ?? 'all'), { busy, run } = useBusy(), [cloud, setCloud] = useState(false)
-  const [c, set] = useState<Company>(state.company ?? { name: '', country: 'DE', smallBusiness: false, turnoverAbove800k: false })
+  const [c, set] = useState<Company>(state.company ?? { name: '', country: 'DE', contactName: state.me?.name, smallBusiness: false, turnoverAbove800k: false })
   const ok = [true, !!(c.name.trim() && c.street && c.zip && c.city), !!((c.vatId && isVatId(c.vatId)) || (!c.vatId && c.taxNumber)), !!(c.contactName && c.phone && isEmail(c.email) && isIban(c.iban) && (!c.bic || isBic(c.bic))), true][step]
   // Wer eine weitere Firma anlegt, kann jederzeit zur vorigen zurück.
   const back = state.companies.find((x) => !x.active && x.name)
@@ -27,7 +27,7 @@ export function Wizard({ state, lang, setLang }: { state: AppState; lang: Lang; 
   const next = () => { if (!ok) { setStrict(true); return } setStrict(false); setStep(step + 1) }
   const finish = () => run(async () => { await api.prefsSave({ uiLanguage: lang, defaultTemplate: tpl, modules: tradeModules(trade, state.prefs.modules) }); await api.companySave(c) })
   const shown = useDebounced(c, 350), doc = useMemo(() => ({ ...sampleDoc(shown.smallBusiness), templateId: tpl }), [shown.smallBusiness, tpl])
-  const { data: pdf } = useLoad(() => api.docPreview(doc, undefined, { ...shown, name: shown.name || 'Ihre Firma' }), [shown, doc])
+  const { data: pdf } = useLoad(() => api.docPreview(doc, undefined, { ...shown, name: shown.name || 'Ihre Firma' }), [shown, doc], true)
   const p = { c, set, strict }
   return <div className="wizard">
     <form ref={form} className="wz-form" onSubmit={(e) => { e.preventDefault(); if (step === 4) void finish(); else next() }}>
@@ -37,7 +37,7 @@ export function Wizard({ state, lang, setLang }: { state: AppState; lang: Lang; 
       {step === 1 && <><CompanyAddress {...p} /><Field label={t('wz_trade')} hint={t('wz_trade_h')}>{() => <div className="trades" role="radiogroup" aria-label={t('wz_trade')}>{(Object.keys(TRADES) as Trade[]).map((v) => <button key={v} type="button" role="radio" aria-checked={trade === v} className={cx('choice', trade === v && 'on')} onClick={() => setTrade(v)}>{t(`tr_${v}`)}</button>)}</div>}</Field></>}{step === 2 && <CompanyTax {...p} />}{step === 3 && <CompanyContact {...p} />}
       {step === 4 && <><Field label={t('co_logo')} optional hint={t('co_logo_h')}>{() => <ImageField value={c.logo} set={(v) => set({ ...c, logo: v })} />}</Field><TemplateThumbs value={tpl} onChange={setTpl} company={shown} /></>}
       <div className="wz-nav">
-        {step === 0 ? <Menu kind="ghost" icon={RotateCcw} label={t('wz_restore')} items={[{ label: t('cl_from_file'), icon: FolderOpen, onClick: () => void run(async () => { await api.restore() }) }, { label: t('cl_from_cloud'), icon: CloudDownload, onClick: () => setCloud(true) }]} /> : <Button kind="ghost" onClick={() => { setStrict(false); setStep(step - 1) }}>{t('back')}</Button>}
+        {step === 0 ? <Menu kind="ghost" icon={RotateCcw} label={t('wz_restore')} items={[{ label: t('cl_from_file'), call: 'restore' as const, icon: FolderOpen, onClick: () => void run(async () => { await api.restore() }) }, { label: t('cl_from_cloud'), call: 'cloudOpen' as const, icon: CloudDownload, onClick: () => setCloud(true) }]} /> : <Button kind="ghost" onClick={() => { setStrict(false); setStep(step - 1) }}>{t('back')}</Button>}
         <Button kind="primary" type="submit" busy={busy}>{t(step === 0 ? 'wz_start' : step === 4 ? 'wz_finish' : 'next')}</Button>
       </div>
       {step === 0 && <p className="powered"><Powered /></p>}

@@ -6,8 +6,8 @@ Stand: 28. Dezember 2026, gültig für Neu-Rechnung ab Version 0.3.0. Weichen di
 
 ## Das Wichtigste
 
-- **Ihre Daten bleiben auf Ihrem Rechner.** Ubden, der Hersteller, bekommt keine davon und kann sie nicht sehen.
-- Es gibt kein Benutzerkonto, keine Telemetrie, keine Werbung und keine Weitergabe an Datenhändler.
+- **Ihre Daten bleiben auf Ihrem Rechner** oder auf dem Server, den Sie selbst aufstellen. Ubden, der Hersteller, bekommt keine davon und kann sie nicht sehen.
+- Es gibt kein Konto bei uns, keine Telemetrie, keine Werbung und keine Weitergabe an Datenhändler.
 - Von sich aus fragt das Programm nur bei GitHub nach einer neuen Version. Das lässt sich abschalten. Die Version aus dem Microsoft Store fragt dort nicht, ihre Updates bringt Windows.
 - Jede andere Verbindung entsteht erst, wenn Sie sie einrichten, und Sie können sie jederzeit wieder trennen.
 
@@ -25,7 +25,7 @@ Schließen Sie einen Dienst an, zum Beispiel einen Cloud-Speicher, gelten dessen
 | Kunden und Lieferanten: Name, Anschrift, Ansprechpartner, E-Mail, Telefon, Steuernummern, Bankverbindung, Notizen | Rechnungen, Angebote und Mahnungen schreiben und verschicken |
 | Belege, Zahlungen, Mahnungen, Anhänge | Buchführung und gesetzliche Aufbewahrung |
 | Empfangene Rechnungen, Ausgaben, Fotos von Belegen | Prüfen, bezahlen, aufbewahren |
-| Kontoauszüge, die Sie einlesen: Datum, Betrag, Name, IBAN, Verwendungszweck | Zahlungen den Rechnungen zuordnen |
+| Kontoumsätze, die Sie einlesen oder abrufen: Datum, Betrag, Name, IBAN, Verwendungszweck | Zahlungen den Rechnungen zuordnen |
 | Bestellungen aus Onlineshops: Name, Anschrift, E-Mail, Telefon, Artikel, Zahlungsart | Rechnungen dazu schreiben |
 | Arbeitszeiten: Person, Datum, Tätigkeit, Dauer | Mit Kunden abrechnen |
 | Kasse: Belege, Beträge, Signaturen der TSE | Gesetzliche Aufzeichnung von Bargeschäften |
@@ -34,6 +34,8 @@ Schließen Sie einen Dienst an, zum Beispiel einen Cloud-Speicher, gelten dessen
 | Protokoll der Änderungen, ab Version 0.5.0 mit dem Stand von Firma, Kunden, Artikeln, Vorlagen und Einstellungen vor und nach jeder Änderung. Passwörter stehen nie darin. | Änderungen nachvollziehbar und Eingriffe in die Buchführung erkennbar machen |
 | Verfahrensdokumentation: zuständige Person, weitere Personen mit Zugang, Steuerberatung | Den Ablauf für das Finanzamt beschreiben |
 | Passwörter und Schlüssel der Dienste, die Sie anschließen | Dort anmelden |
+| Kontoabruf (FinTS), wenn eingeschaltet: Registrierungsnummer, Bank, Anmeldename, Kontoliste. Die PIN nur, wenn Sie den täglichen Abruf einschalten. | Umsätze von der Bank holen |
+| Direktes Senden an ELSTER, wenn eingeschaltet: Hersteller-ID, Ort von ERiC, Ihr Zertifikat (verschlüsselt), wer den Hinweis der Steuerverwaltung wann bestätigt hat, jede Meldung mit Antwort, Transferticket und Protokoll. Die PIN speichert das Programm nicht. | Voranmeldungen abgeben und nachweisen |
 
 Welche dieser Daten entstehen, hängt davon ab, welche Module Sie nutzen.
 
@@ -76,9 +78,11 @@ Nur, wenn Sie es einrichten oder auslösen:
 | **SumUp-Kartengerät** | Betrag und eine zufällige Kennung. Die Karte liest das Gerät und spricht dafür selbst mit SumUp. | Einstellungen → Geräte |
 | **Shopify, Gambio, xt:Commerce, modified, osCommerce** | Das Programm holt Bestellungen, solange es geöffnet ist, etwa alle 15 Minuten. Es ändert im Shop nichts. Bei xt:Commerce, modified und osCommerce liegt dafür eine Datei auf Ihrem Webspace, die Sie nach dem Trennen dort löschen. | Einstellungen → Onlineshops |
 | **Amazon** | Das Programm holt Bestellungen und Erstattungen. Ihre Rechnung lädt es als PDF mit Bestell- und Rechnungsnummer hoch, solange das eingeschaltet ist. | Einstellungen → Onlineshops |
+| **Kontoabruf (FinTS)** bei Ihrer Bank | Anmeldename, PIN, Ihre Freigabe, die Registrierungsnummer und der gewünschte Zeitraum gehen verschlüsselt direkt an Ihre Bank. Zurück kommen Kontoliste und Umsätze. Das Programm löst keine Zahlungen aus. Mit gespeicherter PIN läuft der Abruf einmal am Tag, sonst nur auf Ihren Klick. | Einstellungen → Bank und Kasse |
+| **ELSTER**, wenn Sie direkt senden | Ihre Umsatzsteuer-Voranmeldung mit Firma, Anschrift und Steuernummer, die Hersteller-ID, Ihr Zertifikat zum Unterschreiben und die Art Ihres Betriebssystems gehen verschlüsselt an die Finanzverwaltung. Gesendet wird mit ERiC, der Software der Steuerverwaltung, nur auf Ihren Klick und mit Ihrer PIN. Was die Finanzverwaltung damit macht, steht in ihrem [Informationsschreiben](https://www.idee.bayern.de/datenschutz/Steuer-Informationsschreiben.pdf). Das Protokoll, das ERiC über seine Arbeit schreibt, löscht das Programm gleich danach. | Einstellungen → Firma |
 | **Geräte suchen** | Auf Knopfdruck fragt das Programm die Geräte in Ihrem eigenen Netz ab. Nach außen geht nichts. | Nur auf Ihren Klick |
 
-An Finanzamt, DATEV und Banken schickt das Programm nichts. Es erzeugt Dateien, die Sie selbst weitergeben oder hochladen. Links, zum Beispiel zu ELSTER, öffnen sich in Ihrem Browser. Schreiben Sie dem Support, bereitet das Programm eine E-Mail vor, in der nur Programmversion und Betriebssystem stehen. Sie sehen sie, bevor Sie sie abschicken.
+An DATEV schickt das Programm nichts, an das Finanzamt nur beim direkten Senden, an Banken nur beim Kontoabruf. Es erzeugt Dateien, die Sie selbst weitergeben oder hochladen. Links, zum Beispiel zu ELSTER, öffnen sich in Ihrem Browser. Schreiben Sie dem Support, bereitet das Programm eine E-Mail vor, in der nur Programmversion und Betriebssystem stehen. Sie sehen sie, bevor Sie sie abschicken.
 
 ## Aufbewahren und löschen
 
@@ -90,6 +94,20 @@ An Finanzamt, DATEV und Banken schickt das Programm nichts. Es erzeugt Dateien, 
 - Stellt eine neue Version die Datenbank um, bleibt der alte Stand 30 Tage im Ordner `Vor dem Update`.
 - Im Sicherungsordner bleiben die letzten 14 Kopien. In der Cloud bleiben die fünf neuesten, dazu je Tag eine für 14 Tage und je Monat eine für zwölf Monate. Was Sie im Programm löschen, steckt so lange noch in den Sicherungen. Holen Sie eine Sicherung zurück, legt das Programm den bisherigen Stand in den Ordner `backups`. Diese Kopie bleibt, bis Sie sie löschen.
 - **Deinstallieren löscht Ihre Daten nicht.** Wollen Sie alles entfernen, löschen Sie danach den Ordner `Neu-Rechnung` aus der Tabelle oben (beide, wenn Sie von der bisherigen Version in den Store gewechselt sind), Ihre Sicherungen und die Dateien beim Cloud-Anbieter. Denken Sie vorher an die Aufbewahrungsfristen.
+
+## Auf einem eigenen Server
+
+Ab Version 0.6.0 läuft Neu-Rechnung auf Wunsch auch als Server für mehrere Personen ([Anleitung](docs/server.md)). Alles Bisherige gilt dort genauso, mit diesen Unterschieden:
+
+- **Betreiber sind Sie.** Steht der Server bei einem Anbieter, verarbeitet dieser Ihre Daten in Ihrem Auftrag. Dafür brauchen Sie mit ihm eine Vereinbarung zur Auftragsverarbeitung.
+- **Benutzer:** Gespeichert sind Name, Anmeldename, Rolle, Sprache, letzte Anmeldung, der Prüfwert des Passworts und auf Wunsch der verschlüsselte Schlüssel für den zweiten Schritt. Das Passwort selbst steht nirgends.
+- **Protokoll und Belege nennen die Person**, die etwas getan hat. Das bleibt auch, wenn jemand ausscheidet: Das Konto wird gesperrt, der Name gehört zu den aufbewahrungspflichtigen Aufzeichnungen.
+- **Angemeldete Geräte:** Browser, System und Zeitpunkt der letzten Arbeit, damit jede Person fremde Geräte erkennt und abmeldet. Eine Anmeldung endet nach 12 Stunden ohne Arbeit, mit „Angemeldet bleiben“ nach 30 Tagen.
+- **IP-Adressen** nutzt der Server nur im Arbeitsspeicher, um nach falschen Passwörtern weitere Versuche zu bremsen. Neu-Rechnung schreibt keine Liste der Aufrufe. Ein Webserver davor kann das tun.
+- **Cookies:** ein einziges, für die Anmeldung. Der Browser merkt sich außerdem Sprache, Ihren Namen und den der Firma, bis Sie sich abmelden.
+- **Handy:** Auf dem Gerät liegen die Programmdateien, aber keine Rechnungen und keine Kundenliste. Fotos und Zeiten, die Sie ohne Verbindung oder mit abgelaufener Anmeldung erfassen, warten dort unverschlüsselt, bis sie gesendet sind, auch über eine Abmeldung hinaus. Das Programm weist beim Abmelden darauf hin. Sie können sie vorher löschen. Schützen Sie das Gerät mit einer Bildschirmsperre.
+- **Schlüssel:** Passwörter für E-Mail und Shops und die PIN für den täglichen Kontoabruf verschlüsselt der Server selbst. Der Schlüssel liegt in der Datei `schluessel.txt` im Datenordner, nicht in der Datenbank und nicht in den Sicherungen.
+- **Verbindungen:** Nach neuen Versionen sucht der Server nicht. Mit eigenem Namen im Internet holt der mitgelieferte Webserver Caddy ein Zertifikat, zum Beispiel bei Let’s Encrypt. Der Name des Servers steht danach wie bei jeder Website in öffentlichen Zertifikatslisten.
 
 ## Rechte betroffener Personen
 

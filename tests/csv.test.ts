@@ -4,7 +4,7 @@ import { AppError } from '../src/core/errors.ts'
 import { importCsv, previewCsv } from '../src/service/csvimport.ts'
 import { readXlsx } from '../src/service/xlsx.ts'
 import { zip } from '../src/service/zip.ts'
-import { newApp } from './service-helpers.ts'
+import { newApp, onPg } from './service-helpers.ts'
 
 const b = (s: string) => new TextEncoder().encode(s)
 /** Speichert wie Excel in Westeuropa. */
@@ -90,6 +90,7 @@ describe('Übernahme', () => {
     expect(importCsv(app, 'product', f('5,00'), m, true).added).toBe(3000)
     expect(importCsv(app, 'product', f('6,50'), m, true).updated).toBe(3000)
     expect(app.listProducts().every((p) => Number(p.price) === 6.5)).toBe(true)
-    expect(Date.now() - t).toBeLessThan(8000)
+    // Die eingebaute Testdatenbank läuft als WebAssembly und braucht je Befehl ein Vielfaches. Für SQLite und einen echten Server gelten 8 Sekunden.
+    expect(Date.now() - t).toBeLessThan(onPg && !process.env.NR_PG ? 40_000 : 8000)
   })
 })

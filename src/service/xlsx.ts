@@ -1,6 +1,7 @@
+import { clean } from '../core/clean.ts'
 import { openZip } from './unzip.ts'
 
-const text = (s: string) => s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(amp|lt|gt|quot|apos));/gi, (_, h?: string, d?: string, n?: string) => (h ? String.fromCodePoint(parseInt(h, 16)) : d ? String.fromCodePoint(Number(d)) : { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[n!.toLowerCase()]!))
+const text = (s: string) => clean(s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|(amp|lt|gt|quot|apos));/gi, (_, h?: string, d?: string, n?: string) => (h ? String.fromCodePoint(parseInt(h, 16)) : d ? String.fromCodePoint(Number(d)) : { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }[n!.toLowerCase()]!)))
 const pieces = (xml: string) => [...xml.replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, '').matchAll(/<(?:\w+:)?t(?:\s[^>]*)?>([^<]*)</g)].map((m) => text(m[1])).join('')
 
 /** Liest das erste Blatt einer Excel-Datei als Text. Zahlen kommen in deutscher Schreibweise, damit 1.234 nicht als Tausender gilt. */

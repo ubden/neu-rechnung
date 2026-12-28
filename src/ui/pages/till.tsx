@@ -7,6 +7,7 @@ import { api, CallError } from '../api.ts'
 import { isPhotoName, photo, type FileIn } from '../files.ts'
 import { usePrint } from '../print.tsx'
 import { Button, Combo, cx, DateInput, Drop, Empty, Field, fmtDate, fmtEur, IconButton, Menu, Modal, Num, Page, Segmented, Switch, Text, useBusy, useLoad, useToast } from '../ui.tsx'
+import { copyText } from '../clip.ts'
 import { isKey, useT, type Key } from '../i18n/index.ts'
 import type { Go } from '../app.tsx'
 
@@ -132,7 +133,7 @@ function Office({ s, onChange }: { s: TillState; onChange: () => void }) {
     catch (e) { if (e instanceof CallError && /^tse_(pin|blocked)/.test(e.code)) { setPin(''); if (e.code === 'tse_blocked') setPuk('') } throw e }
   }
   const y = Number(today.slice(0, 4)), quick: { k: Key; from: string; to: string }[] = [{ k: 'ti_now', from: today, to: today }, { k: 'pr_month', from: `${addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7)}-01`, to: addDays(`${today.slice(0, 7)}-01`, -1) }, { k: 'pr_year', from: `${y}-01-01`, to: `${y}-12-31` }, { k: 'pr_lastyear', from: `${y - 1}-01-01`, to: `${y - 1}-12-31` }]
-  const copy = (v: string) => void run(async () => { await navigator.clipboard.writeText(v); toast.ok(t('ti_copied')) })
+  const copy = (v: string) => void run(async () => { await copyText(v); toast.ok(t('ti_copied')) })
   return <div>
     {(notice ?? []).map((n) => <section key={n.register} className="set"><header><h2>{t(n.until ? 'tn_off_t' : 'tn_t')}</h2><p>{t(n.until ? 'tn_off_b' : 'tn_b')}</p></header><div>
       {n.test ? <p className="muted">{t('tn_test')}</p> : <><div className="rows">{n.rows.map(([k, v]) => <div key={k}><span className="muted">{t(k)}</span><span className="copy">{v}</span><IconButton icon={Copy} label={`${t('ti_copy')}: ${t(k)}`} onClick={() => copy(v)} /></div>)}</div><div><Button icon={ExternalLink} onClick={() => void run(() => api.openExternal(ELSTER))}>{t('tn_open')}</Button></div></>}

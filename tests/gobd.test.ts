@@ -15,7 +15,7 @@ import { profit } from '../src/service/profit.ts'
 import { deleteRecurring, listRecurring, saveRecurring } from '../src/service/recurring.ts'
 import { camt, CUST, SHOP, type T } from './bank-samples.ts'
 import { company, doc, line, partner } from './helpers.ts'
-import { newApp, older, tempDir, unzip } from './service-helpers.ts'
+import { newApp, older, tempDir, unzip, dbFile, tamper } from './service-helpers.ts'
 
 type A = ReturnType<typeof newApp>
 const code = async (f: () => unknown): Promise<string> => { try { await f(); return 'ok' } catch (e) { return e instanceof AppError ? e.code : (e as Error).message } }
@@ -37,7 +37,7 @@ describe('Protokoll', () => {
     expect(audit(app)[0].actor).toBeNull()
     sound(app)
     // Auch die Person ist Teil der Prüfsumme.
-    app.db.raw.exec('DROP TRIGGER audit_locked_u'); app.db.raw.exec("UPDATE audit SET actor = 'x' WHERE actor = 'b7'")
+    tamper(app, 'DROP TRIGGER audit_locked_u'); app.db.raw.exec("UPDATE audit SET actor = 'x' WHERE actor = 'b7'")
     expect(app.db.verify().ok).toBe(false)
   })
   it('hält Änderungen an Stammdaten mit altem und neuem Stand fest', () => {
@@ -70,15 +70,14 @@ describe('Protokoll', () => {
     expect(() => app.db.run("DELETE FROM history WHERE entity = 'contact'")).toThrow(/LOCKED/)
     deleteContact(app, c.id)
     expect(history(app, 'contact')).toHaveLength(1); sound(app)
-    app.db.raw.exec('PRAGMA wal_checkpoint(TRUNCATE)')
-    const file = readFileSync(app.db.path).toString('latin1')
+    const file = readFileSync(dbFile(app)).toString('latin1')
     for (const s of ['Zyxel', 'Unikatweg']) expect(file.includes(s), s).toBe(false)
   })
   it('bemerkt fehlende und veränderte Verläufe', () => {
     const app = newApp(), p = app.saveProduct({ name: 'Stuhl', unit: 'C62', price: '50', taxCase: 'S19' }); app.saveProduct({ ...p, price: '55' })
     expect(() => app.db.run("UPDATE history SET was = '{}'")).toThrow(/LOCKED/); expect(() => app.db.run('DELETE FROM history')).toThrow(/LOCKED/)
     const id = history(app, 'product')[0].id
-    app.db.raw.exec('DROP TRIGGER history_locked_u; DROP TRIGGER history_locked_d')
+    tamper(app, 'DROP TRIGGER history_locked_u; DROP TRIGGER history_locked_d')
     app.db.run("UPDATE history SET was = replace(was, '50', '49')"); expect(app.db.verify().problems).toEqual([`history:${id}`])
     app.db.run('DELETE FROM history'); expect(app.db.verify().problems).toEqual([`history:${id}`])
   })
@@ -111,7 +110,7 @@ describe('Monat abschließen', () => {
     expect(await code(() => closeMonth(app, '2026-10'))).toBe('month_done'); expect(await code(() => closeMonth(app, '2026-09'))).toBe('month_done')
     for (const s of ["DELETE FROM closings", "UPDATE closings SET at = '2020'", "INSERT INTO closings (month, at, data) VALUES ('2026-01', 'x', '{}')"]) expect(() => app.db.run(s)).toThrow(/LOCKED/)
     sound(app)
-    app.db.raw.exec('DROP TRIGGER closings_locked_d'); app.db.run('DELETE FROM closings'); expect(app.db.verify().problems).toEqual(['month:count'])
+    tamper(app, 'DROP TRIGGER closings_locked_d'); app.db.run('DELETE FROM closings'); expect(app.db.verify().problems).toEqual(['month:count'])
   })
   it('zeigt vorher, was fehlt', async () => {
     const app = newApp(); saveEntry(app, cost()); saveEntry(app, cost({ number: 'K-2', files: [pdf('b')] })); app.saveDraft(doc({ date: '2026-10-20' }))
@@ -243,6 +242,6 @@ describe('Archiv für die Prüfung', () => {
 describe('Kopf des Protokolls', () => {
   it('lässt sich auch aus einer Sicherung lesen', () => {
     const app = newApp(); app.saveContact({ ...partner }); const h = app.db.head()!
-    app.db.raw.exec('PRAGMA wal_checkpoint(TRUNCATE)'); expect(Db.headOf(app.db.path)).toEqual(h)
+    expect(Db.headOf(dbFile(app))).toEqual(h)
   })
 })

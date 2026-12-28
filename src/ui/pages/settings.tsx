@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Building2, CloudDownload, Copy, FolderOpen, HardDriveDownload, Info, PlugZap, RotateCcw } from 'lucide-react'
+import { Building2, CloudDownload, Copy, FolderOpen, HardDriveDownload, Info, PlugZap, RotateCcw, ShieldCheck, Truck } from 'lucide-react'
 import type { AppState, MailSettings, Prefs } from '../../service/types.ts'
 import { isEmail } from '../../core/ids.ts'
 import { COPYRIGHT, SUPPORT, supportMail, WEBSITE } from '../../core/about.ts'
@@ -9,39 +9,51 @@ import { api, switchCompany } from '../api.ts'
 import { AccountList } from '../accounts.tsx'
 import { CompanyAddress, CompanyContact, CompanyTax, ImageField } from '../forms.tsx'
 import { Area, Button, Field, IconButton, Logo, Modal, Num, Page, Powered, Segmented, Select, Switch, Text, useBusy, useLoad, useToast } from '../ui.tsx'
+import { useMay } from '../may.ts'
+import { copyText } from '../clip.ts'
 import { LANGS, useT, type Key, type Lang } from '../i18n/index.ts'
 import type { Go } from '../app.tsx'
 import { CloudRestore, CloudSection } from './cloud.tsx'
 import { DevicesTab } from './devices.tsx'
 import { ShopsTab } from './shops.tsx'
+import { ElsterSetup, showElster } from './elster.tsx'
+import { BankSync } from './fints.tsx'
+import { AccountTab } from './account.tsx'
+import { TeamTab } from './team.tsx'
+import type { Call } from '../may.ts'
+import { ONLINE } from '../net.ts'
 import { UpdateSection } from '../update.tsx'
 
-const TABS = ['company', 'bank', 'modules', 'docs', 'mail', 'devices', 'shops', 'look', 'backup', 'about'] as const
+const TABS = ['me', 'company', 'bank', 'modules', 'docs', 'mail', 'devices', 'shops', 'users', 'look', 'backup', 'about'] as const
+/** Welcher Aufruf hinter einer Seite steht. Wer ihn auf dem Server nicht machen darf, sieht sie nicht. */
+const BEHIND: Partial<Record<(typeof TABS)[number], Call>> = { company: 'companySave', bank: 'accountSave', modules: 'prefsSave', docs: 'prefsSave', mail: 'mailSave', devices: 'cardDevice', shops: 'shopConnect', backup: 'backup' }
 type Tab = (typeof TABS)[number]
 export function SettingsPage({ state, go, tab: want }: { state: AppState; go: Go; tab?: string }) {
-  const { t } = useT(), tab = (TABS.includes(want as Tab) ? want : 'company') as Tab
-  return <Page title={t('nav_settings')}><Segmented<Tab> label={t('nav_settings')} value={tab} onChange={(v) => go({ page: 'settings', tab: v })} options={TABS.filter((v) => v !== 'shops' || v === tab || state.prefs.modules.includes('shops')).map((v) => ({ value: v, label: t(`se_${v}` as Key) }))} />
-    {tab === 'company' ? <CompanyTab state={state} go={go} /> : tab === 'bank' ? <BankTab state={state} go={go} /> : tab === 'modules' ? <ModulesTab state={state} /> : tab === 'docs' ? <DocsTab state={state} /> : tab === 'mail' ? <MailTab /> : tab === 'devices' ? <DevicesTab state={state} go={go} /> : tab === 'shops' ? <ShopsTab state={state} go={go} /> : tab === 'look' ? <LookTab state={state} /> : tab === 'backup' ? <BackupTab state={state} /> : <AboutTab state={state} />}</Page>
+  const { t } = useT(), may = useMay(), tabs = TABS.filter((v) => (v === 'me' ? !!state.me : v === 'users' ? !!state.me?.rights.includes('users') : (v !== 'shops' || v === want || state.prefs.modules.includes('shops')) && (!BEHIND[v] || may(BEHIND[v])))), tab: Tab = tabs.find((v) => v === want) ?? (tabs.includes('company') ? 'company' : tabs[0]!)
+  return <Page title={t('nav_settings')}><Segmented<Tab> label={t('nav_settings')} value={tab} onChange={(v) => go({ page: 'settings', tab: v })} options={tabs.map((v) => ({ value: v, label: t(`se_${v}` as Key) }))} />
+    {tab === 'me' ? <AccountTab /> : tab === 'users' ? <TeamTab /> : tab === 'company' ? <CompanyTab state={state} go={go} /> : tab === 'bank' ? <BankTab state={state} go={go} /> : tab === 'modules' ? <ModulesTab state={state} /> : tab === 'docs' ? <DocsTab state={state} /> : tab === 'mail' ? <MailTab /> : tab === 'devices' ? <DevicesTab state={state} go={go} /> : tab === 'shops' ? <ShopsTab state={state} go={go} /> : tab === 'look' ? <LookTab state={state} /> : tab === 'backup' ? <BackupTab state={state} /> : <AboutTab state={state} />}</Page>
 }
 function CompanyTab({ state, go }: { state: AppState; go: Go }) {
-  const { t } = useT(), toast = useToast(), { busy, run } = useBusy(), [c, set] = useState(state.company!), p = { c, set }
-  return <form onSubmit={(e) => { e.preventDefault(); void run(async () => { await api.companySave(c); toast.ok(t('saved')) }) }}>
+  const { t } = useT(), may = useMay(), toast = useToast(), { busy, run } = useBusy(), [c, set] = useState(state.company!), p = { c, set }
+  return <><form onSubmit={(e) => { e.preventDefault(); void run(async () => { await api.companySave(c); toast.ok(t('saved')) }) }}>
     <section className="set"><header><h2>{t('se_company')}</h2><p>{t('wz_company_b')}</p></header><div><CompanyAddress {...p} /><Field label={t('co_logo')} optional hint={t('co_logo_h')}>{() => <ImageField value={c.logo} set={(logo) => set({ ...c, logo })} />}</Field></div></section>
     <section className="set"><header><h2>{t('wz_tax_t')}</h2></header><div><CompanyTax {...p} /></div></section>
     <section className="set"><header><h2>{t('co_contact_t')}</h2><p>{t('co_contact_b')}</p></header><div><CompanyContact {...p} more /><p className="muted">{t('ac_moved')} <button type="button" className="link" onClick={() => go({ page: 'settings', tab: 'bank' })}>{t('se_bank')}</button></p></div></section>
     <div className="actions" style={{ justifyContent: 'flex-end' }}><Button kind="primary" type="submit" busy={busy}>{t('save')}</Button></div>
-    <section className="set"><header><h2>{t('fi_t')}</h2><p>{t('fi_h')}</p></header><div>{state.companies.length > 1 && <div className="rows">{state.companies.map((x) => <div key={x.id}><b>{x.name || t('fi_new')}</b>{x.active ? <span className="muted">{t('fi_active')}</span> : <Button small onClick={() => void run(() => switchCompany(() => api.companySelect(x.id)))}>{t('fi_switch')}</Button>}</div>)}</div>}<div><Button icon={Building2} busy={busy} onClick={() => void run(() => switchCompany(() => api.companyAdd()))}>{t('fi_add')}</Button></div></div></section></form>
+    <section className="set"><header><h2>{t('fi_t')}</h2><p>{t('fi_h')}</p></header><div>{state.companies.length > 1 && <div className="rows">{state.companies.map((x) => <div key={x.id}><b>{x.name || t('fi_new')}</b>{x.active ? <span className="muted">{t('fi_active')}</span> : <Button small onClick={() => void run(() => switchCompany(() => api.companySelect(x.id)))}>{t('fi_switch')}</Button>}</div>)}</div>}{(!state.me || state.me.admin) && <div><Button icon={Building2} busy={busy} onClick={() => void run(() => switchCompany(() => api.companyAdd()))}>{t('fi_add')}</Button></div>}</div></section></form>
+    {showElster(state) && may('elsterOn') && <ElsterSetup />}</>
 }
 /** Eigene Konten und der Umgang mit Bargeld */
 function BankTab({ state, go }: { state: AppState; go: Go }) {
-  const { t } = useT(), { run } = useBusy(), on = state.prefs.modules, turn = (m: 'cashbook' | 'till', v: boolean) => run(() => api.prefsSave({ modules: toggled(on, m, v) }))
+  const { t } = useT(), may = useMay(), { run } = useBusy(), on = state.prefs.modules, turn = (m: 'cashbook' | 'till', v: boolean) => run(() => api.prefsSave({ modules: toggled(on, m, v) }))
   return <>
     <section className="set"><header><h2>{t('ac_t')}</h2><p>{t('ac_b')}</p></header><div><AccountList state={state} /></div></section>
+    {on.includes('bank') && may('fintsOn') && <BankSync state={state} />}
     <section className="set"><header><h2>{t('cb_t')}</h2><p>{t('cb_rule')}</p></header><div>
       {state.till === 'ready' ? <div className="note good"><span>{t('cb_by_till')} <button type="button" className="link" onClick={() => go({ page: 'till' })}>{t('ac_open_till')}</button></span></div> : <>
         <Switch checked={on.includes('cashbook')} onChange={(v) => void turn('cashbook', v)} label={t('cb_way_book')} hint={t('cb_way_book_h')} />
-        <Switch checked={on.includes('till')} onChange={(v) => void turn('till', v)} label={t('cb_way_till')} hint={t('cb_way_till_h')} />
-        <div className="actions">{on.includes('cashbook') && <Button onClick={() => go({ page: 'bank', tab: 'cash' })}>{t('ac_open_book')}</Button>}{on.includes('till') && <Button onClick={() => go({ page: 'till' })}>{t('cb_till_setup')}</Button>}</div></>}
+        {!ONLINE && <Switch checked={on.includes('till')} onChange={(v) => void turn('till', v)} label={t('cb_way_till')} hint={t('cb_way_till_h')} />}
+        <div className="actions">{on.includes('cashbook') && <Button onClick={() => go({ page: 'bank', tab: 'cash' })}>{t('ac_open_book')}</Button>}{!ONLINE && on.includes('till') && <Button onClick={() => go({ page: 'till' })}>{t('cb_till_setup')}</Button>}</div></>}
       <p className="muted">{t('cb_2028')}</p></div></section>
   </>
 }
@@ -49,7 +61,7 @@ function ModulesTab({ state }: { state: AppState }) {
   const { t } = useT(), { run } = useBusy(), on = state.prefs.modules, save = (modules: Prefs['modules']) => void run(() => api.prefsSave({ modules }))
   return <section className="set"><header><h2>{t('se_modules')}</h2><p>{t('mo_h')}</p></header><div>
     <Field label={t('mo_trade')}>{() => <Segmented<Trade | ''> label={t('mo_trade')} value={tradeOf(on) ?? ''} onChange={(v) => v && save(tradeModules(v, on))} options={(Object.keys(TRADES) as Trade[]).map((v) => ({ value: v, label: t(`tr_${v}`) }))} />}</Field>
-    {MODULES.map((m) => <Switch key={m} checked={on.includes(m)} onChange={(v) => save(toggled(on, m, v))} label={t(`md_${m}`)} hint={t(`mdb_${m}`)} />)}
+    {MODULES.filter((m) => !ONLINE || m !== 'till').map((m) => <Switch key={m} checked={on.includes(m)} onChange={(v) => save(toggled(on, m, v))} label={t(`md_${m}`)} hint={t(`mdb_${m}`)} />)}
   </div></section>
 }
 const NAMES = ['{BELEGART}_{NUMMER}', '{NUMMER}_{KUNDE}', '{DATUM}_{NUMMER}_{KUNDE}', '{BELEGART}_{NUMMER}_{KUNDE}']
@@ -93,29 +105,32 @@ function MailTab() {
     <div className="actions" style={{ justifyContent: 'flex-end' }}><Button kind="primary" type="submit" busy={busy}>{t('save')}</Button></div></form>
 }
 function BackupTab({ state }: { state: AppState }) {
-  const { t, locale } = useT(), toast = useToast(), { busy, run } = useBusy(), [ask, setAsk] = useState(false), [cloud, setCloud] = useState(false), { data: cl } = useLoad(() => api.cloud()), p = state.prefs
+  const { t, locale } = useT(), toast = useToast(), { busy, run } = useBusy(), [ask, setAsk] = useState(false), [move, setMove] = useState(false), [cloud, setCloud] = useState(false), { data: cl } = useLoad(() => api.cloud()), p = state.prefs
   return <div>
     <section className="set"><header><h2>{t('bk_now')}</h2><p>{t('bk_now_h')}</p></header><div><div className="actions"><Button kind="primary" icon={HardDriveDownload} busy={busy} onClick={() => void run(async () => { const f = await api.backup(); if (f) toast.ok(t('file_saved', { p: f })) })}>{t('bk_now')}</Button><span className="muted">{p.lastBackup ? t('bk_last', { d: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(p.lastBackup)) }) : t('bk_never')}</span></div><p className="muted">{t('bk_retention')}</p></div></section>
-    <section className="set"><header><h2>{t('bk_auto')}</h2><p>{t('bk_auto_h')}</p></header><div><div className="actions"><Button icon={FolderOpen} onClick={() => void run(() => api.backupDir())}>{t('bk_pick')}</Button>{p.backupDir && <><span className="path">{p.backupDir}</span><Button small kind="ghost" onClick={() => void run(() => api.prefsSave({ backupDir: undefined }))}>{t('remove')}</Button></>}</div></div></section>
+    <section className="set"><header><h2>{t('bk_auto')}</h2><p>{t('bk_auto_h')}</p></header><div>{state.me && <p className="marks"><ShieldCheck size={18} aria-hidden />{t('kt_2fa_on')}</p>}<div className="actions"><Button call="backupDir" icon={FolderOpen} onClick={() => void run(() => api.backupDir())}>{t('bk_pick')}</Button>{p.backupDir && <><span className="path">{p.backupDir}</span><Button small kind="ghost" onClick={() => void run(() => api.prefsSave({ backupDir: undefined }))}>{t('remove')}</Button></>}</div></div></section>
     <CloudSection />
-    <section className="set"><header><h2>{t('bk_restore')}</h2><p>{t('bk_restore_h')}</p></header><div><div className="actions"><Button icon={RotateCcw} onClick={() => setAsk(true)}>{t('cl_from_file')}</Button><Button icon={CloudDownload} onClick={() => setCloud(true)}>{t('cl_from_cloud')}</Button><Button kind="ghost" icon={FolderOpen} onClick={() => void run(() => api.showData())}>{t('bk_folder')}</Button></div></div></section>
+    <section className="set"><header><h2>{t('bk_restore')}</h2><p>{t('bk_restore_h')}</p></header><div><div className="actions"><Button icon={RotateCcw} onClick={() => setAsk(true)}>{t('cl_from_file')}</Button><Button icon={CloudDownload} onClick={() => setCloud(true)}>{t('cl_from_cloud')}</Button><Button call="showData" kind="ghost" icon={FolderOpen} onClick={() => void run(() => api.showData())}>{t('bk_folder')}</Button></div></div></section>
+    <section className="set"><header><h2>{t('um_t')}</h2><p>{t('um_h')}</p></header><div>{state.moved ? <><p>{t('um_bar', { d: new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(state.moved.at)) })}</p><div className="actions"><Button icon={HardDriveDownload} busy={busy} onClick={() => void run(async () => { const f = await api.backup(); if (f) toast.ok(t('file_saved', { p: f })) })}>{t('um_again')}</Button><Button kind="ghost" onClick={() => setMove(true)}>{t('um_back')}</Button></div></> : <div><Button icon={Truck} onClick={() => setMove(true)}>{t('um_go')}</Button></div>}</div></section>
+    {move && (state.moved ? <Modal title={t('um_back')} onClose={() => setMove(false)} footer={<><Button onClick={() => setMove(false)}>{t('cancel')}</Button><Button kind="primary" busy={busy} onClick={() => void run(async () => { await api.moveBack(); setMove(false) })}>{t('um_back')}</Button></>}><p>{t('um_back_c')}</p></Modal>
+      : <Modal title={t('um_t')} onClose={() => setMove(false)} footer={<><Button onClick={() => setMove(false)}>{t('cancel')}</Button><Button kind="primary" icon={HardDriveDownload} busy={busy} onClick={() => void run(async () => { const f = await api.moveOut(); setMove(false); if (f) toast.ok(t('file_saved', { p: f })) })}>{t('um_go')}</Button></>}><p>{t('um_how')}</p><p className="muted">{t('um_lock')}</p></Modal>)}
     {cloud && <CloudRestore replace active={!!cl?.active} onClose={() => setCloud(false)} />}
     {ask && <Modal title={t('bk_restore')} onClose={() => setAsk(false)} footer={<><Button onClick={() => setAsk(false)}>{t('cancel')}</Button><Button kind="primary" busy={busy} onClick={() => void run(async () => { const f = await api.restore(); setAsk(false); if (f) toast.ok(t('bk_restore_ok', { p: f })) })}>{t('bk_restore')}</Button></>}><p>{t('bk_restore_confirm')}</p><p className="muted">{t('bk_restore_h')}</p></Modal>}</div>
 }
 function AboutTab({ state }: { state: AppState }) {
   const { t } = useT(), toast = useToast(), { run } = useBusy(), { data } = useLoad(() => api.meta()), [read, setRead] = useState<'licence' | 'parts'>()
-  const info = `Neu-Rechnung ${state.version}\r\n${data?.system ?? ''}\r\n${data?.rules ?? ''}`, copy = (v: string) => void run(async () => { await navigator.clipboard.writeText(v); toast.ok(t('ti_copied')) })
+  const info = `Neu-Rechnung ${state.version}\r\n${data?.system ?? ''}\r\n${data?.rules ?? ''}`, copy = (v: string) => void run(async () => { await copyText(v); toast.ok(t('ti_copied')) })
   return <div>
     <div className="about"><Logo size={52} /><div><h2>Neu-Rechnung</h2><p>{t('ab_version')} {state.version}</p><p className="muted"><Powered /></p></div></div>
-    <UpdateSection />
+    {!ONLINE && <UpdateSection />}
     <section className="set"><header><h2>{t('ab_help')}</h2><p>{t('ab_help_h')}</p></header><div className="contact">
       <div><span>{t('ab_web')}</span><button type="button" className="link" onClick={() => void run(() => api.openExternal(WEBSITE))}>www.ubden.com</button></div>
       <div><span>{t('ab_mail')}</span><button type="button" className="link" onClick={() => void run(() => api.openExternal(supportMail(`Neu-Rechnung ${state.version}`, info)))}>{SUPPORT}</button><IconButton icon={Copy} label={t('ab_copy_mail')} onClick={() => copy(SUPPORT)} /></div>
       <p className="muted">{t('ab_mail_h')}</p>
     </div></section>
     <section className="set"><header><h2>{t('ab_program')}</h2></header><div>
-      <dl className="dl"><dt>{t('rules_used')}</dt><dd>{data?.rules}</dd><dt>{t('ab_system')}</dt><dd>{data?.system}</dd><dt>{t('data_folder')}</dt><dd>{state.dataDir}</dd></dl>
-      <div className="actions"><Button icon={Copy} disabled={!data} onClick={() => copy(info)}>{t('ab_copy')}</Button><Button kind="ghost" icon={FolderOpen} onClick={() => void run(() => api.showData())}>{t('bk_folder')}</Button></div>
+      <dl className="dl"><dt>{t('rules_used')}</dt><dd>{data?.rules}</dd><dt>{t('ab_system')}</dt><dd>{data?.system}</dd>{state.dataDir && <><dt>{t('data_folder')}</dt><dd>{state.dataDir}</dd></>}</dl>
+      <div className="actions"><Button icon={Copy} disabled={!data} onClick={() => copy(info)}>{t('ab_copy')}</Button><Button call="showData" kind="ghost" icon={FolderOpen} onClick={() => void run(() => api.showData())}>{t('bk_folder')}</Button></div>
     </div></section>
     <section className="set"><header><h2>{t('ab_terms')}</h2><p>{t('ab_terms_h')}</p></header><div>
       <ul className="about-list"><li>{t('ab_l_use')}</li><li>{t('ab_l_share')}</li><li>{t('ab_l_liable')}</li><li>{t('ab_l_brand')}</li><li>{t('ab_l_parts')}</li></ul>

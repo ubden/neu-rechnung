@@ -1,0 +1,117 @@
+# Neu-Rechnung als Server für mehrere Personen. Diese eine Datei genügt.
+#
+#   docker compose up -d                 startet alles, die Passwörter entstehen dabei von selbst
+#   docker compose logs rechnung         zeigt beim ersten Start den Einrichtungscode
+#
+# Danach läuft Neu-Rechnung auf http://localhost:8080, erreichbar nur von diesem Rechner.
+# Für andere Geräte braucht es einen Namen im Internet. Dazu neben diese Datei eine Datei „.env“ mit zwei Zeilen legen:
+#
+#   COMPOSE_PROFILES=internet
+#   NR_DOMAIN=rechnung.meine-firma.de
+#
+# Der Name muss auf diesen Server zeigen, und die Anschlüsse 80 und 443 müssen frei sein. Das Zertifikat kommt von selbst.
+# Alles Weitere steht in docs/server.md.
+name: neu-rechnung
+
+services:
+  rechnung:
+    image: ghcr.io/ubden/neu-rechnung:${NR_VERSION:-latest}
+    restart: unless-stopped
+    init: true
+    depends_on:
+      datenbank: { condition: service_healthy }
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      NR_DATABASE: postgres://neurechnung@datenbank/neurechnung
+      NR_DATABASE_PASSWORD_FILE: /geheim/datenbank
+      NR_URL: ${NR_DOMAIN:+https://${NR_DOMAIN}}
+      NR_PORT_SHOWN: ${NR_PORT:-8080}
+      NR_PROXY: ${NR_DOMAIN:+1}
+    ports: ['127.0.0.1:${NR_PORT:-8080}:8080']
+    volumes:
+      - daten:/daten
+      - ${NR_BACKUPS:-sicherungen}:/daten/sicherungen
+      - geheim:/geheim:ro
+    networks: [innen, aussen]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    stop_grace_period: 30s
+
+  datenbank:
+    image: postgres:18-trixie
+    restart: unless-stopped
+    depends_on:
+      passwort: { condition: service_completed_successfully }
+    environment:
+      POSTGRES_USER: neurechnung
+      POSTGRES_DB: neurechnung
+      POSTGRES_PASSWORD_FILE: /geheim/datenbank
+      POSTGRES_INITDB_ARGS: --data-checksums
+    volumes:
+      - datenbank:/var/lib/postgresql
+      - geheim:/geheim:ro
+    # Die Datenbank ist nur für Neu-Rechnung erreichbar, weder aus dem Netz noch von diesem Rechner.
+    networks: [innen]
+    shm_size: 128mb
+    healthcheck:
+      test: [CMD, pg_isready, -q, -h, 127.0.0.1, -U, neurechnung, -d, neurechnung]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    stop_grace_period: 60s
+
+  # Würfelt beim allerersten Start das Passwort der Datenbank und endet dann.
+  passwort:
+    image: ghcr.io/ubden/neu-rechnung:${NR_VERSION:-latest}
+    restart: 'no'
+    network_mode: none
+    healthcheck: { disable: true }
+    command:
+      - -e
+      - |
+        const { existsSync, writeFileSync } = require('node:fs'), f = '/geheim/datenbank'
+        if (!existsSync(f)) writeFileSync(f, require('node:crypto').randomBytes(32).toString('base64url'), { mode: 0o444 })
+    volumes: [geheim:/geheim]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+
+  # Nur mit eigenem Namen: verschlüsselt die Verbindung und besorgt das Zertifikat.
+  internet:
+    profiles: [internet]
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [rechnung]
+    environment:
+      NR_DOMAIN: ${NR_DOMAIN:-}
+      # Ohne Internetzugang: NR_TLS=tls internal. Dann muss jedes Gerät dem Zertifikat dieses Servers erst vertrauen.
+      NR_TLS: ${NR_TLS:-}
+    ports: ['80:80', '443:443', '443:443/udp']
+    configs:
+      - { source: caddy, target: /etc/caddy/Caddyfile }
+    volumes:
+      - zertifikate:/data
+    networks: [aussen]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+
+configs:
+  caddy:
+    content: |
+      {$$NR_DOMAIN} {
+        {$$NR_TLS}
+        reverse_proxy rechnung:8080
+      }
+
+networks:
+  innen: { internal: true }
+  aussen: {}
+
+volumes:
+  daten:
+  sicherungen:
+  datenbank:
+  geheim:
+  zertifikate:

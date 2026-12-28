@@ -7,7 +7,7 @@ import { deleteMeasure, getMeasure, newMeasure, saveMeasure } from '../src/servi
 import { deleteRecurring, saveRecurring } from '../src/service/recurring.ts'
 import { deleteTime, saveTime, startTimer, stopTimer } from '../src/service/times.ts'
 import { doc, partner } from './helpers.ts'
-import { newApp } from './service-helpers.ts'
+import { dbFile, newApp, onPg } from './service-helpers.ts'
 
 type A = ReturnType<typeof newApp>
 const FREE = { final: 0, drafts: 0, recurring: 0, times: 0, measures: 0 }
@@ -15,7 +15,7 @@ const code = (f: () => unknown): string => { try { f(); return 'ok' } catch (e) 
 const add = (app: A, name: string, o = {}) => app.saveContact({ ...partner, name, customerNo: undefined, ...o }).id
 const exists = (app: A, id: number) => !!app.db.get('SELECT 1 FROM contacts WHERE id = ?', id)
 /** Sucht in allen Dateien der Datenbank, auch in den noch nicht übernommenen Schreibvorgängen. */
-const onDisk = (app: A, s: string) => readdirSync(app.opt.dataDir, { withFileTypes: true }).filter((f) => f.isFile()).some((f) => readFileSync(join(app.opt.dataDir, f.name)).includes(s))
+const onDisk = (app: A, s: string) => (onPg && dbFile(app), readdirSync(app.opt.dataDir, { withFileTypes: true }).filter((f) => f.isFile()).some((f) => readFileSync(join(app.opt.dataDir, f.name)).includes(s)))
 
 describe('Kunden löschen', () => {
   it('löscht einen Kunden ohne Belege mit allen Angaben, auch aus der Datei', () => {
@@ -54,7 +54,7 @@ describe('Kunden löschen', () => {
     saveRecurring(app, { ...x, id: r, name: 'Zyxel Unikat, Pflege', data: d }); expect(rows()).toHaveLength(2)
     saveRecurring(app, { ...x, id: r, name: 'Zyxel Unikat, Pflege', data: { ...d, lines: d.lines.map((l) => ({ ...l, unitPrice: '77' })) } }); expect(rows()).toHaveLength(3); expect(app.db.get<{ now: string }>("SELECT now FROM history WHERE entity = 'recurring'")!.now).toContain('"77"')
     deleteRecurring(app, r); deleteContact(app, id); expect(app.db.verify().ok).toBe(true)
-    const f = readFileSync(app.db.path).toString('latin1'); for (const s of ['Zyxel', 'Lieferweg', 'Liebe Frau']) expect(f, s).not.toContain(s)
+    const f = readFileSync(dbFile(app)).toString('latin1'); for (const s of ['Zyxel', 'Lieferweg', 'Liebe Frau']) expect(f, s).not.toContain(s)
   })
   it('nennt alles Offene und löscht erst, wenn es weg ist', () => {
     const app = newApp(), id = add(app, 'Bauherr'), other = add(app, 'Andere'), steps: [Partial<typeof FREE>, () => void][] = []

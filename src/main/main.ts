@@ -2,9 +2,10 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, screen, session, shell, type FileFilter, type MenuItemConstructorOptions } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, screen, session, shell, utilityProcess, type FileFilter, type MenuItemConstructorOptions } from 'electron'
 import { AppError } from '../core/errors.ts'
 import { printRaw } from '../devices/raw.ts'
+import { ericEnv, ericHost, type StartProc } from '../elster/eric.ts'
 import { toApiError, type Host } from '../service/api.ts'
 import { cloudAuto } from '../service/cloud.ts'
 import { checkAuto, watch } from '../service/watch.ts'
@@ -43,6 +44,8 @@ const tseUrl = /^http:\/\/127\.0\.0\.1:\d+$/.exec(arg('tse') ?? '')?.[0]
 const devices = arg('geraete') ? Object.fromEntries(arg('geraete')!.split(',').flatMap((x): [string, unknown][] => { const m = /^(zvt|epson|sumup):(\d{1,5})$/.exec(x); return m ? [[m[1], m[1] === 'sumup' ? `http://127.0.0.1:${m[2]}` : [Number(m[2])]]] : [] }).concat([['lan', false]])) as AppOptions['devices'] : undefined
 // Nachgebaute Onlineshops auf diesem Rechner, nur zum Testen: --shops=shopify:5190,amazon:5191
 const shops = arg('shops') ? Object.fromEntries(arg('shops')!.split(',').flatMap((x) => { const m = /^(shopify|amazon):(\d{1,5})$/.exec(x); return m ? [[m[1], `http://127.0.0.1:${m[2]}`]] : [] })) as AppOptions['shops'] : undefined
+// Nachgebaute Bank auf diesem Rechner, nur zum Testen und nur mit eigenem Datenordner: --bank=5199
+const bankUrl = custom && /^\d{1,5}$/.test(arg('bank') ?? '') ? `http://127.0.0.1:${arg('bank')}/fints` : undefined
 // Nachgebaute Quelle für Updates auf diesem Rechner, nur zum Testen und nur mit eigenem Datenordner: --update=5189
 const updateUrl = custom && /^\d{1,5}$/.test(arg('update') ?? '') ? `http://127.0.0.1:${arg('update')}/` : undefined
 // Datumsfelder zeigen so überall TT.MM.JJJJ. Das passt für Deutsch und Türkisch.
@@ -51,6 +54,11 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'neu', privileges: { standard: t
 
 const dataDir = folder.data
 const here = import.meta.dirname, resources = app.isPackaged ? process.resourcesPath : join(here, '../../resources')
+/** ERiC läuft in einem eigenen Prozess. Stürzt es ab, bleibt das Programm offen. */
+const ericProc: StartProc = (work) => {
+  const c = utilityProcess.fork(join(here, 'eric.mjs'), [], { cwd: work, env: ericEnv(work), stdio: 'ignore', serviceName: 'Neu-Rechnung ERiC' })
+  return { send: (m) => { c.postMessage(m) }, hear: (fn) => { c.on('message', fn) }, gone: (fn) => { c.once('exit', fn) }, kill: () => { c.kill() } }
+}
 const log = (e: unknown) => {
   try {
     mkdirSync(dataDir, { recursive: true })
@@ -76,6 +84,7 @@ const secrets = {
 const filters = (kind: string): FileFilter[] => ({
   invoice: [{ name: L('Rechnungen', 'Faturalar', 'Invoices'), extensions: ['xml', 'pdf', 'eml'] }], backup: [{ name: L('Sicherung', 'Yedek', 'Backup'), extensions: ['nrbackup'] }],
   template: [{ name: L('Vorlage', 'Şablon', 'Template'), extensions: ['json'] }], image: [{ name: L('Bild', 'Resim', 'Image'), extensions: ['png', 'jpg', 'jpeg'] }],
+  cert: [{ name: L('ELSTER-Zertifikat', 'ELSTER sertifikası', 'ELSTER certificate'), extensions: ['pfx', 'p12'] }],
   rescue: [{ name: L('Rettungsdatei', 'Kurtarma dosyası', 'Recovery file'), extensions: ['txt'] }],
 }[kind] ?? [{ name: kind.toUpperCase(), extensions: [kind] }])
 let lastDir: string | undefined
@@ -247,7 +256,7 @@ else {
     try {
       mkdirSync(dataDir, { recursive: true })
       host.updates = updater = updates()
-      service = new Companies({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets, tseUrl, devices, shops, fetch: (u, i) => session.fromPartition('cloud', { cache: false }).fetch(u, i) }, host)
+      service = new Companies({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets, tseUrl, devices, shops, bankUrl, elster: ericHost(ericProc), fetch: (u, i) => session.fromPartition('cloud', { cache: false }).fetch(u, i) }, host)
     } catch (e) {
       log(e)
       const newer = e instanceof AppError && e.code === 'db_newer'

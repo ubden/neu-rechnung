@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, CircleAlert, CircleCheck, CircleDashed, Copy, FileText, PackagePlus, Plus, SlidersHorizontal, Timer, Trash2, TriangleAlert } from 'lucide-react'
+import { ArrowDown, ArrowUp, CircleAlert, CircleCheck, CircleDashed, ClipboardCheck, Copy, FileText, PackagePlus, Plus, SlidersHorizontal, Timer, Trash2, TriangleAlert } from 'lucide-react'
 import type { DocData, DocLine, EFormat } from '../../core/types.ts'
-import type { AppState, Contact, ProductRow } from '../../service/types.ts'
+import type { AppState, Contact, DocDetail, ProductRow } from '../../service/types.ts'
 import { addDays, computeTotals } from '../../core/calc.ts'
 import { DOC_TYPES } from '../../core/doctypes.ts'
 import { grossOf, netOf, shelf } from '../../core/goods.ts'
@@ -11,6 +11,7 @@ import { hm } from '../../core/worktime.ts'
 import { UNITS, unitLabel } from '../../core/units.ts'
 import { api, CallError, pendingSaves } from '../api.ts'
 import { Area, Button, Combo, cx, DateInput, Field, fmtDate, fmtEur, IconButton, Modal, Num, Segmented, Select, Switch, Text, useBusy, useDebounced, useLoad, useToast } from '../ui.tsx'
+import { useMay } from '../may.ts'
 import { useIssue } from '../forms.tsx'
 import { AccountSelect, liveAccounts } from '../accounts.tsx'
 import { formatIban } from '../../core/ids.ts'
@@ -29,17 +30,17 @@ import { BillDialog } from './times.tsx'
 const FORMATS: EFormat[] = ['zugferd', 'xrechnung-cii', 'xrechnung-ubl', 'pdf']
 const newLine = (taxCase: DocLine['taxCase']): DocLine => ({ id: Math.random().toString(36).slice(2, 10), name: '', qty: '1', unit: 'C62', unitPrice: '', taxCase })
 
-export function Editor({ id, initial, state, go }: { id: number; initial: DocData; state: AppState; go: Go }) {
-  const { t } = useT(), toast = useToast(), { busy, run } = useBusy(), issueText = useIssue()
-  const [d, set] = useState(initial), [dirty, setDirty] = useState(false), [dialog, setDialog] = useState<null | { name: string } | Contact>(null), [confirm, setConfirm] = useState(false), [partials, setPartials] = useState(false), [failed, setFailed] = useState<RuleMessage[] | null>(null)
+export function Editor({ doc, state, go }: { doc: DocDetail; state: AppState; go: Go }) {
+  const { t } = useT(), id = doc.id, may = useMay(), many = !!state.me, toast = useToast(), { busy, run } = useBusy(), issueText = useIssue()
+  const [d, set] = useState(doc.data), [clash, setClash] = useState<string | null>(null), [again, setAgain] = useState(0), [dirty, setDirty] = useState(false), [dialog, setDialog] = useState<null | { name: string } | Contact>(null), [confirm, setConfirm] = useState(false), [partials, setPartials] = useState(false), [failed, setFailed] = useState<RuleMessage[] | null>(null)
   const u = (p: Partial<DocData>) => { set((x) => ({ ...x, ...p })); setDirty(true) }
   const type = DOC_TYPES[d.kind], self = d.kind === 'self_billing', plain = d.kind === 'delivery', small = state.company!.smallBusiness && !self
   // Zur Wahl steht nur, was eine IBAN hat und noch verwendet wird. Das erste ist das Standardkonto.
   const payTo = self ? [] : liveAccounts(state).filter((a) => a.iban), payOn = payTo.find((a) => a.id === d.accountId) ?? payTo[0]
   const { data: contacts } = useLoad(() => api.contacts()), { data: products } = useLoad(() => api.products())
   const slow = useDebounced(d, 450), quick = useDebounced(d, 150)
-  const { data: check } = useLoad(() => api.docCheck(quick), [quick]), { data: pdf } = useLoad(() => api.docPreview(slow), [slow]), { data: number } = useLoad(() => api.docNumberPreview(d.kind, d.date || state.company!.name), [d.kind, d.date])
-  const billable = type.isInvoice && !self && !['cancellation', 'credit_note'].includes(d.kind), { data: open } = useLoad(() => (billable && state.prefs.modules.includes('time') && d.partner.name ? api.timeOpen(d.contactId ?? null, d.partner.name) : Promise.resolve(null)), [d.contactId, d.partner.name]), [take, setTake] = useState(false), [sheets, setSheets] = useState(false)
+  const { data: check } = useLoad(() => api.docCheck(quick), [quick], true), { data: pdf } = useLoad(() => api.docPreview(slow), [slow], true), { data: number } = useLoad(() => api.docNumberPreview(d.kind, d.date || state.company!.name), [d.kind, d.date])
+  const billable = type.isInvoice && !self && !['cancellation', 'credit_note'].includes(d.kind), { data: open } = useLoad(() => (billable && may('timeOpen') && state.prefs.modules.includes('time') && d.partner.name ? api.timeOpen(d.contactId ?? null, d.partner.name) : Promise.resolve(null)), [d.contactId, d.partner.name]), [take, setTake] = useState(false), [sheets, setSheets] = useState(false)
   const labor = billable && (d.partner.isPrivate || d.laborNote !== undefined) && !!laborCost(d)
   const totals = useMemo(() => computeTotals(d), [d]), lineNet = new Map(totals.lines.map((l) => [l.id, l.gross ?? l.net]))
   const all = check?.issues.filter((i) => i.severity === 'error') ?? [], errors = d.partner.name ? all : all.filter((i) => !i.field.startsWith('partner.') || i.field === 'partner.name'), warns = check?.issues.filter((i) => i.severity === 'warning') ?? []
@@ -48,15 +49,47 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
   // Entwürfe sichern sich selbst, sobald kurz nichts getippt wurde.
   const latest = useRef(d); latest.current = d
   const dirtyRef = useRef(false); dirtyRef.current = dirty
-  const save = async () => { const x = latest.current; await api.docSave(x, id); if (latest.current === x) setDirty(false) }
-  useEffect(() => { if (!dirty) return; const h = setTimeout(() => void save().catch(toast.fail), 1200); return () => clearTimeout(h) }, [d, dirty])
-  useEffect(() => () => { if (dirtyRef.current) void api.docSave(latest.current, id).catch(() => undefined) }, [])
-  useEffect(() => { const f = async () => { if (dirtyRef.current) await api.docSave(latest.current, id) }; pendingSaves.add(f); return () => { pendingSaves.delete(f) } }, [id])
+  // Eins nach dem anderen, damit der Zähler stimmt. Auf dem Server merkt er, ob inzwischen jemand anderes gesichert hat.
+  const rev = useRef(doc.rev), queue = useRef<Promise<unknown>>(Promise.resolve())
+  const store = (x: DocData): Promise<void> => { const p = queue.current.then(async () => { await api.docSave(x, id, many ? rev.current : undefined); rev.current++ }); queue.current = p.catch(() => undefined); return p }
+  const save = async () => {
+    if (many && !dirtyRef.current) { await queue.current; return }
+    const x = latest.current
+    try { await store(x) } catch (e) { if (e instanceof CallError && e.code === 'draft_changed') setClash((e.detail as { by?: string | null } | undefined)?.by ?? ''); throw e }
+    if (latest.current === x) { dirtyRef.current = false; setDirty(false) }
+  }
+  /** Fehler beim Sichern im Hintergrund. Ein Konflikt hat sein eigenes Fenster, ohne Verbindung geht es von allein weiter. */
+  const quiet = (e: unknown) => { const c = e instanceof CallError ? e.code : ''; if (c === 'offline') setTimeout(() => setAgain((n) => n + 1), 5000); else if (c !== 'draft_changed') toast.fail(e) }
+  /** Beim Verlassen fragt niemand mehr. Was sich nicht sichern lässt, bleibt als eigener Entwurf erhalten, ohne Verbindung wartet es. */
+  const last = useRef<Promise<void>>(Promise.resolve())
+  const leave = () => (last.current = last.current.catch(() => undefined).then(async () => {
+    if (!dirtyRef.current) return
+    const x = latest.current; dirtyRef.current = false
+    for (;;) {
+      try { await store(x); return } catch (e) {
+        const c = e instanceof CallError ? e.code : ''
+        if (c === 'offline') await new Promise((ok) => { setTimeout(ok, 5000) }); else if (c === 'draft_changed' || c === 'locked') { await api.docSave(x); toast.ok(t('ed_kept')); return } else throw e
+      }
+    }
+  }))
+  useEffect(() => { if (!dirty || clash !== null) return; const h = setTimeout(() => void save().catch(quiet), 1200); return () => clearTimeout(h) }, [d, dirty, clash, again])
+  useEffect(() => { pendingSaves.add(leave); return () => { void leave().catch(toast.fail).finally(() => { pendingSaves.delete(leave) }) } }, [])
+  useEffect(() => { if (!many) return; const f = (e: BeforeUnloadEvent) => { if (dirtyRef.current) { void save().catch(quiet); e.preventDefault() } }; window.addEventListener('beforeunload', f); return () => window.removeEventListener('beforeunload', f) }, [])
+  // Hat jemand anderes gesichert, während hier nichts offen war, steht der neue Stand einfach da.
+  const load = (x: DocDetail) => { rev.current = x.rev; dirtyRef.current = false; set(x.data); setDirty(false) }
+  useEffect(() => { if (many && doc.rev > rev.current && !dirtyRef.current) load(doc) }, [doc.rev])
+  /** Für den Konflikt steht schon ein Fenster offen, eine Meldung dazu wäre doppelt. */
+  const act = (f: () => Promise<unknown>) => run(() => f().catch((e: unknown) => { if (!(e instanceof CallError && e.code === 'draft_changed')) throw e }))
   const finalize = () => run(async () => {
-    try { await save(); await api.docFinalize(id); setConfirm(false); toast.ok(t('fin_done', { n: number ?? '' })) }
-    catch (e) { setConfirm(false); if (e instanceof CallError && e.code === 'validation_failed') setFailed(e.detail as RuleMessage[]); else throw e }
+    try { await save(); await api.docFinalize(id, many ? rev.current : undefined); setConfirm(false); toast.ok(t('fin_done', { n: number ?? '' })) }
+    catch (e) {
+      setConfirm(false); if (!(e instanceof CallError)) throw e
+      if (e.code === 'validation_failed') setFailed(e.detail as RuleMessage[]); else if (e.code === 'draft_changed') setClash((e.detail as { by?: string | null } | undefined)?.by ?? ''); else throw e
+    }
   })
-  useEffect(() => { const f = (e: KeyboardEvent) => { if (!(e.ctrlKey || e.metaKey)) return; if (e.key.toLowerCase() === 's') { e.preventDefault(); void save().then(() => toast.ok(t('saved')), toast.fail) } else if (e.key === 'Enter' && !errors.length) { e.preventDefault(); setConfirm(true) } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f) })
+  /** Wer nicht festschreiben darf, legt den Entwurf vor. */
+  const canFinal = may('docFinalize'), hand = (on: boolean) => act(async () => { await save(); await api.docReady(id, on); if (on) toast.ok(t('fr_sent')) })
+  useEffect(() => { const f = (e: KeyboardEvent) => { if (!(e.ctrlKey || e.metaKey)) return; if (e.key.toLowerCase() === 's') { e.preventDefault(); void save().then(() => toast.ok(t('saved')), quiet) } else if (e.key === 'Enter' && !errors.length) { e.preventDefault(); if (canFinal) setConfirm(true); else if (!doc.ready) void hand(true) } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f) })
 
   const pickContact = (c: Contact) => u({ partner: partyOf(c), contactId: c.id, eformat: !type.isInvoice ? 'pdf' : c.eformat ?? (c.leitwegId ? 'xrechnung-cii' : d.eformat), ...(d.date && type.isInvoice ? { dueDate: d.dueDate ?? addDays(d.date, state.prefs.paymentDays) } : {}) })
   const setLine = (i: number, p: Partial<DocLine>) => u({ lines: d.lines.map((l, k) => (k === i ? { ...l, ...p } : l)) })
@@ -93,8 +126,8 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
         <div style={{ display: 'flex', justifyContent: 'space-between' }}><h2>{t('ed_lines')}</h2><div className="actions">{!plain && !small && !self && <Segmented label={t('ed_prices')} value={gross ? 'gross' : 'net'} onChange={setPrices} options={[{ value: 'net', label: t('ed_net') }, { value: 'gross', label: t('ed_gross') }]} />}{['final', 'partial_final'].includes(d.kind) && <Button small onClick={() => setPartials(true)} disabled={!d.partner.name}>{t('partials_t')}</Button>}</div></div>
         <div className={cx('line-labels', plain && 'np')} aria-hidden><span>{t('ed_line_name')}</span><span className="num">{t('ed_qty')}</span><span>{t('ed_unit')}</span>{!plain && <><span className="num">{t(gross ? 'ed_price_gross' : 'ed_price')}</span><span>{t('ed_taxcase')}</span></>}</div>
         <div className="lines">{d.lines.map((l, i) => <LineRow key={l.id} labor={!plain && !self && (!!d.partner.isPrivate || !!l.labor)} kind={d.kind} gross={gross} far={state.prefs.oss && !d.partner.vatId ? (d.deliverTo?.city ? d.deliverTo : d.partner).country : undefined} l={l} i={i} n={d.lines.length} net={lineNet.get(l.id) ?? '0'} products={products ?? []} bad={(f) => errors.some((x) => x.field === `lines.${i}.${f}`)} set={(p) => setLine(i, p)} move={(by) => move(i, by)} copy={() => u({ lines: [...d.lines.slice(0, i + 1), { ...l, id: Math.random().toString(36).slice(2, 10) }, ...d.lines.slice(i + 1)] })} remove={() => u({ lines: d.lines.filter((_, k) => k !== i) })} />)}</div>
-        <div className="actions"><Button icon={Plus} onClick={() => u({ lines: [...d.lines, newLine(d.lines.at(-1)?.taxCase ?? (small ? 'KU' : 'S19'))] })}>{t('ed_add_line')}</Button>{open && <Button icon={Timer} busy={busy} onClick={() => void run(async () => { await save(); setTake(true) })}>{t('ed_take_time', { n: hm(open.minutes) })}</Button>}</div>
-        {billable && !!check?.sheets.length && <div className="ed-sheet"><Switch checked={d.sheet !== false} onChange={(v) => u({ sheet: v ? undefined : false })} label={t(check.sheets.length > 1 ? 'ed_attach_both' : check.sheets[0] === 'time' ? 'tm_attach' : 'ms_attach')} hint={t(d.eformat.startsWith('xrechnung') ? 'ed_attach_xml' : 'ed_attach_pdf')} />{d.sheet !== false && <Button small icon={FileText} busy={busy} onClick={() => void run(async () => { await save(); setSheets(true) })}>{t('ed_attach_view')}</Button>}</div>}
+        <div className="actions"><Button icon={Plus} onClick={() => u({ lines: [...d.lines, newLine(d.lines.at(-1)?.taxCase ?? (small ? 'KU' : 'S19'))] })}>{t('ed_add_line')}</Button>{open && <Button icon={Timer} busy={busy} onClick={() => void act(async () => { await save(); setTake(true) })}>{t('ed_take_time', { n: hm(open.minutes) })}</Button>}</div>
+        {billable && !!check?.sheets.length && <div className="ed-sheet"><Switch checked={d.sheet !== false} onChange={(v) => u({ sheet: v ? undefined : false })} label={t(check.sheets.length > 1 ? 'ed_attach_both' : check.sheets[0] === 'time' ? 'tm_attach' : 'ms_attach')} hint={t(d.eformat.startsWith('xrechnung') ? 'ed_attach_xml' : 'ed_attach_pdf')} />{d.sheet !== false && <Button small icon={FileText} busy={busy} onClick={() => void act(async () => { await save(); setSheets(true) })}>{t('ed_attach_view')}</Button>}</div>}
         {labor && <Switch checked={d.laborNote ?? !!d.partner.isPrivate} onChange={(v) => u({ laborNote: v === !!d.partner.isPrivate ? undefined : v })} label={t('ed_labor_note')} hint={t('ed_labor_note_h', { n: fmtEur(laborCost(d)!.gross) })} />}
         {d.kind === 'credit_note' && state.prefs.modules.includes('stock') && d.lines.some((l) => products?.find((p) => p.id === l.productId)?.stock) && <Switch checked={d.restock !== false} onChange={(v) => u({ restock: v })} label={t('sa_restock')} hint={t('sa_restock_h')} />}
         {!plain && d.lines.some((l) => l.taxCase === 'E4') && <Field label={t('ed_exemption')}>{(fid) => <Text id={fid} value={d.exemptionText} placeholder="Steuerfrei nach § 4 Nr. 14 UStG" onChange={(v) => u({ exemptionText: v || undefined })} />}</Field>}
@@ -132,15 +165,17 @@ export function Editor({ id, initial, state, go }: { id: number; initial: DocDat
       <div className="ed-bar">
         <ul className="issues" aria-live="polite">{check && !errors.length && !warns.length && <li className="ok"><CircleCheck size={15} />{t('ed_issue_ok')}</li>}{errors.map((i, k) => { const todo = i.code === 'required'; return <li key={`e${k}`} className={todo ? 'todo' : 'error'}>{todo ? <CircleDashed size={15} /> : <CircleAlert size={15} />}{i.field === 'partner.name' ? t('ed_need_partner') : issueText(i)}</li> })}{warns.map((i, k) => <li key={`w${k}`} className="warning"><TriangleAlert size={15} />{issueText(i)}</li>)}</ul>
         {!plain && <div className="ed-total"><span className="muted">{t('net')} {fmtEur(totals.net)}, {t('tax')} {fmtEur(totals.tax)}</span><b className="num">{fmtEur(totals.payable)}</b></div>}
-        <div className="actions"><Button onClick={() => void run(async () => { await save(); toast.ok(t('saved')) })}>{t('ed_save_draft')}</Button><Button kind="primary" disabled={!check || errors.length > 0} busy={busy} onClick={() => setConfirm(true)}>{t('ed_finalize')}</Button></div>
+        {doc.ready && !dirty && <div className="note"><ClipboardCheck size={17} aria-hidden /><span>{doc.ready.by ? t('fr_by', { n: doc.ready.by }) : t('fr_wait')} <button type="button" className="link" disabled={busy} onClick={() => void hand(false)}>{t(canFinal ? 'fr_back' : 'fr_undo')}</button></span></div>}
+        <div className="actions"><Button onClick={() => void act(async () => { await save(); toast.ok(t('saved')) })}>{t('ed_save_draft')}</Button>{canFinal ? <Button kind="primary" disabled={!check || errors.length > 0} busy={busy} onClick={() => setConfirm(true)}>{t('ed_finalize')}</Button> : <Button kind="primary" icon={ClipboardCheck} disabled={!check || errors.length > 0 || (!!doc.ready && !dirty)} busy={busy} onClick={() => void hand(true)}>{t('fr_go')}</Button>}</div>
       </div>
     </div>
 
     {dialog && <ContactDialog initial={dialog} compact supplier={self} onClose={() => setDialog(null)} onSaved={(c) => { setDialog(null); pickContact(c) }} />}
     {partials && <PartialsDialog d={d} onClose={() => setPartials(false)} onApply={(lines, preceding) => { setPartials(false); u({ lines: [...d.lines.filter((l) => !l.deductionOf && l.name), ...lines], preceding }) }} />}
-    {take && open && <BillDialog first={open.key} state={state} go={go} docId={id} onClose={() => setTake(false)} onDone={() => void api.doc(id).then((x) => { set(x.data); setDirty(false) }, toast.fail)} />}
+    {take && open && <BillDialog first={open.key} state={state} go={go} docId={id} onClose={() => setTake(false)} onDone={() => void api.doc(id).then(load, toast.fail)} />}
     {sheets && <SheetsDialog id={id} onClose={() => setSheets(false)} />}
     {confirm && <Modal title={t('fin_title', { k: t(`k_${d.kind}` as Key), n: number ?? '' })} onClose={() => !busy && setConfirm(false)} footer={<><Button disabled={busy} onClick={() => setConfirm(false)}>{t('cancel')}</Button><Button kind="primary" busy={busy} onClick={() => void finalize()}>{t('fin_go')}</Button></>}><p>{t(type.isInvoice ? 'fin_body' : 'fin_body_other')}</p>{busy && <p className="muted">{t('fin_busy')}</p>}</Modal>}
+    {clash !== null && <Modal title={t('ed_clash_t')} onClose={() => setClash(null)} footer={<><Button busy={busy} onClick={() => void run(async () => { const n = await api.docSave(latest.current); dirtyRef.current = false; setDirty(false); go({ page: 'doc', id: n }) })}>{t('ed_clash_copy')}</Button><Button kind="primary" busy={busy} onClick={() => void run(async () => { load(await api.doc(id)); setClash(null) })}>{t('ed_clash_new')}</Button></>}><p>{clash ? t('ed_clash_by', { n: clash }) : t('ed_clash_b')}</p><p className="muted">{t('ed_clash_h')}</p></Modal>}
     {failed && <Modal wide title={t('e_validation_failed')} onClose={() => setFailed(null)}><RuleList messages={failed} /></Modal>}
   </div>
 }
@@ -160,7 +195,7 @@ function LineRow({ labor, kind, gross, far, l, i, n, net, products, bad, set, mo
     {open && <div className="grid g4"><Field label={t('ed_desc')} className="span2">{(id) => <Area id={id} rows={2} value={l.description} onChange={(v) => set({ description: v || undefined })} />}</Field><Field label={t('ed_article')}>{(id) => <Text id={id} value={l.articleNo} onChange={(v) => set({ articleNo: v || undefined })} />}</Field>{!plain && <Field label={t('ed_discount')}>{(id) => <Num id={id} max={2} value={l.discountPct} onChange={(v) => set({ discountPct: v || undefined })} />}</Field>}{labor && !l.deductionOf && <Field label={t('ed_labor')} hint={t('ed_labor_h')}>{(id) => <Num id={id} max={2} value={l.labor ?? (laborPct(l).eq(0) ? '' : laborPct(l).toFixed())} onChange={(v) => set({ labor: v || (laborPct({ ...l, labor: undefined }).eq(0) ? undefined : '0') })} />}</Field>}{DOC_TYPES[kind].isInvoice && <Field label={t('ed_delivery_note')}>{(id) => <Text id={id} value={l.deliveryNote} onChange={(v) => set({ deliveryNote: v || undefined })} />}</Field>}{kind === 'quote' && <Field label={t('ed_linekind')} className="span2" hint={l.optional && t('ed_linekind_h')}>{(id) => <Select id={id} value={l.optional ?? 'normal'} onChange={(v) => set({ optional: v === 'normal' ? undefined : v })} options={(['normal', 'optional', 'alternative'] as const).map((v) => ({ value: v, label: t(`lk_${v}`) }))} />}</Field>}</div>}
     <div className="line-foot">
       <Button small kind="ghost" icon={SlidersHorizontal} aria-expanded={open} onClick={() => setOpen(!open)}>{t('ed_details')}</Button>
-      {l.name.trim() && !known && !l.deductionOf && !plain && <Button small kind="ghost" icon={PackagePlus} onClick={() => void api.productSave({ name: l.name, description: l.description, articleNo: l.articleNo, unit: l.unit, price: l.unitPrice || '0', gross: gross ? l.gross : undefined, taxCase: l.taxCase }).then((p) => { set({ productId: p.id }); toast.ok(t('saved')) }, toast.fail)}>{t('ed_save_product')}</Button>}
+      {l.name.trim() && !known && !l.deductionOf && !plain && <Button call="productSave" small kind="ghost" icon={PackagePlus} onClick={() => void api.productSave({ name: l.name, description: l.description, articleNo: l.articleNo, unit: l.unit, price: l.unitPrice || '0', gross: gross ? l.gross : undefined, taxCase: l.taxCase }).then((p) => { set({ productId: p.id }); toast.ok(t('saved')) }, toast.fail)}>{t('ed_save_product')}</Button>}
       {n > 1 && <><IconButton icon={ArrowUp} label={t('ed_up')} disabled={i === 0} onClick={() => move(-1)} /><IconButton icon={ArrowDown} label={t('ed_down')} disabled={i === n - 1} onClick={() => move(1)} /></>}
       <IconButton icon={Copy} label={t('copy')} onClick={copy} />{!plain && <span className={cx('sum', l.optional && 'muted')}>{l.optional ? `${t(`lk_${l.optional}`)}, ${fmtEur(net)}` : fmtEur(net)}</span>}
     </div>

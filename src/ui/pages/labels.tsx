@@ -30,7 +30,7 @@ export function LabelsPage({ state }: { state: AppState }) {
   const q: LabelRequest = { ...p, items, start: Math.min(start, per - 1) }
   // Eine Rolle zeigt jedes Etikett einmal, ein Bogen das ganze Blatt.
   const shown: LabelRequest = { ...q, ...(f.kind === 'roll' ? { ...upright(f), start: 0 } : {}), items: items.some((i) => i.copies > 0) ? (f.kind === 'roll' ? items.filter((i) => i.copies > 0).map((i) => ({ ...i, copies: 1 })) : items) : first ? [{ productId: first, copies: 1 }] : [], guides: f.kind === 'sheet' }
-  const key = useDebounced(JSON.stringify(shown), 180), { data: view } = useLoad(() => { const x = JSON.parse(key) as LabelRequest; return x.items.length ? api.labelPreview(x) : Promise.resolve(undefined) }, [key])
+  const key = useDebounced(JSON.stringify(shown), 180), { data: view } = useLoad(() => { const x = JSON.parse(key) as LabelRequest; return x.items.length ? api.labelPreview(x) : Promise.resolve(undefined) }, [key], true)
   const after = () => { if (f.kind === 'sheet') setStart((start + count) % per) }
   const print = (choose?: boolean) => printer.print(async (name) => { const ok = await api.labelPrint(q, name); if (ok) after(); return ok }, choose)
   const groups = [...new Set((products ?? []).map((x) => x.group).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, 'de'))
@@ -63,7 +63,7 @@ export function LabelsPage({ state }: { state: AppState }) {
   </Page>
 }
 function Thumb({ d, f, productId }: { d: LabelDesign; f: LabelFormat; productId: number }) {
-  const key = `${JSON.stringify(d.boxes)}${f.w}x${f.h}/${productId}`, { data } = useLoad(() => api.labelPreview({ ...upright(f), design: d.id, items: [{ productId, copies: 1 }] }), [key])
+  const key = `${JSON.stringify(d.boxes)}${f.w}x${f.h}/${productId}`, { data } = useLoad(() => api.labelPreview({ ...upright(f), design: d.id, items: [{ productId, copies: 1 }] }), [key], true)
   return <div className="frame" style={{ aspectRatio: `${f.w} / ${f.h}` }}><PdfView bytes={data?.bytes} maxPages={1} /></div>
 }
 function CustomFields({ c, set }: { c: CustomFormat; set: (c: CustomFormat) => void }) {
@@ -78,7 +78,7 @@ const SNAP = [0, 0.05, 0.5, 0.95, 1], clamp = (v: number, lo: number, hi: number
 function Designer({ initial, f, productId, onClose, onSaved, onDeleted }: { initial: LabelDesign; f: LabelFormat; productId: number; onClose: () => void; onSaved: (d: LabelDesign) => void; onDeleted: () => void }) {
   const { t } = useT(), toast = useToast(), { busy, run } = useBusy(), area = useRef<HTMLDivElement>(null), [name, setName] = useState(initial.builtin ? `${t(`ld_${initial.id}` as Key)} 2` : initial.name), [boxes, set] = useState<LabelBox[]>(initial.boxes), [sel, setSel] = useState<string | null>(null), [lines, setLines] = useState<{ x?: number; y?: number }>({})
   const drag = useRef<{ id: string; x: number; y: number; b: LabelBox; size: boolean } | null>(null), draft = { id: initial.builtin ? '' : initial.id, name, boxes }
-  const key = useDebounced(JSON.stringify(boxes), 90), { data } = useLoad(() => api.labelPreview({ ...upright(f), design: '', draft: { ...draft, boxes: JSON.parse(key) as LabelBox[] }, items: [{ productId, copies: 1 }] }), [key])
+  const key = useDebounced(JSON.stringify(boxes), 90), { data } = useLoad(() => api.labelPreview({ ...upright(f), design: '', draft: { ...draft, boxes: JSON.parse(key) as LabelBox[] }, items: [{ productId, copies: 1 }] }), [key], true)
   const put = (id: string, x: Partial<LabelBox>) => set((l) => l.map((b) => (b.id === id ? { ...b, ...x } : b))), cur = boxes.find((b) => b.id === sel), drop = (id: string) => { set((l) => l.filter((b) => b.id !== id)); setSel(null) }
   const add = (field: LabelField) => { const has = field !== 'text' && field !== 'line' && boxes.find((b) => b.field === field); if (has) return setSel(has.id); const id = `${field}${Date.now().toString(36)}`, square = field === 'qr' || field === 'logo'; set([...boxes, { id, field, x: 0.3, y: 0.4, w: square ? Math.min(0.5, (0.4 * f.h) / f.w) : 0.4, h: field === 'line' ? 0.01 : field === 'barcode' ? 0.35 : square ? 0.4 : 0.15, align: 'left', ...(field === 'text' ? { text: t('lf_text') } : {}) }]); setSel(id) }
   /** Rastet an Rändern, Mitte und anderen Feldern ein. */

@@ -10,7 +10,7 @@ async function draw() {
   const svg = readFileSync('packaging/icon.svg', 'utf8'), win = new BrowserWindow({ show: false, webPreferences: { sandbox: true } })
   await win.loadURL('data:text/html,<body>')
   // Das Zeichen steht als Quadrat der Größe n in der Mitte einer Fläche von w × h.
-  const png = async (n, w = n, h = n) => Buffer.from((await win.webContents.executeJavaScript(`new Promise((ok) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = ${w}; c.height = ${h}; c.getContext('2d').drawImage(i, ${Math.round((w - n) / 2)}, ${Math.round((h - n) / 2)}, ${n}, ${n}); ok(c.toDataURL('image/png')) }; i.src = 'data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}' })`)).split(',')[1], 'base64')
+  const png = async (n, w = n, h = n, ground = '') => Buffer.from((await win.webContents.executeJavaScript(`new Promise((ok) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = ${w}; c.height = ${h}; const g = c.getContext('2d'); if ('${ground}') { g.fillStyle = '${ground}'; g.fillRect(0, 0, ${w}, ${h}) } g.drawImage(i, ${Math.round((w - n) / 2)}, ${Math.round((h - n) / 2)}, ${n}, ${n}); ok(c.toDataURL('image/png')) }; i.src = 'data:image/svg+xml;base64,${Buffer.from(svg).toString('base64')}' })`)).split(',')[1], 'base64')
   const sizes = [16, 24, 32, 48, 64, 128, 256], images = await Promise.all(sizes.map((n) => png(n))), head = Buffer.alloc(6 + 16 * sizes.length)
   head.writeUInt16LE(1, 2); head.writeUInt16LE(sizes.length, 4)
   let at = head.length
@@ -18,6 +18,9 @@ async function draw() {
   writeFileSync('packaging/icon.ico', Buffer.concat([head, ...images]))
   writeFileSync('packaging/icon.png', await png(1024))
   writeFileSync('resources/icon.png', await png(256))
+  // Telefon-App. Android schneidet das dritte Bild rund aus und iOS füllt Durchsichtiges schwarz, darum stehen beide auf weißem Grund.
+  mkdirSync('packaging/web', { recursive: true }); for (const n of [192, 512]) writeFileSync(`packaging/web/icon-${n}.png`, await png(n))
+  writeFileSync('packaging/web/icon-rund-512.png', await png(300, 512, 512, '#fff')); writeFileSync('packaging/web/icon-180.png', await png(128, 180, 180, '#fff'))
   // Kacheln im Store-Paket. Windows sucht sich nach dem Dateinamen die passende Auflösung.
   const dir = 'packaging/store/assets'; mkdirSync(dir, { recursive: true })
   for (const [name, w, h, share] of [['StoreLogo', 50, 50, 1], ['Square44x44Logo', 44, 44, 1], ['Square71x71Logo', 71, 71, 0.7], ['Square150x150Logo', 150, 150, 0.6], ['Wide310x150Logo', 310, 150, 0.6], ['Square310x310Logo', 310, 310, 0.5]])

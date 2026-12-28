@@ -1,19 +1,18 @@
 import { AppError } from '../core/errors.ts'
 import type { App } from './app.ts'
 import type { Contact, ContactUse } from './types.ts'
-import { timer } from './times.ts'
+import { allTimers } from './times.ts'
 
 /** Woran ein Kunde noch hängt. Belege aus Shops und alte Entwürfe kennen oft nur den Namen, im Zweifel zählen sie mit. */
 export function contactUse(app: App, id: number): ContactUse {
   const row = app.db.get<{ data: string }>('SELECT data FROM contacts WHERE id = ?', id)
   if (!row) throw new AppError('not_found')
   const name = (JSON.parse(row.data) as Contact).name.trim(), n = (sql: string) => app.db.get<{ n: number }>(sql, id, name)!.n, own = (col: string, by: string) => `(${col} = ? OR (${col} IS NULL AND trim(${by}) = ?))`
-  const t = timer(app)
   return {
     final: n(`SELECT count(*) n FROM documents WHERE status = 'final' AND ${own('contact_id', 'partner')}`),
     drafts: n(`SELECT count(*) n FROM documents WHERE status <> 'final' AND ${own('contact_id', 'partner')}`),
     recurring: n(`SELECT count(*) n FROM recurring WHERE ${own("json_extract(data, '$.contactId')", "json_extract(data, '$.partner.name')")}`),
-    times: n(`SELECT count(*) n FROM times WHERE ${own('contact_id', 'customer')}`) + (t && (t.contactId === id || (!t.contactId && t.customer.trim() === name)) ? 1 : 0),
+    times: n(`SELECT count(*) n FROM times WHERE ${own('contact_id', 'customer')}`) + allTimers(app).filter((t) => t.contactId === id || (!t.contactId && t.customer.trim() === name)).length,
     measures: n(`SELECT count(*) n FROM measures WHERE ${own('contact_id', 'customer')}`),
   }
 }

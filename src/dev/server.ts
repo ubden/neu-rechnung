@@ -4,6 +4,7 @@ import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createServer as createVite } from 'vite'
+import { ericHost, nodeProc } from '../elster/eric.ts'
 import { toApiError, type Host } from '../service/api.ts'
 import { Companies } from '../service/companies.ts'
 import { checkAuto, watch } from '../service/watch.ts'
@@ -22,10 +23,14 @@ const options = {
   devices: { zvt: [5196], epson: [5194], sumup: 'http://127.0.0.1:5195', lan: false as const },
   // Und für Onlineshops: nur die Nachbauten aus scripts/dev-shops.ts.
   shops: { shopify: 'http://127.0.0.1:5190', amazon: 'http://127.0.0.1:5191' },
+  // Und für den Kontoabruf: die nachgebaute Bank aus scripts/dev-fints.ts.
+  bankUrl: process.env.NR_BANK ?? 'http://127.0.0.1:5199/fints',
+  // Und für ELSTER: nur der Nachbau aus tests/fake-eric.ts. Echte Bibliotheken lädt dieser Server nie.
+  elster: ericHost(nodeProc(join(root, 'tests/fake-eric-worker.ts'))),
   // Kein Schutz, nur für Testwerte. Das fertige Programm nutzt den Schlüsselspeicher des Betriebssystems.
   secrets: { encrypt: async (s: string) => `dev:${Buffer.from(s).toString('base64')}`, decrypt: async (s: string) => Buffer.from(s.slice(4), 'base64').toString() },
 }
-const EXT = { invoice: /\.(xml|pdf|eml)$/i, backup: /\.(nrbackup|db|zip)$/i, template: /\.json$/i, image: /\.(png|jpe?g)$/i, rescue: /\.txt$/i }
+const EXT = { invoice: /\.(xml|pdf|eml)$/i, backup: /\.(nrbackup|db|zip)$/i, template: /\.json$/i, image: /\.(png|jpe?g)$/i, rescue: /\.txt$/i, cert: /\.(pfx|p12)$/i }
 const host: Host = {
   saveFile: async (name, bytes) => { const p = join(out, name); writeFileSync(p, bytes); return p },
   pickSave: async (name) => join(out, name),

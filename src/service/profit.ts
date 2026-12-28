@@ -55,10 +55,12 @@ export function profit(app: App, year: number): Profit {
   const links = app.db.all<{ doc_id: number; ref_id: number; kind: DocKind }>("SELECT doc_id, ref_id, kind FROM doc_links WHERE kind IN ('correction','credit_note')"), origin = new Map(links.filter((x) => x.kind === 'correction').map((x) => [x.doc_id, x.ref_id]))
   const root = (id: number): number => { let r = id; for (let n = 0; n < 100 && origin.has(r); n++) r = origin.get(r)!; return r }
   // Zahlungen einer Rechnung und ihrer Korrekturen gehören zusammen.
-  const groups = new Map<number, Pay[]>()
+  const groups = new Map<number, Pay[]>(), family = new Map<number, Doc[]>()
+  for (const d of docs.values()) { const k = root(d.id), l = family.get(k); if (l) l.push(d); else family.set(k, [d]) }
+  const refunds = new Map<number, number[]>(); links.forEach((x, i) => { if (x.kind === 'credit_note') { const l = refunds.get(x.ref_id); if (l) l.push(i); else refunds.set(x.ref_id, [i]) } })
   for (const p of livePays(app, "doc_id IS NOT NULL AND type = 'payment'")) { const k = root(p.doc_id!), g = groups.get(k); if (g) g.push(p); else groups.set(k, [p]) }
   for (const [k, pays] of groups) {
-    const chain = [...docs.values()].filter((d) => root(d.id) === k).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id), credits = links.filter((x) => x.kind === 'credit_note' && chain.some((c) => c.id === x.ref_id)).flatMap((x) => docs.get(x.doc_id) ?? [])
+    const chain = (family.get(k) ?? []).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id), credits = chain.flatMap((c) => refunds.get(c.id) ?? []).sort((a, b) => a - b).flatMap((i) => docs.get(links[i].doc_id) ?? [])
     if (!chain.length) continue
     // Es gilt der Stand am Tag der Zahlung. So ändert eine spätere Korrektur kein abgeschlossenes Jahr.
     const structure = (day: string): Part[] => {

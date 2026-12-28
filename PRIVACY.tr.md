@@ -6,8 +6,8 @@
 
 ## Kısaca
 
-- **Verileriniz kendi bilgisayarınızda kalır.** Yapımcı Ubden bu verileri almaz ve göremez.
-- Kullanıcı hesabı, kullanım takibi ve reklam yoktur. Veriler satılmaz, kimseye aktarılmaz.
+- **Verileriniz kendi bilgisayarınızda** veya kendi kurduğunuz sunucuda **kalır.** Yapımcı Ubden bu verileri almaz ve göremez.
+- Bizde açılan bir hesap, kullanım takibi ve reklam yoktur. Veriler satılmaz, kimseye aktarılmaz.
 - Program kendiliğinden yalnızca GitHub'a yeni sürüm olup olmadığını sorar. Bunu kapatabilirsiniz. Microsoft Store sürümü oraya sormaz, güncellemelerini Windows getirir.
 - Diğer bütün bağlantılar ancak siz kurarsanız oluşur ve istediğiniz zaman kesilir.
 
@@ -25,7 +25,7 @@ Bulut deposu gibi bir hizmet bağlarsanız o hizmetin koşulları ve gizlilik me
 | Müşteri ve tedarikçiler: ad, adres, ilgili kişi, e-posta, telefon, vergi numaraları, banka bilgisi, notlar | Fatura, teklif ve ihtar yazıp göndermek |
 | Belgeler, ödemeler, ihtarlar, ekler | Muhasebe ve yasal saklama |
 | Gelen faturalar, giderler, fiş fotoğrafları | Kontrol etmek, ödemek, saklamak |
-| Yüklediğiniz hesap özetleri: tarih, tutar, ad, IBAN, açıklama | Ödemeleri faturalarla eşleştirmek |
+| Yüklediğiniz veya bankadan aldığınız hesap hareketleri: tarih, tutar, ad, IBAN, açıklama | Ödemeleri faturalarla eşleştirmek |
 | Online mağaza siparişleri: ad, adres, e-posta, telefon, ürünler, ödeme türü | Faturalarını kesmek |
 | Çalışma süreleri: kişi, tarih, iş, süre | Müşteriye faturalamak |
 | Kasa: fişler, tutarlar, TSE imzaları | Nakit satışlar için yasal kayıt |
@@ -34,6 +34,8 @@ Bulut deposu gibi bir hizmet bağlarsanız o hizmetin koşulları ve gizlilik me
 | Değişiklik kaydı, 0.5.0 sürümünden itibaren firma, müşteri, ürün, şablon ve ayarların her değişiklikten önceki ve sonraki hâliyle. Parolalar burada hiçbir zaman yer almaz. | Değişiklikleri izlenebilir kılmak ve muhasebeye yapılan müdahaleyi belli etmek |
 | Verfahrensdokumentation: sorumlu kişi, erişimi olan diğer kişiler, mali müşavir | İşleyişi vergi dairesine anlatmak |
 | Bağladığınız hizmetlerin parolaları ve anahtarları | O hizmetlerde oturum açmak |
+| Açıksa hesap sorgulama (FinTS): kayıt numarası, banka, giriş adı, hesap listesi. PIN yalnızca günlük alışı açarsanız. | Hareketleri bankadan almak |
+| Açıksa ELSTER’e doğrudan gönderim: Hersteller-ID, ERiC’in yeri, sertifikanız (şifreli), vergi idaresinin bilgilendirmesini kimin ne zaman onayladığı, her beyan ile cevabı, aktarım numarası ve protokolü. PIN’i program saklamaz. | Beyan vermek ve kanıtlamak |
 
 Bu verilerden hangilerinin oluşacağı kullandığınız modüllere bağlıdır.
 
@@ -76,9 +78,11 @@ Yalnızca siz kurar veya başlatırsanız:
 | **SumUp kart cihazı** | Tutar ve rastgele bir kimlik. Kartı cihaz okur ve SumUp ile kendisi konuşur. | Ayarlar → Cihazlar |
 | **Shopify, Gambio, xt:Commerce, modified, osCommerce** | Program açıkken yaklaşık 15 dakikada bir siparişleri alır. Mağazada hiçbir şeyi değiştirmez. xt:Commerce, modified ve osCommerce için sunucunuzda bir dosya durur, bağlantıyı kestikten sonra onu oradan silin. | Ayarlar → Online mağazalar |
 | **Amazon** | Program siparişleri ve iadeleri alır. Bu seçenek açık olduğu sürece faturanızı sipariş ve fatura numarasıyla PDF olarak yükler. | Ayarlar → Online mağazalar |
+| Bankanızla **hesap sorgulama (FinTS)** | Giriş adı, PIN, onayınız, kayıt numarası ve istenen dönem şifreli olarak doğrudan bankanıza gider. Hesap listesi ve hareketler geri gelir. Program ödeme yapmaz. PIN kayıtlıysa günde bir kez, değilse yalnızca siz basınca çalışır. | Ayarlar → Banka ve kasa |
+| Doğrudan gönderirseniz **ELSTER** | Firma, adres ve vergi numaranızla KDV ön beyanınız, Hersteller-ID, imza için sertifikanız ve işletim sisteminizin türü şifreli olarak maliye idaresine gider. Gönderimi vergi idaresinin yazılımı ERiC yapar, yalnızca siz basınca ve PIN’inizle. İdarenin bu verilerle ne yaptığı kendi [bilgilendirme yazısında](https://www.idee.bayern.de/datenschutz/Steuer-Informationsschreiben.pdf) (Almanca) yazar. ERiC’in kendi işleyişi için tuttuğu kaydı program hemen ardından siler. | Ayarlar → Firma |
 | **Cihaz arama** | Düğmeye bastığınızda program kendi ağınızdaki cihazlara sorar. Dışarıya bir şey gitmez. | Yalnızca siz basınca |
 
-Program vergi dairesine, DATEV'e ve bankalara hiçbir şey göndermez. Sizin ileteceğiniz veya yükleyeceğiniz dosyalar oluşturur. ELSTER gibi bağlantılar tarayıcınızda açılır. Desteğe yazarsanız program, içinde yalnızca program sürümü ve işletim sistemi yazan bir e-posta hazırlar. Göndermeden önce onu görürsünüz.
+Program DATEV'e hiçbir şey göndermez; vergi dairesine yalnızca doğrudan gönderimde, bankalara yalnızca hesap sorgulamada bağlanır. Sizin ileteceğiniz veya yükleyeceğiniz dosyalar oluşturur. ELSTER gibi bağlantılar tarayıcınızda açılır. Desteğe yazarsanız program, içinde yalnızca program sürümü ve işletim sistemi yazan bir e-posta hazırlar. Göndermeden önce onu görürsünüz.
 
 ## Saklama ve silme
 
@@ -90,6 +94,20 @@ Program vergi dairesine, DATEV'e ve bankalara hiçbir şey göndermez. Sizin ile
 - Yeni sürüm veritabanını dönüştürürse eski hâli 30 gün `Vor dem Update` klasöründe kalır.
 - Yedek klasöründe son 14 kopya durur. Bulutta en yeni beş yedek, ayrıca 14 gün boyunca günde bir ve on iki ay boyunca ayda bir yedek kalır. Programda sildiğiniz veriler bu süre boyunca yedeklerde bulunur. Bir yedeği geri yüklediğinizde program önceki durumu `backups` klasörüne koyar. Bu kopya siz silene kadar kalır.
 - **Programı kaldırmak verilerinizi silmez.** Her şeyi silmek için programı kaldırdıktan sonra yukarıdaki tabloda geçen `Neu-Rechnung` klasörünü (önceki sürümden Store'a geçtiyseniz ikisini de), yedeklerinizi ve bulut sağlayıcınızdaki dosyaları silin. Önce saklama sürelerini düşünün.
+
+## Kendi sunucunuzda
+
+0.6.0 sürümünden itibaren Neu-Rechnung isteğe bağlı olarak birden çok kişi için sunucu olarak da çalışır ([kılavuz, Almanca](docs/server.md)). Yukarıdakilerin hepsi orada da geçerlidir. Farklar şunlardır:
+
+- **Sunucuyu siz işletirsiniz.** Sunucu bir sağlayıcıdaysa verilerinizi sizin adınıza işler. Bunun için onunla bir veri işleme sözleşmesi (Auftragsverarbeitung) gerekir.
+- **Kullanıcılar:** Ad, giriş adı, rol, dil, son giriş, parolanın özeti ve açıksa ikinci adımın şifrelenmiş anahtarı saklanır. Parolanın kendisi hiçbir yerde durmaz.
+- **Değişiklik kaydı ve belgeler işlemi yapan kişiyi adıyla gösterir.** Kişi işten ayrılsa da bu kalır: Hesap kapatılır, ad ise saklanması zorunlu kayıtların parçasıdır.
+- **Açık oturumlar:** Tarayıcı, sistem ve son çalışma zamanı saklanır. Böylece herkes yabancı bir cihazı fark edip çıkışını yapabilir. Oturum 12 saat işlem olmazsa, “Oturum açık kalsın” seçiliyse 30 gün sonra kapanır.
+- **IP adresleri** yalnızca bellekte, yanlış paroladan sonraki denemeleri yavaşlatmak için kullanılır. Neu-Rechnung erişim listesi yazmaz. Önündeki bir web sunucusu yazabilir.
+- **Çerez:** Yalnızca oturum için tek bir çerez vardır. Tarayıcı ayrıca siz çıkış yapana kadar dili, adınızı ve firma adını hatırlar.
+- **Telefon:** Cihazda program dosyaları durur, faturalar ve müşteri listesi durmaz. Bağlantı yokken veya oturum süresi dolmuşken çekilen fotoğraflar ve girilen süreler, çıkış yapsanız bile gönderilene kadar orada şifresiz bekler. Program çıkışta bunu hatırlatır. Göndermeden önce silebilirsiniz. Cihazı ekran kilidiyle koruyun.
+- **Anahtarlar:** E-posta ve mağaza parolalarını ve günlük hesap sorgulamanın PIN’ini sunucu kendisi şifreler. Anahtar veri klasöründeki `schluessel.txt` dosyasındadır; veritabanında ve yedeklerde bulunmaz.
+- **Bağlantılar:** Sunucu yeni sürüm aramaz. İnternette kendi adı varsa birlikte gelen Caddy web sunucusu bir sertifika alır, örneğin Let’s Encrypt'ten. Her web sitesinde olduğu gibi sunucunun adı herkese açık sertifika listelerinde görünür.
 
 ## Verisi saklanan kişilerin hakları
 

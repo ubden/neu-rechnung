@@ -20,7 +20,8 @@ export function listMeasures(app: App): MeasureSummary[] {
     return { id: r.id, title: r.title, customer: r.customer, date: r.date, source: d.source?.number ?? null, positions: d.positions.length, net: worth(d), state: done.length ? 'billed' : draft ? 'draft' : part.length ? 'partial' : 'open', docId: at?.id ?? null, number: at?.number ?? null }
   })
 }
-export const getMeasure = (app: App, id: number): MeasureDetail => ({ id, data: measureData(app, id), docs: docsOf(app, id) })
+export const getMeasure = (app: App, id: number): MeasureDetail => ({ id, data: measureData(app, id), at: stamp(app, id), docs: docsOf(app, id) })
+const stamp = (app: App, id: number): string => app.db.get<{ at: string }>('SELECT updated_at at FROM measures WHERE id = ?', id)?.at ?? ''
 const row = (d: MeasureData) => [d.title.trim(), d.customer.trim(), d.contactId ?? null, d.date || localToday(), d.source?.id ?? null, JSON.stringify(d), new Date().toISOString()]
 /** Neues Aufmaß, leer oder mit den Positionen eines Auftrags oder Angebots. Gibt es zu dem Beleg schon eins, geht es dort weiter. */
 export function newMeasure(app: App, docId?: number | null): number {
@@ -34,8 +35,10 @@ export function newMeasure(app: App, docId?: number | null): number {
   }
   return app.db.run('INSERT INTO measures (title, customer, contact_id, date, source_id, data, updated_at, created_at) VALUES (?,?,?,?,?,?,?,?)', ...row(d), new Date().toISOString())
 }
-export function saveMeasure(app: App, id: number, d: MeasureData): void {
+/** `at`: der Stand, auf dem die Eingaben beruhen. Hat inzwischen jemand anderes gesichert, wird nichts überschrieben. */
+export function saveMeasure(app: App, id: number, d: MeasureData, at?: string | null): string {
   const old = measureData(app, id), contact = contactOf(app, d.contactId), next = { ...d, customer: contact?.name ?? d.customer, source: old.source }
+  if (at && stamp(app, id) !== at) throw new AppError('draft_changed')
   app.db.tx(() => {
     app.db.run('UPDATE measures SET title=?, customer=?, contact_id=?, date=?, source_id=?, data=?, updated_at=? WHERE id=?', ...row(next), id)
     // Entwürfe ziehen mit, solange dort niemand die Menge von Hand geändert hat.
@@ -47,6 +50,7 @@ export function saveMeasure(app: App, id: number, d: MeasureData): void {
   })
   const rule = d.positions.find((p) => p.rule !== old.positions.find((o) => o.id === p.id)?.rule && old.positions.some((o) => o.id === p.id))?.rule, prefs = app.prefs()
   if (rule && rule !== prefs.work.openings) app.savePrefs({ work: { ...prefs.work, openings: rule } })
+  return stamp(app, id)
 }
 export function deleteMeasure(app: App, id: number): void {
   const kept = app.db.get<{ number: string }>("SELECT d.number FROM doc_work w JOIN documents d ON d.id = w.doc_id WHERE w.measure_id = ? AND d.status = 'final' ORDER BY d.id DESC", id)

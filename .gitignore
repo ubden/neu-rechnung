@@ -4,6 +4,8 @@ build/sef/
 build/xsl/
 build/demo/
 dist-demo/
+dist-server/
+daten/
 release/
 .dev-data/
 *.log

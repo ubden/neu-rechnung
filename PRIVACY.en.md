@@ -6,8 +6,8 @@ As of 28 December 2026, valid for Neu-Rechnung from version 0.3.0. If the versio
 
 ## In short
 
-- **Your data stays on your computer.** Ubden, the publisher, receives none of it and cannot see it.
-- There is no user account, no telemetry, no advertising, and no data is sold or passed on.
+- **Your data stays on your computer** or on the server you set up yourself. Ubden, the publisher, receives none of it and cannot see it.
+- There is no account with us, no telemetry, no advertising, and no data is sold or passed on.
 - On its own, the app only asks GitHub for a new version. You can switch that off. The Microsoft Store version does not ask there, Windows brings its updates.
 - Every other connection exists only once you set it up, and you can disconnect it at any time.
 
@@ -25,7 +25,7 @@ If you connect a service, such as cloud storage, its terms and privacy notice ap
 | Customers and suppliers: name, address, contact person, e-mail, phone, tax numbers, bank details, notes | Writing and sending invoices, quotes and reminders |
 | Documents, payments, reminders, attachments | Bookkeeping and legal retention |
 | Received invoices, expenses, photos of receipts | Checking, paying, keeping |
-| Bank statements you import: date, amount, name, IBAN, purpose | Matching payments to invoices |
+| Bank transactions you import or fetch: date, amount, name, IBAN, purpose | Matching payments to invoices |
 | Online shop orders: name, address, e-mail, phone, items, payment method | Writing the invoices |
 | Working times: person, date, activity, duration | Billing customers |
 | Cash register: receipts, amounts, TSE signatures | Records of cash sales required by law |
@@ -34,6 +34,8 @@ If you connect a service, such as cloud storage, its terms and privacy notice ap
 | Log of changes, from version 0.5.0 with the state of company, customers, products, templates and settings before and after each change. Passwords are never in it. | Making changes traceable and tampering with the books detectable |
 | Procedure documentation: person in charge, other people with access, tax adviser | Describing the process for the tax office |
 | Passwords and keys of the services you connect | Signing in there |
+| Bank connection (FinTS), if switched on: registration number, bank, login name, list of accounts. The PIN only if you switch on the daily fetch. | Fetching transactions from the bank |
+| Direct filing with ELSTER, if switched on: Hersteller-ID, location of ERiC, your certificate (encrypted), who confirmed the tax administration’s notice and when, every return with its reply, transfer ticket and protocol. The app does not store the PIN. | Filing VAT returns and proving it |
 
 Which of this data exists depends on the modules you use.
 
@@ -76,9 +78,11 @@ Only if you set it up or trigger it:
 | **SumUp card terminal** | Amount and a random identifier. The terminal reads the card and talks to SumUp itself. | Settings → Devices |
 | **Shopify, Gambio, xt:Commerce, modified, osCommerce** | The app fetches orders about every 15 minutes while it is open. It changes nothing in the shop. For xt:Commerce, modified and osCommerce this uses a file on your web space, which you delete there after disconnecting. | Settings → Online shops |
 | **Amazon** | The app fetches orders and refunds. It uploads your invoice as a PDF with order and invoice number, as long as this is switched on. | Settings → Online shops |
+| **Bank connection (FinTS)** to your bank | Login name, PIN, your approval, the registration number and the requested period go encrypted straight to your bank. The list of accounts and the transactions come back. The app does not make payments. With a stored PIN it fetches once a day, otherwise only when you click. | Settings → Bank and cash |
+| **ELSTER**, if you file directly | Your advance VAT return with company, address and tax number, the Hersteller-ID, your certificate for signing and the type of your operating system go encrypted to the tax administration. ERiC, the tax administration’s software, does the sending, only when you click and with your PIN. What the tax administration does with the data is in its [information letter](https://www.idee.bayern.de/datenschutz/Steuer-Informationsschreiben.pdf) (German). The app deletes the log that ERiC writes about its work right afterwards. | Settings → Company |
 | **Finding devices** | When you click the button, the app asks the devices in your own network. Nothing goes outside. | Only when you click |
 
-The app sends nothing to the tax office, DATEV or banks. It creates files that you pass on or upload yourself. Links, for example to ELSTER, open in your browser. If you write to support, the app prepares an e-mail that contains only the app version and operating system. You see it before you send it.
+The app sends nothing to DATEV, something to the tax office only when you file directly, and something to banks only for the bank connection. It creates files that you pass on or upload yourself. Links, for example to ELSTER, open in your browser. If you write to support, the app prepares an e-mail that contains only the app version and operating system. You see it before you send it.
 
 ## Keeping and deleting
 
@@ -90,6 +94,20 @@ The app sends nothing to the tax office, DATEV or banks. It creates files that y
 - If a new version converts the database, the old state stays in the folder `Vor dem Update` for 30 days.
 - The backup folder keeps the last 14 copies. The cloud keeps the five newest, plus one per day for 14 days and one per month for twelve months. What you delete in the app remains in the backups for that long. When you restore a backup, the app puts the previous state into the folder `backups`. That copy stays until you delete it.
 - **Uninstalling does not delete your data.** To remove everything, delete the folder `Neu-Rechnung` from the table above afterwards (both, if you moved from the previous version to the Store), along with your backups and the files at your cloud provider. Mind the retention periods first.
+
+## On your own server
+
+From version 0.6.0, Neu-Rechnung can also run as a server for several people ([guide, in German](docs/server.md)). Everything above applies there too, with these differences:
+
+- **You are the operator.** If the server is with a hosting provider, that provider processes your data on your behalf. You need a data processing agreement with them.
+- **Users:** the server stores name, login name, role, language, last sign-in, a hash of the password and, if switched on, the encrypted key for the second step. The password itself is not stored anywhere.
+- **The log and the documents name the person** who did something. This remains when someone leaves: the account is locked, and the name is part of records that must be kept.
+- **Signed-in devices:** browser, system and time of last activity, so that everyone can spot and sign out unknown devices. A sign-in ends after 12 hours without activity, with “Stay signed in” after 30 days.
+- **IP addresses** are used only in memory, to slow down further attempts after wrong passwords. Neu-Rechnung does not write an access log. A web server in front of it may do so.
+- **Cookies:** a single one, for the sign-in. The browser also remembers the language, your name and the name of the company until you sign out.
+- **Phone:** the device holds the program files, but no invoices and no customer list. Photos and times recorded without a connection or after your sign-in has expired wait there unencrypted until they are sent, even after you sign out. The app points this out when you sign out. You can delete them before that. Protect the device with a screen lock.
+- **Keys:** the server encrypts the passwords for e-mail and shops and the PIN for the daily bank fetch itself. The key is in the file `schluessel.txt` in the data folder, not in the database and not in the backups.
+- **Connections:** the server does not look for new versions. With its own name on the internet, the included web server Caddy fetches a certificate, for example from Let’s Encrypt. As with any website, the name of the server then appears in public certificate logs.
 
 ## Rights of the people concerned
 

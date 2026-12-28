@@ -19,7 +19,7 @@ const q4 = (b: Big): string => plain(b.round(4))
 // ---- Bestand ----
 /** Bestand je Artikel, auf Wunsch zu einem früheren Tag. Gerechnet wird in Zehntausendsteln, damit nichts gerundet wird. */
 export function onHand(app: App, until?: string): Map<number, string> {
-  return new Map(app.db.all<{ id: number; n: number }>('SELECT product_id id, sum(CAST(round(qty * 10000) AS INTEGER)) n FROM stock_moves WHERE date <= ? GROUP BY product_id', until ?? '9999-12-31').map((r) => [r.id, plain(dec(r.n).div(10000))]))
+  return new Map(app.db.all<{ id: number; n: number }>('SELECT product_id id, sum(CAST(round(CAST(qty AS NUMERIC) * 10000) AS INTEGER)) n FROM stock_moves WHERE date <= ? GROUP BY product_id', until ?? '9999-12-31').map((r) => [r.id, plain(dec(r.n).div(10000))]))
 }
 const low = (p: Product, q: string) => dec(q).lte(dec(p.minStock))
 export const tracked = (app: App): Product[] => app.listProducts().filter((p) => p.stock)

@@ -2,13 +2,15 @@ import { cleanCode } from './barcode.ts'
 import { dec, m2, plain } from './calc.ts'
 import type { ContentUnit, Goods } from './goods.ts'
 import type { TaxCase } from './types.ts'
+import { clean } from './clean.ts'
 import { UNITS } from './units.ts'
 
 /** Excel speichert je nach Einstellung UTF-8, UTF-16 oder Windows-1252. */
 export function decodeText(b: Uint8Array): string {
-  if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder('utf-16le').decode(b)
-  if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder('utf-16be').decode(b)
-  try { return new TextDecoder('utf-8', { fatal: true }).decode(b) } catch { return new TextDecoder('windows-1252').decode(b) }
+  const as = (label: string, fatal = false) => clean(new TextDecoder(label, { fatal }).decode(b))
+  if (b[0] === 0xff && b[1] === 0xfe) return as('utf-16le')
+  if (b[0] === 0xfe && b[1] === 0xff) return as('utf-16be')
+  try { return as('utf-8', true) } catch { return as('windows-1252') }
 }
 const SEPS = [';', ',', '\t', '|']
 export function scan(text: string, sep: string, max = Infinity): string[][] {

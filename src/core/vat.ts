@@ -147,9 +147,11 @@ export function vatFigures(sums: ReadonlyMap<string, Big>, deduct: boolean): Vat
 // ---- Datei für Mein ELSTER ----
 /** Erstes Jahr, dessen Dateiformat wir kennen */
 export const XML_FROM = 2026
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+/** Letztes Jahr, dessen Felder und Zeilen mit dem Schema der Steuerverwaltung verglichen sind. 2027 gleicht 2026. */
+export const XML_KNOWN = 2027
+export const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 /** Zeichen, die ISO 8859-15 nicht kennt, werden zum Grundbuchstaben. */
-const latin9 = (s: string) => [...s.normalize('NFC')].map((c) => (c.codePointAt(0)! < 256 || '€ŠšŽžŒœŸ'.includes(c) ? c : fold(c).slice(0, 1) || '?')).join('')
+export const latin9 = (s: string): string => [...s.normalize('NFC')].map((c) => (c.codePointAt(0)! < 256 || '€ŠšŽžŒœŸ'.includes(c) ? c : fold(c).slice(0, 1) || '?')).join('')
 const LATIN9: Record<string, number> = { '€': 0xa4, Š: 0xa6, š: 0xa8, Ž: 0xb4, ž: 0xb8, Œ: 0xbc, œ: 0xbd, Ÿ: 0xbe }
 /** Nur `Steuerfall` übernimmt Mein ELSTER. Name und Anschrift kommen dort aus dem Benutzerkonto. */
 export function vatXml(x: { period: string; taxNo: string; name: string; made: string; kz: Record<string, string>; corrected: boolean }): Uint8Array {

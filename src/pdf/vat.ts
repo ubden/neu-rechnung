@@ -33,7 +33,7 @@ export async function vatPdf(r: VatReport, rule: VatRule, c: Company, fontsDir: 
       s.head(null); s.y += 10
     }
     for (const n of [
-      'Dieses Blatt ist keine Abgabe. Die Voranmeldung wird in Mein ELSTER gesendet.',
+      'Dieses Blatt ist keine Abgabe. Die Voranmeldung geht elektronisch über ELSTER an das Finanzamt.',
       ...(r.hints.margin === '0.00' ? [] : [`Umsätze mit Differenzbesteuerung oder Reiseleistungen über ${eur(r.hints.margin)} sind nicht enthalten. Ihre Steuer wird nur aus der Marge berechnet.`]),
       ...(r.hints.noFile.count ? [`Zu ${r.hints.noFile.count} Ausgaben mit Vorsteuer fehlt der Beleg.`] : []),
     ]) { s.need(26); s.y += s.text(n, L, { size: 8, color: GREY }) + 3 }

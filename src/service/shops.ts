@@ -8,6 +8,7 @@ import type { DocData } from '../core/types.ts'
 import { Amazon, type AmazonAccess, type AmazonRefund } from '../shops/amazon.ts'
 import { readAmazonFile } from '../shops/amazonfile.ts'
 import { gambioUrl, guessPay, mergeStatuses, readRough, shopUrl, STATUS_ROLES, type Rough, type ShopPay, type ShopStatus } from '../shops/classic.ts'
+import { cleanAll } from '../core/clean.ts'
 import { Connector, type ConnectorAccess } from '../shops/connector.ts'
 import { connectorFile } from '../shops/connectorfile.ts'
 import { Gambio, type GambioAccess } from '../shops/gambio.ts'
@@ -143,7 +144,8 @@ function current(app: App, id: number): number {
   for (let n = 0, at = id; ; n++) { const x = n < 50 ? app.db.get<{ id: number }>("SELECT l.doc_id id FROM doc_links l JOIN documents d ON d.id = l.doc_id WHERE l.ref_id = ? AND l.kind = 'correction' AND d.status = 'final'", at) : undefined; if (!x) return at; at = x.id }
 }
 /** Fügt eine Bestellung ein oder bringt sie auf den neuen Stand. Nur in einer Transaktion aufrufen. */
-function take(app: App, o: ShopOrder, src: 'api' | 'file'): boolean {
+function take(app: App, order: ShopOrder, src: 'api' | 'file'): boolean {
+  const o = cleanAll(order)
   const old = app.db.get<Raw & Record<string, never>>('SELECT * FROM shop_orders WHERE shop = ? AND ref = ?', o.shop, o.ref), at = now(), { refunds } = o
   let id = old?.id
   if (!old) id = app.db.run('INSERT INTO shop_orders (shop, ref, number, date, gross, state, data, updated_at) VALUES (?,?,?,?,?,?,?,?)', o.shop, o.ref, o.number, o.date, o.gross, stateOf(o), JSON.stringify({ ...o, refunds: [], src, worth: worthOf(o) } satisfies Held), at)

@@ -239,7 +239,7 @@ function suggestions(app: App, txs: Tx[], pays: Map<number, Pay[]>): Map<number,
 }
 
 /** Zahl der Umsätze, die noch nicht vollständig zugeordnet sind */
-export const bankOpen = (app: App, year?: number, span?: { from: string; to: string }): number => app.db.get<{ n: number }>('SELECT count(*) n FROM bank_tx t WHERE CAST(round(t.amount * 100) AS INTEGER) <> (SELECT coalesce(sum(CAST(round(p.bank_amount * 100) AS INTEGER)), 0) FROM payments p WHERE p.bank_tx = t.id AND p.voided = 0) AND t.date BETWEEN ? AND ?', span?.from ?? (year === undefined ? '' : `${year}-01-01`), span?.to ?? (year === undefined ? '9999' : `${year}-12-31`))!.n
+export const bankOpen = (app: App, year?: number, span?: { from: string; to: string }): number => app.db.get<{ n: number }>('SELECT count(*) n FROM bank_tx t WHERE CAST(round(CAST(t.amount AS NUMERIC) * 100) AS INTEGER) <> (SELECT coalesce(sum(CAST(round(CAST(p.bank_amount AS NUMERIC) * 100) AS INTEGER)), 0) FROM payments p WHERE p.bank_tx = t.id AND p.voided = 0) AND t.date BETWEEN ? AND ?', span?.from ?? (year === undefined ? '' : `${year}-01-01`), span?.to ?? (year === undefined ? '9999' : `${year}-12-31`))!.n
 export function bankState(app: App): BankState {
   const txs = app.db.all<Tx>('SELECT * FROM bank_tx ORDER BY date DESC, id DESC'), pays = assigned(app), sug = suggestions(app, txs, pays)
   const docs = new Map(app.db.all<{ id: number; number: string; partner: string }>("SELECT id, number, partner FROM documents WHERE status = 'final'").map((d) => [d.id, d])), entries = new Map(app.db.all<{ id: number; supplier: string; number: string; category: CategoryId }>('SELECT id, supplier, number, category FROM entries').map((e) => [e.id, e]))
@@ -252,7 +252,7 @@ export function bankState(app: App): BankState {
       items: mine.map((p) => { const d = p.doc_id === null ? undefined : docs.get(p.doc_id), e = p.entry_id === null ? undefined : entries.get(p.entry_id); return { docId: d?.id, entryId: e?.id, number: d?.number ?? e?.number ?? '', party: d?.partner ?? e?.supplier ?? '', category: e?.category, amount: p.bank_amount!, type: p.type, paid: p.amount, noFile: !!e && !category(e.category).free && !files.has(e.id) } }),
     }
   })
-  const stand = new Map(app.db.all<{ account: string; date: string; amount: string }>('SELECT account, date, amount FROM bank_balances ORDER BY date, rowid').map((b) => [b.account, { date: b.date, amount: b.amount }]))
+  const stand = new Map(app.db.all<{ account: string; date: string; amount: string }>('SELECT account, date, amount FROM bank_balances ORDER BY date, import_id').map((b) => [b.account, { date: b.date, amount: b.amount }]))
   const cards = list.map((a) => { const key = accountKey(a), mine = rows.filter((r) => r.account === key); return { ...a, key, main: a.id === main, balance: stand.get(key) ?? null, open: mine.filter((r) => r.rest !== '0.00').length, count: mine.length, last: mine[0]?.date ?? null } })
   return { rows, open: rows.filter((r) => r.rest !== '0.00').length, sure: rows.filter((r) => r.suggestion?.level === 'sure').length, accounts: cards.filter((a) => !a.off || a.count), imports: app.db.all('SELECT i.id, i.name, i.created_at at, count(t.id) count, min(t.date) "from", max(t.date) "to" FROM bank_imports i JOIN bank_tx t ON t.import_id = i.id GROUP BY i.id ORDER BY i.id DESC') }
 }

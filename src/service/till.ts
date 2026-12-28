@@ -117,7 +117,7 @@ async function catchUp(app: App): Promise<void> {
     })
   }
   if (active(app).provider !== 'epson' || loose.get(app) === false) return
-  const t = (await client(app)), list = await ask(app, () => t.started!()), known = new Set(all<{ tx: number | null }>(app, "SELECT json_extract(data, '$.tx') tx FROM till_open").map((x) => x.tx)), left = list.filter((n) => !known.has(n))
+  const t = (await client(app)), list = await ask(app, () => t.started!()), known = new Set(all<{ tx: number | null }>(app, "SELECT CAST(json_extract(data, '$.tx') AS INTEGER) tx FROM till_open").map((x) => x.tx)), left = list.filter((n) => !known.has(n))
   loose.set(app, false)
   // Begonnen, aber die Antwort ging verloren: Auch ein solcher Vorgang braucht ein Ende und einen Beleg über den Abbruch.
   if (left.length) await open(app)

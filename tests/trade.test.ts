@@ -18,7 +18,7 @@ import { bestSellers, saleCancel, saleDay, saleDoc, saleLines, salePaid, saleRet
 import { arrivals, arrivedOn, bookArrival, bookStock, countStock, onHand, stockExport, stockMoves, stockState, trackStock, undoMove } from '../src/service/stock.ts'
 import type { Product } from '../src/service/types.ts'
 import { company, doc, line, newValidator, partner } from './helpers.ts'
-import { newApp, unzip } from './service-helpers.ts'
+import { newApp, unzip, tamper } from './service-helpers.ts'
 
 type A = ReturnType<typeof newApp>
 const today = localToday()
@@ -112,7 +112,7 @@ describe('Artikel', () => {
   })
   it('nennt den niedrigsten Preis der 30 Tage vor der Senkung', () => {
     const app = newApp(), p = goods(app, { gross: '9.99' }), at = (days: number, min = 0) => new Date(Date.now() - days * 86_400_000 + min * 60_000).toISOString()
-    const set = (rows: [string, string][]) => { const q = app.saveProduct({ name: `P${rows.length}${rows[0][0]}`, unit: 'C62', price: '1', taxCase: 'S19', gross: rows.at(-1)![0] }); app.db.raw.exec('DROP TRIGGER IF EXISTS product_prices_locked_d'); app.db.run('DELETE FROM product_prices WHERE product_id = ?', q.id); for (const [price, t] of rows) app.db.run('INSERT INTO product_prices (product_id, price, at) VALUES (?,?,?)', q.id, price, t); return lowestBefore(app, q) }
+    const set = (rows: [string, string][]) => { const q = app.saveProduct({ name: `P${rows.length}${rows[0][0]}`, unit: 'C62', price: '1', taxCase: 'S19', gross: rows.at(-1)![0] }); tamper(app, 'DROP TRIGGER IF EXISTS product_prices_locked_d'); app.db.run('DELETE FROM product_prices WHERE product_id = ?', q.id); for (const [price, t] of rows) app.db.run('INSERT INTO product_prices (product_id, price, at) VALUES (?,?,?)', q.id, price, t); return lowestBefore(app, q) }
     expect(lowestBefore(app, p)).toBeNull()
     expect(set([['9.99', at(90)], ['7.99', at(1)]])).toBe('9.99')
     expect(set([['8.49', at(90)], ['9.99', at(20)], ['7.99', at(1)]])).toBe('8.49')

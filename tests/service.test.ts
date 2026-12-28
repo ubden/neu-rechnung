@@ -15,7 +15,7 @@ import { formatNumber, sequenceKey, validFormat } from '../src/service/numbering
 import { nextDate, runRecurring, saveRecurring } from '../src/service/recurring.ts'
 import { checkBatch } from './datev-rules.ts'
 import { doc, forCase, kindSamples, line, partner } from './helpers.ts'
-import { newApp, tempDir, unzip } from './service-helpers.ts'
+import { newApp, tempDir, unzip, tamper } from './service-helpers.ts'
 
 const code = async (f: () => unknown): Promise<string> => { try { await f(); return 'ok' } catch (e) { return e instanceof AppError ? e.code : (e as Error).message } }
 const mk = async (app: ReturnType<typeof newApp>, o = {}) => app.finalize(app.saveDraft(doc({ eformat: 'xrechnung-cii', ...o })))
@@ -56,10 +56,10 @@ describe('Unveränderbarkeit', () => {
   })
   it('erkennt Manipulation, selbst wenn jemand die Sperren entfernt', async () => {
     const app = newApp(), id = await mk(app)
-    app.db.raw.exec('DROP TRIGGER documents_locked_u')
+    tamper(app, 'DROP TRIGGER documents_locked_u')
     app.db.raw.exec(`UPDATE documents SET gross = '1.00' WHERE id = ${id}`)
     expect(app.db.verify().problems).toEqual(['document:RE-2027-0001'])
-    app.db.raw.exec('DROP TRIGGER audit_locked_d'); app.db.raw.exec('DELETE FROM audit WHERE id = 1')
+    tamper(app, 'DROP TRIGGER audit_locked_d'); app.db.raw.exec('DELETE FROM audit WHERE id = 1')
     expect(app.db.verify().problems.some((p) => p.startsWith('audit:'))).toBe(true)
   })
   it('behält das PDF, wenn sich Vorlage oder Firma später ändern', async () => {

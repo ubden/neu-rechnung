@@ -5,6 +5,7 @@ import { localToday } from '../../core/calc.ts'
 import { LEGAL } from '../../core/legal-rules.ts'
 import { api } from '../api.ts'
 import { Area, Button, cx, Field, fmtDate, Modal, Segmented, Select, Text, useBusy, useLoad, useToast } from '../ui.tsx'
+import { useMay } from '../may.ts'
 import { useT, type Key } from '../i18n/index.ts'
 import type { Go } from '../app.tsx'
 import { PdfView } from '../pdf.tsx'
@@ -16,7 +17,7 @@ type Dialog = 'month' | 'procedure' | null
 
 /** Vier Zeilen, die bei einer Prüfung zählen, jede mit einem Knopf */
 export function RecordsSection({ state, go }: { state: AppState; go: Go }) {
-  const { t, locale } = useT(), toast = useToast(), { busy, run } = useBusy(), { data: r } = useLoad(() => api.records()), [open, setOpen] = useState<Dialog>(null), box = useRef<HTMLElement>(null)
+  const { t, locale } = useT(), may = useMay(), toast = useToast(), { busy, run } = useBusy(), { data: r } = useLoad(() => api.records()), [open, setOpen] = useState<Dialog>(null), box = useRef<HTMLElement>(null)
   useEffect(() => { if (r && state.guard) box.current?.scrollIntoView({ block: 'center' }) }, [!!r])
   if (!r) return null
   const now = localToday(), y = Number(now.slice(0, 4)), name = (m: string) => periodName(t, locale, m), c = r.check, b = r.backup, p = r.procedure, last = p.versions[0], best = [b.last, b.cloud?.last].filter((x): x is string => !!x).sort().at(-1)
@@ -28,9 +29,9 @@ export function RecordsSection({ state, go }: { state: AppState; go: Go }) {
       <span className="actions">{state.guard.kind === 'older' && <button type="button" className="link" onClick={() => go({ page: 'settings', tab: 'backup' })}>{t('bk_restore')}</button>}<button type="button" className="link" onClick={() => void run(() => api.guardOk(state.guard!.kind as 'older' | 'clock'))}>{t(state.guard.kind === 'older' ? 'gd_meant' : 'gd_right')}</button></span></span></div>}
     <div className="duty">
       {row(ShieldCheck, 'rc_check', !c ? t('rc_check_never') : c.ok ? t('rc_check_ok', { d: day(c.at), n: c.documents }) : t('rc_check_bad', { d: day(c.at), p: c.problems.slice(0, 6).join(', ') }), !c ? '' : c.ok ? 'good' : 'bad', <Button small busy={busy} onClick={() => void run(async () => { const x = await api.verify(); if (x.ok) toast.ok(t('rc_check_ok', { d: day(x.at), n: x.documents })) })}>{t('rc_check_go')}</Button>)}
-      {row(HardDriveDownload, 'rc_backup', !best ? t('bk_never') : t(daily ? 'rc_backup_daily' : 'rc_backup_hand', { d: day(best) }), daily && fresh ? 'good' : 'warn', <Button small onClick={() => go({ page: 'settings', tab: 'backup' })}>{t(daily ? 'cl_n_go' : 'rc_setup')}</Button>)}
-      {row(FileText, 'rc_proc', !last ? t('rc_proc_none') : p.changed.length ? t('rc_proc_old', { n: last.id, x: p.changed.map((a) => t(`rc_a_${a}`)).join(', ') }) : t('rc_proc_ok', { n: last.id, d: day(last.at) }), !last || p.changed.length ? 'warn' : 'good', <Button small onClick={() => setOpen('procedure')}>{t(!last ? 'rc_make' : p.changed.length ? 'rc_new' : 'cl_n_go')}</Button>)}
-      {row(CalendarCheck, 'rc_months', r.open.length ? (r.open.length > 2 ? t('rc_months_since', { m: name(r.open[0]), n: r.open.length }) : t('rc_months_open', { x: r.open.map(name).join(', ') })) : r.closed ? t('rc_months_done', { m: name(r.closed) }) : t('rc_months_none'), due.length ? 'warn' : r.open.length || !r.closed ? '' : 'good', r.open.length > 0 && <Button small onClick={() => setOpen('month')}>{t('rc_close')}</Button>)}
+      {row(HardDriveDownload, 'rc_backup', !best ? t('bk_never') : t(daily ? 'rc_backup_daily' : 'rc_backup_hand', { d: day(best) }), daily && fresh ? 'good' : 'warn', <Button call="backup" small onClick={() => go({ page: 'settings', tab: 'backup' })}>{t(daily ? 'cl_n_go' : 'rc_setup')}</Button>)}
+      {row(FileText, 'rc_proc', !last ? t('rc_proc_none') : p.changed.length ? t('rc_proc_old', { n: last.id, x: p.changed.map((a) => t(`rc_a_${a}`)).join(', ') }) : t('rc_proc_ok', { n: last.id, d: day(last.at) }), !last || p.changed.length ? 'warn' : 'good', (last || may('procedureSave')) && <Button small onClick={() => setOpen('procedure')}>{t(!last ? 'rc_make' : p.changed.length ? 'rc_new' : 'cl_n_go')}</Button>)}
+      {row(CalendarCheck, 'rc_months', r.open.length ? (r.open.length > 2 ? t('rc_months_since', { m: name(r.open[0]), n: r.open.length }) : t('rc_months_open', { x: r.open.map(name).join(', ') })) : r.closed ? t('rc_months_done', { m: name(r.closed) }) : t('rc_months_none'), due.length ? 'warn' : r.open.length || !r.closed ? '' : 'good', r.open.length > 0 && <Button call="monthClose" small onClick={() => setOpen('month')}>{t('rc_close')}</Button>)}
     </div>
     <p className="muted">{t('rc_keep', { y, a: y + LEGAL.retentionYears, b: y + LEGAL.bookYears })}</p>
     {open === 'month' && <MonthDialog months={r.open} first={due.at(-1)} go={go} onClose={() => setOpen(null)} />}
@@ -56,7 +57,7 @@ function ProcedureDialog({ p, onClose }: { p: ProcedureState; onClose: () => voi
   const { data: old } = useLoad(() => (last && !edit ? api.procedureBytes(last.id) : Promise.resolve(undefined)), [last?.id, edit])
   const save = (id: number) => void run(async () => { const f = await api.procedureFile(id); if (f) toast.ok(t('file_saved', { p: f })) })
   if (show) return <Modal wide title={`${t('rc_proc')}, ${t('pd_preview')}`} onClose={() => setShow(undefined)} footer={<Button onClick={() => setShow(undefined)}>{t('back')}</Button>}><PdfView bytes={show} className="pdf" /></Modal>
-  if (!edit && last) return <Modal wide title={`${t('rc_proc')}, ${t('rc_proc_ok', { n: last.id, d: day(last.at) })}`} onClose={onClose} footer={<><Button icon={FileDown} busy={busy} onClick={() => save(last.id)}>{t('pf_pdf')}</Button><Button kind="primary" onClick={() => setEdit(true)}>{t('rc_new')}</Button></>}>
+  if (!edit && last) return <Modal wide title={`${t('rc_proc')}, ${t('rc_proc_ok', { n: last.id, d: day(last.at) })}`} onClose={onClose} footer={<><Button icon={FileDown} busy={busy} onClick={() => save(last.id)}>{t('pf_pdf')}</Button><Button call="procedureSave" kind="primary" onClick={() => setEdit(true)}>{t('rc_new')}</Button></>}>
     <PdfView bytes={old} className="pdf" />
     {p.versions.length > 1 && <div><b>{t('pd_versions')}</b><ul className="hints">{p.versions.slice(1).map((v) => <li key={v.id}><button type="button" className="link" onClick={() => save(v.id)}>{t('rc_proc_ok', { n: v.id, d: day(v.at) })}</button></li>)}</ul></div>}
   </Modal>
@@ -67,8 +68,8 @@ function ProcedureDialog({ p, onClose }: { p: ProcedureState; onClose: () => voi
       <Field label={t('pd_resp')}>{(id) => <Text id={id} value={a.responsible} onChange={(responsible) => u({ responsible })} />}</Field>
       <Field label={t('pd_advisor')} optional>{(id) => <Text id={id} value={a.advisor} onChange={(advisor) => u({ advisor })} />}</Field>
     </div>
-    <Field label={t('pd_access')} optional>{(id) => <Text id={id} value={a.access} onChange={(access) => u({ access })} />}</Field>
-    <Field label={t('pd_guard')}>{() => <div className="checks">{guard('password')}{guard('disk')}</div>}</Field>
+    {!p.server && <Field label={t('pd_access')} optional>{(id) => <Text id={id} value={a.access} onChange={(access) => u({ access })} />}</Field>}
+    <Field label={t('pd_guard')}>{() => <div className="checks">{!p.server && guard('password')}{guard('disk')}</div>}</Field>
     <Field label={t('pd_rhythm')}>{() => <Segmented<ProcedureAnswers['rhythm']> label={t('pd_rhythm')} value={a.rhythm} onChange={(rhythm) => u({ rhythm })} options={[{ value: 'day', label: t('pd_day') }, { value: 'week', label: t('pd_week') }]} />}</Field>
     <Field label={t('pd_paper')} hint={a.paper === 'scan' ? t('pd_scan_h') : undefined}>{(id) => <Select<ProcedureAnswers['paper']> id={id} value={a.paper} onChange={(paper) => u({ paper })} options={(['keep', 'scan', 'none'] as const).map((v) => ({ value: v, label: t(`pd_p_${v}`) }))} />}</Field>
     <Field label={t('pd_copy')} hint={p.cloud ? t('pd_copy_cloud') : undefined} optional>{(id) => <Text id={id} value={a.copy} placeholder={t('pd_copy_ph')} onChange={(copy) => u({ copy })} />}</Field>

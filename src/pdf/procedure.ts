@@ -3,7 +3,7 @@ import type { ProcedureDoc } from '../service/procedure.ts'
 import type { ProcedureArea } from '../service/types.ts'
 import { GREY, L, R, sheet, type Col } from './sheet.ts'
 
-const AREA: Record<ProcedureArea, string> = { company: 'Firmendaten', place: 'Rechner oder Ordner', modules: 'Teile des Programms', numbers: 'Rechnungsnummern', accounts: 'Konten', mail: 'E-Mail', backup: 'Sicherung', vat: 'Umsatzsteuer', datev: 'DATEV', till: 'Kasse', shops: 'Onlineshops', oss: 'One-Stop-Shop' }
+const AREA: Record<ProcedureArea, string> = { company: 'Firmendaten', place: 'Rechner oder Ordner', people: 'Benutzer und Rollen', modules: 'Teile des Programms', numbers: 'Rechnungsnummern', accounts: 'Konten', mail: 'E-Mail', backup: 'Sicherung', vat: 'Umsatzsteuer', datev: 'DATEV', till: 'Kasse', shops: 'Onlineshops', oss: 'One-Stop-Shop', fetch: 'Abruf bei der Bank', elster: 'Direktes Senden an ELSTER' }
 /** Verfahrensdokumentation mit Deckangaben, Abschnitten und Liste der Fassungen */
 export async function procedurePdf(d: ProcedureDoc, fontsDir: string): Promise<Uint8Array> {
   const c = d.facts.company, day = fmtDate(d.at.slice(0, 10)), title = 'Verfahrensdokumentation'

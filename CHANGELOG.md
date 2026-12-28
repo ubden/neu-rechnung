@@ -1,5 +1,83 @@
 # Änderungen / Yenilikler / Changes
 
+## 0.8.0 (in Arbeit)
+
+**Deutsch**
+
+- **Direkt an ELSTER senden (Beta):** Voranmeldung, Berichtigung, Dauerfristverlängerung und Sondervorauszahlung gehen auf Wunsch aus dem Programm an das Finanzamt. ERiC, die Software der Steuerverwaltung, prüft vorher und zeigt die Vorschau. Gesendet wird mit Ihrem Zertifikat und Ihrer PIN.
+- **So schalten Sie es ein:** Einstellungen → Firma. Sie brauchen einen eigenen Entwicklerzugang bei ELSTER und laden ERiC selbst. Der Zugang ist für Hersteller von Software gedacht, ein Antrag kann abgelehnt werden. Die Datei für Mein ELSTER geht weiterhin und bleibt der empfohlene Weg.
+- **Nichts geht doppelt hinaus:** Bricht die Verbindung beim Senden ab, sendet das Programm nicht von selbst noch einmal, sondern fragt Sie, ob die Meldung ankam. Transferticket und Protokoll bleiben unveränderbar gespeichert.
+- **Noch nicht mit dem echten ELSTER erprobt.** Mit „Nur testen“ prüft ELSTER die Daten und verwirft sie danach.
+
+**Türkçe**
+
+- **ELSTER’e doğrudan gönderim (beta):** Ön beyan, düzeltme, sürekli ek süre ve özel ön ödeme isterseniz programın içinden vergi dairesine gider. Vergi idaresinin yazılımı ERiC önce denetler ve önizlemeyi gösterir. Gönderim sertifikanız ve PIN’inizle yapılır.
+- **Açmak için:** Ayarlar → Firma. ELSTER’de kendi geliştirici erişiminiz gerekir, ERiC’i de kendiniz indirirsiniz. Bu erişim yazılım üreticileri içindir, başvuru reddedilebilir. Mein ELSTER’e dosya yüklemek eskisi gibi çalışır ve önerilen yoldur.
+- **Hiçbir beyan iki kez gitmez:** Gönderim sırasında bağlantı koparsa program kendiliğinden yeniden göndermez, beyanın ulaşıp ulaşmadığını size sorar. Aktarım numarası ve protokol değiştirilemez biçimde saklanır.
+- **Gerçek ELSTER ile henüz denenmedi.** “Yalnızca dene” açıkken ELSTER verileri denetler ve sonra atar.
+
+**English**
+
+- **Filing directly with ELSTER (beta):** VAT returns, corrections, the permanent extension and the special prepayment can go to the tax office from within the app. ERiC, the tax administration’s software, checks first and shows a preview. You send with your certificate and PIN.
+- **Switching it on:** Settings → Company. You need your own developer access at ELSTER and download ERiC yourself. The access is meant for software makers, and an application may be declined. The file for Mein ELSTER still works and remains the recommended way.
+- **Nothing goes out twice:** if the connection breaks while sending, the app does not send again by itself but asks you whether the return arrived. Transfer ticket and protocol are kept unchangeably.
+- **Not tried with the real ELSTER yet.** With “Test only”, ELSTER checks the data and then discards it.
+
+## 0.7.0 (in Arbeit)
+
+**Deutsch**
+
+- **Kontoabruf (FinTS, Beta):** Umsätze kommen auf Wunsch direkt von der Bank, auf Knopfdruck oder einmal am Tag. Freigegeben wird in der Banking-App, per photoTAN oder chipTAN. Das Programm liest nur, überweisen kann es nicht.
+- **So schalten Sie ihn ein:** Einstellungen → Bank und Kasse. Sie brauchen eine eigene, kostenlose Registrierungsnummer der Deutschen Kreditwirtschaft. Das Programm zeigt die Schritte und liefert den Text für den Antrag. Ohne Nummer ändert sich nichts.
+- **Die PIN speichert das Programm nur,** wenn Sie den täglichen Abruf einschalten. Eine falsche PIN schickt es nie ein zweites Mal, damit Ihr Zugang nicht gesperrt wird.
+- **Noch nicht mit einer echten Bank erprobt.** Kontoauszüge als Datei gehen weiterhin.
+
+**Türkçe**
+
+- **Hesap sorgulama (FinTS, beta):** Hareketler isterseniz doğrudan bankadan gelir, tek düğmeyle veya günde bir kez. Onay banka uygulamasında, photoTAN veya chipTAN ile verilir. Program yalnızca okur, para gönderemez.
+- **Açmak için:** Ayarlar → Banka ve kasa. Alman bankalar birliğinden kendi adınıza ücretsiz bir kayıt numarası gerekir. Program adımları gösterir ve başvuru metnini hazır verir. Numara yoksa hiçbir şey değişmez.
+- **PIN yalnızca** günlük alışı açarsanız saklanır. Erişiminiz kilitlenmesin diye program yanlış PIN’i ikinci kez göndermez.
+- **Gerçek bir bankayla henüz denenmedi.** Dosyadan hesap özeti almak eskisi gibi çalışır.
+
+**English**
+
+- **Bank connection (FinTS, beta):** transactions can come straight from your German bank, at the push of a button or once a day. You approve in the banking app or with photoTAN or chipTAN. The app only reads and cannot transfer money.
+- **Switching it on:** Settings → Bank and cash. You need your own free registration number from the German banking industry committee. The app shows the steps and provides the text for the application. Without a number nothing changes.
+- **The PIN is stored only** if you switch on the daily fetch. The app never sends a wrong PIN a second time, so your access is not locked.
+- **Not tried with a real bank yet.** Statement files still work.
+
+## 0.6.0 (in Arbeit)
+
+**Deutsch**
+
+- **Neu-Rechnung als Server:** Mit Docker und PostgreSQL läuft das Programm auf Wunsch auf einem eigenen Server, und alle arbeiten im Browser. Eine Datei und ein Befehl genügen, Passwörter und Zertifikat entstehen von selbst. Die [Anleitung](docs/server.md) führt durch alles. Für eine Person an einem Rechner ändert sich nichts.
+- **Benutzer und Rollen** auf dem Server: Inhaber, Buchhaltung, Büro, Mitarbeit, Steuerberatung und Betriebsprüfung, dazu eigene Rollen. Wer nicht festschreiben darf, legt Entwürfe zur Freigabe vor. Das Protokoll nennt zu jedem Vorgang die Person.
+- **Zu zweit am selben Entwurf:** Hat inzwischen jemand anderes gespeichert, geht nichts verloren. Sie laden den neuen Stand oder behalten Ihren als Kopie.
+- **Fürs Handy:** Vom Server aus lässt sich Neu-Rechnung auf dem Startbildschirm ablegen. Belege fotografieren und Zeiten erfassen geht auch ohne Verbindung, gesendet wird später von selbst.
+- **Umziehen** mit einer Datei, vom Rechner auf den Server und zurück. Am alten Ort ist danach alles gesperrt, damit keine Rechnungsnummer doppelt entsteht.
+- **Verfahrensdokumentation:** beschreibt auf dem Server auch Benutzer, Rollen und Datenbank.
+- **Kleine Fenster:** Rechnungsliste, Positionen und Fußleiste passen jetzt auch auf schmale Bildschirme.
+
+**Türkçe**
+
+- **Sunucu olarak Neu-Rechnung:** Program isterseniz Docker ve PostgreSQL ile kendi sunucunuzda çalışır, herkes tarayıcıdan kullanır. Tek dosya ve tek komut yeter; parolalar ve sertifika kendiliğinden oluşur. [Kılavuz](docs/server.md) (Almanca) her adımı anlatır. Tek bilgisayarda tek kişi için hiçbir şey değişmez.
+- **Kullanıcılar ve roller** sunucuda: işletme sahibi, muhasebe, ofis, çalışan, mali müşavir ve vergi denetimi, ayrıca kendi rolleriniz. Kesinleştirme yetkisi olmayan, taslağı onaya gönderir. Kayıt defteri her işlemi yapan kişiyi yazar.
+- **Aynı taslakta iki kişi:** Bu arada başkası kaydettiyse hiçbir şey kaybolmaz. Yeni hâli yükler veya kendinizinkini kopya olarak saklarsınız.
+- **Telefon için:** Sunucudaki Neu-Rechnung telefonun ana ekranına eklenir. Belge fotoğrafı ve süre kaydı bağlantı yokken de olur, sonra kendiliğinden gönderilir.
+- **Taşınma** tek dosyayla, bilgisayardan sunucuya ve geri. Aynı fatura numarası iki kez oluşmasın diye eski yerde her şey kilitlenir.
+- **Verfahrensdokumentation:** Sunucuda kullanıcıları, rolleri ve veritabanını da anlatır.
+- **Küçük pencereler:** Fatura listesi, kalemler ve alt çubuk artık dar ekrana da sığar.
+
+**English**
+
+- **Neu-Rechnung as a server:** with Docker and PostgreSQL the app can run on your own server, and everyone works in the browser. One file and one command are enough, passwords and certificate are created automatically. The [guide](docs/server.md) (in German) covers every step. Nothing changes for one person on one computer.
+- **Users and roles** on the server: owner, accounting, office, staff, tax adviser and tax audit, plus roles of your own. Anyone who may not finalise submits drafts for approval. The log names the person for every action.
+- **Two people on one draft:** if someone else has saved in the meantime, nothing is lost. You load the new state or keep yours as a copy.
+- **For your phone:** Neu-Rechnung on a server can be put on the home screen. Photographing receipts and recording time also works without a connection, everything is sent later by itself.
+- **Moving** takes one file, from the computer to the server and back. The old place is locked afterwards, so no invoice number is used twice.
+- **Procedure documentation:** on the server it also describes users, roles and the database.
+- **Small windows:** invoice list, items and bottom bar now fit narrow screens too.
+
 ## 0.5.0 (2026-12-28)
 
 **Deutsch**

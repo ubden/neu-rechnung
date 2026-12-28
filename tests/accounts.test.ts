@@ -16,7 +16,7 @@ import { tillSetup } from '../src/service/till.ts'
 import { camt, csvs, CUST, LANDLORD, mt940, OWN, SHOP, type T } from './bank-samples.ts'
 import { fakeFiskaly, type FakeTse } from './fake-fiskaly.ts'
 import { company, doc, line, partner } from './helpers.ts'
-import { newApp, older, tempDir, unzip } from './service-helpers.ts'
+import { newApp, older, tempDir, unzip, tamper } from './service-helpers.ts'
 
 const today = localToday(), day = (n: number) => addDays(today, n), enc = (s: string) => new TextEncoder().encode(s), dec = (b: Uint8Array) => new TextDecoder().decode(b)
 const code = async (f: () => unknown): Promise<string> => { try { await f(); return 'ok' } catch (e) { return e instanceof AppError ? e.code : (e as Error).message } }
@@ -131,7 +131,7 @@ describe('Kassenbuch', () => {
   it('ist unveränderbar und merkt jeden Eingriff an der Datei', async () => {
     const app = on(); cashStart(app, '20', today); cashMove(app, { kind: 'income', date: today, amount: '5', text: 'Pfand' })
     for (const q of ["UPDATE cash_book SET amount = '9.00'", 'DELETE FROM cash_book', "INSERT INTO cash_book (id, date, kind, amount, text, receipt, created_at) VALUES (9, '2026-01-01', 'income', '1.00', '', '', '')"]) expect(() => app.db.raw.exec(q)).toThrow(/LOCKED/)
-    app.db.raw.exec("DROP TRIGGER cash_book_locked_u; UPDATE cash_book SET amount = '6.00' WHERE id = 2"); expect(app.db.verify()).toMatchObject({ ok: false, problems: expect.arrayContaining([expect.stringContaining('cash:2')]) })
+    tamper(app, "DROP TRIGGER cash_book_locked_u; UPDATE cash_book SET amount = '6.00' WHERE id = 2"); expect(app.db.verify()).toMatchObject({ ok: false, problems: expect.arrayContaining([expect.stringContaining('cash:2')]) })
   })
   it('verbindet Ausgaben mit dem Kassenbuch', async () => {
     const app = on(); cashStart(app, '100', today); const id = saveEntry(app, { supplier: 'Papier Müller', date: today, category: 'office', gross: '23.80', taxes: [{ rate: '19', tax: '3.80' }], paidDate: today, paidWith: 'cash' })

@@ -119,7 +119,7 @@ export async function saleReturn(app: App, id: number, items: Items, o: { restoc
 }
 /** Verkäufe eines Tages mit Summen je Zahlungsart, zum Abgleich mit dem Kassenschnitt des Kartengeräts */
 export function saleDay(app: App, date: string): SaleDay {
-  const ids = new Map(app.db.all<{ id: number; pay: string; paper: number | null }>("SELECT id, json_extract(data, '$.payment') pay, json_extract(data, '$.paper') paper FROM documents WHERE status = 'final' AND date = ? AND json_extract(data, '$.sale') = 1", date).map((r) => [r.id, r.pay]))
+  const ids = new Map(app.db.all<{ id: number; pay: string; paper: number | null }>("SELECT id, json_extract(data, '$.payment') pay, CAST(json_extract(data, '$.paper') AS INTEGER) paper FROM documents WHERE status = 'final' AND date = ? AND json_extract(data, '$.sale') = 1", date).map((r) => [r.id, r.pay]))
   const docs = app.listDocs({ status: 'final', from: date, to: date }).filter((d) => ids.has(d.id)), sum = (f: (d: (typeof docs)[number]) => string) => m2(docs.reduce((s, d) => s.plus(dec(f(d))), dec(0)))
   const signed = (d: (typeof docs)[number]) => (d.kind === 'credit_note' ? m2(dec(d.gross).neg()) : d.gross)
   const cards = app.db.all<{ amount: string }>("SELECT p.amount FROM live_payments p JOIN documents d ON d.id = p.doc_id WHERE p.type = 'payment' AND p.date = ? AND p.cash = 0 AND json_extract(d.data, '$.payment') IN ('card', 'cash') AND json_extract(d.data, '$.paidBy') IS NULL", date)
@@ -128,5 +128,5 @@ export function saleDay(app: App, date: string): SaleDay {
 }
 /** Was am häufigsten verkauft wird, steht in den Kacheln vorn. So muss niemand Favoriten pflegen. */
 export function bestSellers(app: App): number[] {
-  return app.db.all<{ p: number }>("SELECT json_extract(l.value, '$.productId') p, count(*) n FROM documents d, json_each(d.data, '$.lines') l WHERE d.status = 'final' AND d.kind IN ('small','invoice') AND d.date >= ? AND json_extract(l.value, '$.productId') IS NOT NULL GROUP BY p ORDER BY n DESC, p LIMIT 60", addDays(localToday(), -90)).map((r) => r.p)
+  return app.db.all<{ p: number }>("SELECT CAST(json_extract(l.value, '$.productId') AS INTEGER) p, count(*) n FROM documents d, json_each(d.data, '$.lines') l WHERE d.status = 'final' AND d.kind IN ('small','invoice') AND d.date >= ? AND json_extract(l.value, '$.productId') IS NOT NULL GROUP BY p ORDER BY n DESC, p LIMIT 60", addDays(localToday(), -90)).map((r) => r.p)
 }

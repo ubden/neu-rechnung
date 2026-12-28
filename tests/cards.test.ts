@@ -11,7 +11,7 @@ import { fakeFiskaly, type FakeTse } from './fake-fiskaly.ts'
 import { fakeSumUp } from './fake-sumup.ts'
 import { fakeZvt, type FakeZvt } from './fake-zvt.ts'
 import { doc, line } from './helpers.ts'
-import { newApp, tempDir } from './service-helpers.ts'
+import { newApp, tempDir, tamper } from './service-helpers.ts'
 
 let dev: FakeZvt, tse: FakeTse
 beforeAll(async () => { [dev, tse] = await Promise.all([fakeZvt(), fakeFiskaly()]) })
@@ -60,7 +60,7 @@ describe('Kartenzahlung', () => {
     const next = newApp({ dataDir: dir, devices: { zvt: [dev.port] } }), p = cardPending(next)!; expect(p).toMatchObject({ id: o.id, state: 'ask', amount: '12.00' }); expect(await code(cardStart(next, sale('1')))).toBe('card_open')
     expect((await cardCheck(next, p.id)).state).toBe('check'); await cardIdle(next); expect(cardOp(next, p.id)).toMatchObject({ state: 'done', sale: { gross: '12.00' } }); expect(cardPending(next)).toBeNull()
     // Bezahlt und geschrieben, aber der Vermerk fehlt noch: Der zweite Versuch findet den Beleg.
-    const n = next.listDocs().length, doc = cardOp(next, p.id).docId!; next.db.raw.exec('DROP TRIGGER card_ops_locked_u'); next.db.run("UPDATE card_ops SET state = 'paid', doc_id = NULL, task = '{\"docId\":1}' WHERE id = ?", p.id)
+    const n = next.listDocs().length, doc = cardOp(next, p.id).docId!; tamper(next, 'DROP TRIGGER card_ops_locked_u'); next.db.run("UPDATE card_ops SET state = 'paid', doc_id = NULL, task = '{\"docId\":1}' WHERE id = ?", p.id)
     expect(cardPending(next)!.state).toBe('stuck'); cardAnswer(next, p.id, true); await cardIdle(next); expect(cardOp(next, p.id)).toMatchObject({ state: 'done', docId: doc }); expect(next.listDocs()).toHaveLength(n)
   })
   it('fragt den Verkäufer nur, wenn das Gerät es nicht weiß', async () => {

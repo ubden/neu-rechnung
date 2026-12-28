@@ -31,7 +31,7 @@ function stand(app: App): Head | undefined {
 /** Neueste automatische Sicherung, sofern sie zu diesem Bestand gehört und die letzte Wiederherstellung schon kennt */
 function copy(app: App): Head | undefined {
   try {
-    const dir = app.prefs().backupDir, own = app.autoName()
+    const dir = app.autoDir(), own = app.autoName()
     if (!dir || !existsSync(dir)) return undefined
     const last = readdirSync(dir).filter((f) => f.startsWith(own) && /^\d{4}-\d\d-\d\d\.nrbackup$/.test(f.slice(own.length))).sort().at(-1)
     return last ? Db.headOf(join(dir, last), app.db.all("SELECT id, hash FROM audit WHERE id = (SELECT min(id) FROM audit) OR id = (SELECT max(id) FROM audit WHERE action = 'restore' AND entity = 'database')")) : undefined
@@ -86,5 +86,5 @@ export async function checkAuto(app: App, ms = 20): Promise<boolean> {
 /** Alles für den Abschnitt „Ordnung und Nachweise“ */
 export function recordsState(app: App): RecordsState {
   const p = app.prefs(), cloud = app.setting<{ lastOk?: string }>('cloud')
-  return { guard: guardNotice(app), check: app.setting<CheckState>('check') ?? null, backup: { last: p.lastBackup ?? null, dir: p.backupDir ?? null, cloud: cloud ? { last: cloud.lastOk ?? null } : null }, procedure: procedureState(app), open: openMonths(app), closed: closedUntil(app) }
+  return { guard: guardNotice(app), check: app.setting<CheckState>('check') ?? null, backup: { last: p.lastBackup ?? null, dir: (app.opt.server ? 'sicherungen' : app.autoDir()) ?? null, cloud: cloud ? { last: cloud.lastOk ?? null } : null }, procedure: procedureState(app), open: openMonths(app), closed: closedUntil(app) }
 }

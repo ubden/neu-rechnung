@@ -1,0 +1,43 @@
+# Baut das Image für den eigenen Server und legt es in die GitHub Container Registry. Es erscheint erst, wenn ein Mensch die Version veröffentlicht.
+name: Image
+on:
+  release: { types: [published] }
+permissions: { contents: read }
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions: { contents: read, packages: write }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag und Version stimmen überein
+        run: test "v$(node -p 'require("./package.json").version')" = "$GITHUB_REF_NAME"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with: { registry: ghcr.io, username: '${{ github.actor }}', password: '${{ secrets.GITHUB_TOKEN }}' }
+      # Eine Korrektur für eine ältere Version soll niemanden zurückholen, der latest nutzt.
+      - id: newest
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [ "$tag" = "$GITHUB_REF_NAME" ]; then echo latest=true; else echo latest=false; fi >> "$GITHUB_OUTPUT"
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/ubden/neu-rechnung
+          # 1.2.3, 1.2 und latest. Wer nichts einstellt, bekommt latest.
+          flavor: latest=${{ steps.newest.outputs.latest }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: packaging/docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          # Stückliste und Herkunftsnachweis liegen beim Image.
+          sbom: true
+          provenance: mode=max

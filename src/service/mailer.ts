@@ -105,7 +105,7 @@ async function doFetch(app: App): Promise<FetchResult> {
         const r = await importFiles(app, mail.files.map((f) => ({ ...f, source: 'imap', sender: mail.from, messageId: mail.messageId })), !s.imap.plainPdf)
         results.push(...r.filter((x) => x.status !== 'skipped'))
       }
-      app.db.run('INSERT OR IGNORE INTO mail_seen (account, uidvalidity, uid) VALUES (?,?,?)', account, m.uidValidity, m.uid)
+      app.db.run('INSERT INTO mail_seen (account, uidvalidity, uid) VALUES (?,?,?) ON CONFLICT DO NOTHING', account, m.uidValidity, m.uid)
     })
     app.setSetting('mail_last_fetch', new Date().toISOString())
     return { mails, imported: results.filter((r) => r.status === 'imported').length, duplicates: results.filter((r) => r.status === 'duplicate').length, results }

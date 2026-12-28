@@ -1,8 +1,10 @@
 import type { ParsedInvoice, ValidationReport } from '../core/types.ts'
+import { clean } from '../core/clean.ts'
 import { AppError } from '../core/errors.ts'
 import { sha256 } from '../db/db.ts'
 import { isPdf } from '../einvoice/pdf-extract.ts'
 import { parseEml } from '../mail/eml.ts'
+import { isPicture, photoPdf } from '../pdf/photo.ts'
 import type { App } from './app.ts'
 import { bookIncoming, entryOf, livePays, removeEntry } from './entries.ts'
 import type { IncomingDetail, IncomingSummary } from './types.ts'
@@ -15,7 +17,9 @@ const COLS = 'id, name, source, sender, supplier, number, date, due_date, gross,
 /** Übernimmt Rechnungen unverändert ins Archiv. EML-Dateien werden in ihre Anhänge zerlegt. */
 export async function importFiles(app: App, files: ImportFile[], onlyEInvoices = false): Promise<ImportResult[]> {
   const out: ImportResult[] = []
-  for (const f of files) {
+  for (const file of files) {
+    // Namen und Absender aus fremden E-Mails können alles enthalten.
+    const f = { ...file, name: clean(file.name), ...(file.sender ? { sender: clean(file.sender) } : {}), ...(file.messageId ? { messageId: clean(file.messageId) } : {}) }
     try {
       if (/\.eml$/i.test(f.name)) {
         const mail = await parseEml(f.bytes)
@@ -28,7 +32,9 @@ export async function importFiles(app: App, files: ImportFile[], onlyEInvoices =
   }
   return out
 }
-async function importOne(app: App, f: ImportFile, onlyEInvoices: boolean): Promise<ImportResult> {
+async function importOne(app: App, x: ImportFile, onlyEInvoices: boolean): Promise<ImportResult> {
+  // Ein fotografierter Beleg kommt als PDF ins Archiv. Bilder aus E-Mails sind meist nur Logos.
+  const f = !onlyEInvoices && (x.source ?? 'manual') === 'manual' && isPicture(x.bytes) ? { ...x, name: `${x.name.replace(/\.[^.]+$/, '')}.pdf`, bytes: await photoPdf(x.bytes) } : x
   const hash = sha256(f.bytes)
   const known = app.db.get<{ id: number }>('SELECT id FROM incoming WHERE sha256 = ?', hash)
   if (known) return { name: f.name, id: known.id, status: 'duplicate' }
@@ -59,12 +65,13 @@ export function incomingFile(app: App, id: number): { name: string; mime: string
   if (!r) throw new AppError('not_found')
   return { ...r, mime: isPdf(r.bytes) ? 'application/pdf' : 'application/xml' }
 }
-export function setIncomingStatus(app: App, id: number, status: 'new' | 'checked' | 'rejected' | 'ignored', note?: string): void {
+export function setIncomingStatus(app: App, id: number, status: 'new' | 'checked' | 'rejected' | 'ignored', note?: string, /** Darf dabei eine Ausgabe entstehen oder wegfallen? */ book = true): void {
   if (!['new', 'checked', 'rejected', 'ignored'].includes(status)) throw new AppError('not_found')
+  if (!book && status !== 'checked' && entryOf(app, id) !== null) throw new AppError('no_right')
   app.db.tx(() => {
     app.db.run('UPDATE incoming SET status = ?, note = ? WHERE id = ?', status, note ?? null, id); app.db.audit('status', 'incoming', id, { status, note })
     // Geprüft heißt: Die Rechnung wird zur Ausgabe. Wird sie doch abgelehnt, entfällt eine noch unbezahlte Ausgabe wieder.
-    if (status === 'checked') { if (app.prefs().modules.includes('expenses')) bookIncoming(app, id) }
+    if (status === 'checked') { if (book && app.prefs().modules.includes('expenses')) bookIncoming(app, id) }
     else { const e = entryOf(app, id); if (e !== null && !livePays(app, 'entry_id = ?', e).length) removeEntry(app, e) }
   })
 }

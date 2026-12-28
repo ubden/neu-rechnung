@@ -33,7 +33,7 @@ export function partnerFields(app: App, contactId: number | null | undefined, na
 }
 interface TimeDb { id: number; contact_id: number | null; customer: string; project: string; activity: string; product_id: number | null; note: string; person: string; date: string; start_at: string | null; end_at: string | null; pause: number; minutes: number; rate: string; tax_case: TimeEntry['taxCase']; billable: number }
 export const toEntry = (r: TimeDb): TimeEntry => ({ id: r.id, contactId: r.contact_id, customer: r.customer, project: r.project, activity: r.activity, productId: r.product_id, note: r.note, person: r.person, date: r.date, start: r.start_at, end: r.end_at, pause: r.pause, minutes: r.minutes, rate: r.rate, taxCase: r.tax_case, billable: !!r.billable })
-export const timeRows = (app: App, where = '1', ...p: unknown[]): TimeEntry[] => app.db.all<TimeDb>(`SELECT * FROM times WHERE ${where} ORDER BY date, start_at IS NULL, start_at, id`, ...p).map(toEntry)
+export const timeRows = (app: App, where = '1 = 1', ...p: unknown[]): TimeEntry[] => app.db.all<TimeDb>(`SELECT * FROM times WHERE ${where} ORDER BY date, start_at IS NULL, start_at, id`, ...p).map(toEntry)
 export const measureData = (app: App, id: number): MeasureData => { const r = app.db.get<{ data: string }>('SELECT data FROM measures WHERE id = ?', id); if (!r) throw new AppError('not_found'); return JSON.parse(r.data) as MeasureData }
 
 /** Was die verknüpften Zeilen eines Entwurfs nach ihren Nachweisen enthalten müssten */
@@ -62,7 +62,7 @@ export async function worksheets(app: App, id: number, d: DocData, c: Company, n
   const head: SheetHead = { company: c, partner: d.partner as Party, number: number ?? 'ENTWURF', numberDate: d.date, fontsDir: app.opt.fontsDir }, out: { title: string; bytes: Uint8Array }[] = []
   const times = work.filter((w) => w.time_id !== null)
   if (times.length) {
-    const by = new Map(times.map((w) => [w.time_id!, w])), rows = timeRows(app, 'id IN (SELECT value FROM json_each(?))', JSON.stringify([...by.keys()])).map((e) => ({ ...e, billed: by.get(e.id)!.minutes! }))
+    const by = new Map(times.map((w) => [w.time_id!, w])), rows = timeRows(app, 'id IN (SELECT CAST(value AS INTEGER) FROM json_each(?))', JSON.stringify([...by.keys()])).map((e) => ({ ...e, billed: by.get(e.id)!.minutes! }))
     const sums = new Map<string, { name: string; minutes: number; qty: string }>()
     for (const l of d.lines) { const m = times.filter((w) => w.line_id === l.id).reduce((s, w) => s + w.minutes!, 0); if (m) { const x = sums.get(l.name) ?? { name: l.name, minutes: 0, qty: '0' }; sums.set(l.name, { ...x, minutes: x.minutes + m, qty: plain(dec(x.qty).plus(dec(l.qty))) }) } }
     out.push({ title: 'Stundennachweis', bytes: await timeSheetPdf({ ...head, rows, sums: [...sums.values()] }) })

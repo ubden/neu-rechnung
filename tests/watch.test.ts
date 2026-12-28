@@ -5,7 +5,7 @@ import type { App } from '../src/service/app.ts'
 import { closeMonth } from '../src/service/closing.ts'
 import { checkAuto, checkNow, guardNotice, guardOk, recordsState, watch } from '../src/service/watch.ts'
 import { company, partner } from './helpers.ts'
-import { newApp, tempDir } from './service-helpers.ts'
+import { newApp, tempDir, onPg, tamper } from './service-helpers.ts'
 
 const log = (app: App, action: string) => app.db.all<{ detail: string }>('SELECT detail FROM audit WHERE action = ? ORDER BY id', action).map((r) => JSON.parse(r.detail) as Record<string, unknown>)
 const DAY = 86_400_000
@@ -32,6 +32,7 @@ describe('Stand neben der Datenbank', () => {
   it('vergisst nichts, wenn das Programm vor dem ersten Blick wieder schließt', () => {
     const dir = tempDir(), old = join(tempDir(), 'alt.db'), db = join(dir, 'neu-rechnung.db'), open = () => newApp({ dataDir: dir, setup: false }), a = newApp({ dataDir: dir }); a.snapshot(old); a.saveContact({ ...partner }); a.close()
     copyFileSync(old, db); const b = open(); b.backup(join(tempDir(), 'x.nrbackup')); closeMonth(b, '2026-01'); b.close(); const c = open(); watch(c); expect(guardNotice(c)).toMatchObject({ kind: 'older' }); guardOk(c, 'older'); c.close()
+    if (onPg) return
     // Datenbank gelöscht und neu eingerichtet
     rmSync(db); const d = open(); watch(d); expect(guardNotice(d)).toBeNull(); d.saveCompany(company); d.close(); const e = open(); watch(e); expect(guardNotice(e)).toMatchObject({ kind: 'older' }); guardOk(e, 'older'); e.close(); const f = open(); watch(f); expect(guardNotice(f)).toBeNull(); expect(log(f, 'older_data')).toHaveLength(1)
   })
@@ -71,7 +72,7 @@ describe('Regelmäßige Prüfung', () => {
     vi.setSystemTime(t); expect(await checkAuto(app, 0)).toBe(true); expect(await checkAuto(newApp({ setup: false }), 0)).toBe(false)
   })
   it('meldet einen Schaden, bis er behoben ist', async () => {
-    const app = newApp(); app.db.raw.exec('DROP TRIGGER audit_locked_u; UPDATE audit SET detail = \'{"x":1}\' WHERE id = 1'); const [a, b] = await Promise.all([checkNow(app), checkNow(app)]); expect(a).toBe(b); expect(a).toMatchObject({ ok: false, problems: ['audit:1'] })
+    const app = newApp(); tamper(app, 'DROP TRIGGER audit_locked_u; UPDATE audit SET detail = \'{"x":1}\' WHERE id = 1'); const [a, b] = await Promise.all([checkNow(app), checkNow(app)]); expect(a).toBe(b); expect(a).toMatchObject({ ok: false, problems: ['audit:1'] })
     expect(app.state().guard).toEqual({ kind: 'broken', at: a.at }); expect(log(app, 'verify')).toMatchObject([{ ok: false, problems: ['audit:1'] }])
   })
   it('verwirft das Ergebnis, wenn währenddessen eine Sicherung eingespielt wurde', async () => {

@@ -12,7 +12,7 @@ import { useT, type Key } from '../i18n/index.ts'
 import type { Go } from '../app.tsx'
 
 function Thumb({ tpl, doc, company }: { tpl: Template; doc: DocData; company?: Company }) {
-  const { data } = useLoad(() => api.docPreview({ ...doc, templateId: tpl.id }, tpl.builtin ? undefined : tpl, company), [tpl, doc, company])
+  const { data } = useLoad(() => api.docPreview({ ...doc, templateId: tpl.id }, tpl.builtin ? undefined : tpl, company), [tpl, doc, company], true)
   return <PdfView bytes={data} maxPages={1} />
 }
 export function TemplateThumbs({ value, onChange, company, doc }: { value: string; onChange: (id: string) => void; company?: Company; doc?: DocData }) {
@@ -34,7 +34,7 @@ const ACCENTS = ['#0b6e4f', '#1f3a5f', '#1a1d21', '#b4530a', '#5b3a78', '#a3221d
 const KINDS: DocKind[] = ['invoice', 'quote', 'order', 'delivery', 'partial', 'final', 'cancellation', 'correction', 'credit_note', 'self_billing', 'proforma']
 function TemplateEditor({ tpl, onClose }: { tpl: Template; onClose: () => void }) {
   const { t } = useT(), toast = useToast(), { busy, run } = useBusy(), [x, setX] = useState<Template>(() => (tpl.builtin ? { ...tpl, id: '', name: `${tpl.name} 2`, builtin: false } : tpl)), u = (p: Partial<Template>) => setX((o) => ({ ...o, ...p }))
-  const slow = useDebounced(x, 250), doc = useMemo(() => sampleDoc(), []), { data: pdf } = useLoad(() => api.docPreview(doc, slow), [slow])
+  const slow = useDebounced(x, 250), doc = useMemo(() => sampleDoc(), []), { data: pdf } = useLoad(() => api.docPreview(doc, slow), [slow], true)
   useEffect(() => { document.querySelector('.ed-form')?.scrollTo(0, 0) }, [])
   const save = () => run(async () => { const s = await api.templateSave(x); setX(s); toast.ok(t(tpl.builtin && !x.id ? 'tp_saved_copy' : 'saved')) })
   const seg = <K extends string>(label: Key, value: K, opts: readonly K[], prefix: string, on: (v: K) => void) => <Field label={t(label)}>{() => <Segmented label={t(label)} value={value} onChange={on} options={opts.map((v) => ({ value: v, label: t(`${prefix}_${v}` as Key) }))} />}</Field>

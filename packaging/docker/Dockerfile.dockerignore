@@ -1,0 +1,13 @@
+# Nur diese Dateien kommen in den Bau des Images, alles andere bleibt draußen.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!LICENSE
+!NOTICE
+!packaging/notices-head.md
+!packaging/web
+!scripts
+!src
+!resources
