@@ -2,11 +2,15 @@
 import { accessSync, constants, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { setFlagsFromString } from 'node:v8'
 import { Bridge } from '../db/pg.ts'
 import { ericHost, nodeProc } from '../elster/eric.ts'
 import { VERSION } from '../service/app.ts'
 import { ValidatorClient } from '../validation/client.ts'
 import { createServer, openStaff } from './start.ts'
+
+// Node 24 stürzt selten ab, wenn es in mehreren Fäden WebAssembly aufräumt (nodejs/node#66366). Die amtliche Prüfung läuft so. Ohne das Aufräumen bleibt nur etwas Speicher belegt.
+setFlagsFromString('--no-wasm-code-gc')
 
 const env = process.env, here = import.meta.dirname, source = import.meta.url.endsWith('.ts'), root = resolve(here, source ? '../..' : '..')
 const say = (s: string) => { console.log(s) }, stop = (s: string): never => { console.error(s); process.exit(1) }

@@ -97,9 +97,10 @@ describe('Einrichten und Anmelden', () => {
   it('verlangt den zweiten Faktor und nimmt jeden Code nur einmal', async () => {
     const a = s.client(); await a.auth('login', { login: 'ina', password: PASSWORD })
     const { secret, qr } = await a.auth<{ secret: string; qr: string }>('totpNew'); expect(qr).toContain('<svg'); expect(await code(a.auth('totpOn', secret, '000000', PASSWORD))).toBe('code_wrong')
-    const now = codeAt(secret, stepNow()), codes = await a.auth<string[]>('totpOn', secret, now, PASSWORD); expect(codes).toHaveLength(8)
+    // Alle Codes gehen vom selben Zeitpunkt aus. Wechselt mitten im Test die halbe Minute, wäre ein neu berechneter Code zu Recht gültig.
+    const step = stepNow(), now = codeAt(secret, step), next = codeAt(secret, step + 1), codes = await a.auth<string[]>('totpOn', secret, now, PASSWORD); expect(codes).toHaveLength(8)
     const b = s.client(); expect(await code(b.auth('login', { login: 'ina', password: PASSWORD }))).toBe('login_code'); expect(await code(b.auth('login', { login: 'ina', password: PASSWORD, code: now }))).toBe('code_wrong')
-    await b.auth('login', { login: 'ina', password: PASSWORD, code: codeAt(secret, stepNow() + 1) }); expect(await code(s.client().auth('login', { login: 'ina', password: PASSWORD, code: codeAt(secret, stepNow() + 1) }))).toBe('code_wrong')
+    await b.auth('login', { login: 'ina', password: PASSWORD, code: next }); expect(await code(s.client().auth('login', { login: 'ina', password: PASSWORD, code: next }))).toBe('code_wrong')
     await s.client().auth('login', { login: 'ina', password: PASSWORD, code: codes[0].toLowerCase() }); expect(await code(s.client().auth('login', { login: 'ina', password: PASSWORD, code: codes[0] }))).toBe('code_wrong')
     // Der Link für ein neues Passwort umgeht den zweiten Faktor nicht.
     const c = s.client(); expect(await c.auth('linkUse', s.staff.link(s.staff.byLogin('ina')!.id), PASSWORD)).toEqual({ signedIn: false }); expect(await code(c.api('state'))).toBe('signed_out')
