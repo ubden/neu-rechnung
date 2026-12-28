@@ -1,6 +1,6 @@
 # Änderungen / Yenilikler / Changes
 
-## Nächste Version
+## 0.4.0 (2026-12-28)
 
 **Deutsch**
 
