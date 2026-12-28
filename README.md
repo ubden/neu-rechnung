@@ -34,27 +34,37 @@ Ohne Installation und ohne Anmeldung, mit einer erfundenen Firma. Was Sie eingeb
 
 ## Vergleich mit anderen Rechnungsprogrammen
 
-Stand 25.12.2026, nach den Angaben der Anbieter auf ihren eigenen Seiten.
+Stand 29.12.2026, nach den Angaben der Anbieter auf ihren eigenen Seiten.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/de-vergleich-dunkel.png">
+  <img alt="Vergleich von Neu-Rechnung, Fakturama, Rechly Desktop, Lexware Office und sevdesk nach Preis, Quelloffenheit, Datenort, E-Rechnung, Mahnungen, Onlineshops, Kasse, Bank, Umsatzsteuer und Handy. Alle Angaben stehen als Text in der Tabelle darunter." src="docs/images/de-vergleich.png">
+</picture>
+
+<details>
+<summary>Vergleich als Tabelle mit allen Einzelheiten</summary>
 
 | | Neu-Rechnung | Fakturama | Rechly Desktop | Lexware Office | sevdesk |
 |---|---|---|---|---|---|
-| Preis | **0 €** | 0 € | 0 € | ab 7,90 € im Monat, mit E-Rechnungen ab 12,90 € | 3 Rechnungen im Monat kostenlos, sonst ab 12,90 € im Monat |
+| Preis | **0 €** | 0 € | 0 € | ab 7,90 € im Monat, mit E-Rechnungen ab 12,90 € | 3 Rechnungen im Monat kostenlos, sonst 11,90 € im Monat, bei 24 Monaten Laufzeit ab 8,90 € |
 | Quelloffen | **ja, Apache-2.0** | ja | ja, AGPL-3.0 | nein | nein |
 | Wo die Daten liegen | **auf Ihrem Rechner oder Ihrem Server** | auf Ihrem Rechner | auf Ihrem Rechner | beim Anbieter (Cloud) | beim Anbieter (Cloud) |
 | Läuft auf | Windows, macOS, Linux, mit eigenem Server im Browser | Windows, macOS, Linux | Windows, macOS | Browser, Android, iOS | Browser, mobile Apps |
 | Braucht zusätzlich | **nichts** | LibreOffice oder OpenOffice | nichts | nichts | nichts |
 | XRechnung und ZUGFeRD | ja | ja | ja | ja | ja |
-| Mahnungen | ja, drei Stufen | ja | Übersicht überfälliger Rechnungen, Mahnstufen in der Web-Version | ja | ja, mit Stufen |
-| Onlineshops | Shopify, Amazon, Gambio, xt:Commerce, modified, osCommerce ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce | – | über Erweiterungen | – |
+| Mahnungen | ja, drei Stufen | ja | Übersicht überfälliger Rechnungen, Mahnstufen in der Web-Version | ja | ja, mit Stufen, ab Tarif Buchhaltung |
+| Onlineshops | Shopify, Amazon, Gambio, xt:Commerce, modified, osCommerce ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce in der Testphase | – | über Erweiterungen | über Integrationen von Partnern |
 | Kasse mit TSE | **Epson, fiskaly** ¹ | – | – | – | – |
-| Bankumsätze | Kontoauszug als Datei, beliebig viele Konten. Direkter Abruf (FinTS) mit eigener Registrierung ¹ | – | – | Online-Banking | Online-Banking |
-| Kassenbuch | ja | – | – | ja, ab Tarif L | [ja](https://hilfe.sevdesk.de/de/articles/9360787-kassenbuch) |
-| Umsatzsteuer-Voranmeldung | Zahlen und Datei zum Hochladen in Mein ELSTER. Direktes Senden mit eigenem Entwicklerzugang ¹ | über Partner-Software | – | ja, ab Tarif L | ja |
+| Bankumsätze | Kontoauszug als Datei, beliebig viele Konten. Direkter Abruf (FinTS) mit eigener Registrierung ¹ | – | – | Online-Banking | Online-Banking, ab Tarif Buchhaltung |
+| Kassenbuch | ja | – | – | ja, ab Tarif L | [ja](https://hilfe.sevdesk.de/de/articles/9360787-kassenbuch), ab Tarif Buchhaltung |
+| Umsatzsteuer-Voranmeldung | Zahlen und Datei zum Hochladen in Mein ELSTER. Direktes Senden mit eigenem Entwicklerzugang ¹ | über Partner-Software | – | ja, ab Tarif L | ja, ab Tarif Buchhaltung |
 | App fürs Handy | mit eigenem Server, aus dem Browser installiert ¹ | – | Web-Version | ja | ja |
+
+</details>
 
 – : auf den genannten Seiten nicht angegeben. ¹ Noch nicht mit echten Geräten, Shops oder einer echten Übertragung geprüft, siehe [Grenzen](#grenzen). Preise ohne Umsatzsteuer und ohne zeitlich begrenzte Rabatte.
 
-Quellen: Fakturama ([Funktionen](https://www.fakturama.info/), [Download](https://www.fakturama.info/download/), [Version 2.2.0](https://www.fakturama.info/version-2-2-0/)), [Rechly Desktop](https://rechly.de/desktop), [Lexware Office](https://www.lexware.de/preise/), [sevdesk](https://sevdesk.de/preise/). Etwas stimmt nicht mehr? Bitte als [Issue](../../issues) melden, wir berichtigen es.
+Quellen: Fakturama ([Funktionen](https://www.fakturama.info/), [Download](https://www.fakturama.info/download/), [Version 2.2.0](https://www.fakturama.info/version-2-2-0/)), [Rechly Desktop](https://rechly.de/desktop), [Lexware Office](https://www.lexware.de/preise/), sevdesk ([Preise](https://sevdesk.de/preise/), [Integrationen](https://sevdesk.de/integrationen/)). Etwas stimmt nicht mehr? Bitte als [Issue](../../issues) melden, wir berichtigen es.
 
 **Wann ein anderes Programm besser passt:** Sie wollen die Umsatzsteuer-Voranmeldung ohne Mein ELSTER und ohne eigenen Entwicklerzugang abgeben, Ihr Bankkonto ohne eigene Registrierung online verbinden oder vom Handy aus arbeiten, ohne einen eigenen Server aufzustellen. Dafür sind Cloud-Dienste wie Lexware Office und sevdesk gemacht.
 

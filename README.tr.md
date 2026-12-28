@@ -34,27 +34,37 @@ Kurulum ve kayıt yok, uydurma bir firmayla açılır. Girdikleriniz tarayıcıd
 
 ## Diğer fatura programlarıyla karşılaştırma
 
-25.12.2026 itibarıyla, üreticilerin kendi sayfalarında yazdıklarına göre.
+29.12.2026 itibarıyla, üreticilerin kendi sayfalarında yazdıklarına göre.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/tr-vergleich-dunkel.png">
+  <img alt="Neu-Rechnung, Fakturama, Rechly Desktop, Lexware Office ve sevdesk karşılaştırması: fiyat, açık kaynak, verilerin yeri, e-fatura, ihtar, online mağazalar, kasa, banka, KDV ve telefon. Bütün bilgiler aşağıdaki tabloda metin olarak da var." src="docs/images/tr-vergleich.png">
+</picture>
+
+<details>
+<summary>Bütün ayrıntılarıyla tablo hali</summary>
 
 | | Neu-Rechnung | Fakturama | Rechly Desktop | Lexware Office | sevdesk |
 |---|---|---|---|---|---|
-| Fiyat | **0 €** | 0 € | 0 € | ayda 7,90 €'dan, e-fatura kesmek için 12,90 €'dan başlar | ayda 3 fatura ücretsiz, sonrası 12,90 €'dan başlar |
+| Fiyat | **0 €** | 0 € | 0 € | ayda 7,90 €'dan, e-fatura kesmek için 12,90 €'dan başlar | ayda 3 fatura ücretsiz, sonrası ayda 11,90 €, 24 ay taahhütle 8,90 €'dan başlar |
 | Açık kaynak | **evet, Apache-2.0** | evet | evet, AGPL-3.0 | hayır | hayır |
 | Veriler nerede | **sizin bilgisayarınızda veya sunucunuzda** | sizin bilgisayarınızda | sizin bilgisayarınızda | sağlayıcıda (bulut) | sağlayıcıda (bulut) |
 | Çalıştığı yer | Windows, macOS, Linux, kendi sunucunuzla tarayıcı | Windows, macOS, Linux | Windows, macOS | tarayıcı, Android, iOS | tarayıcı, mobil uygulama |
 | Ayrıca gereken | **hiçbir şey** | LibreOffice veya OpenOffice | hiçbir şey | hiçbir şey | hiçbir şey |
 | XRechnung ve ZUGFeRD | var | var | var | var | var |
-| Ödeme ihtarı (Mahnung) | var, üç aşamalı | var | geciken faturalar listesi, aşamalı ihtar web sürümünde | var | var, aşamalı |
-| Online mağazalar | Shopify, Amazon, Gambio, xt:Commerce, modified, osCommerce ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce | – | eklentilerle | – |
+| Ödeme ihtarı (Mahnung) | var, üç aşamalı | var | geciken faturalar listesi, aşamalı ihtar web sürümünde | var | var, aşamalı, Buchhaltung paketinden itibaren |
+| Online mağazalar | Shopify, Amazon, Gambio, xt:Commerce, modified, osCommerce ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce deneme aşamasında | – | eklentilerle | iş ortaklarının entegrasyonlarıyla |
 | TSE'li kasa | **Epson, fiskaly** ¹ | – | – | – | – |
-| Banka hareketleri | dosya olarak hesap özeti, sınırsız hesap. Kendi kaydınızla doğrudan alma (FinTS) ¹ | – | – | internet bankacılığı bağlantısı | internet bankacılığı bağlantısı |
-| Kasa defteri (Kassenbuch) | var | – | – | var, L paketinden itibaren | [var](https://hilfe.sevdesk.de/de/articles/9360787-kassenbuch) |
-| KDV ön beyanı (Umsatzsteuer-Voranmeldung) | rakamlar ve Mein ELSTER’e yüklenecek dosya. Kendi geliştirici erişiminizle doğrudan gönderim ¹ | ortak yazılım üzerinden | – | var, L paketinden itibaren | var |
+| Banka hareketleri | dosya olarak hesap özeti, sınırsız hesap. Kendi kaydınızla doğrudan alma (FinTS) ¹ | – | – | internet bankacılığı bağlantısı | internet bankacılığı bağlantısı, Buchhaltung paketinden itibaren |
+| Kasa defteri (Kassenbuch) | var | – | – | var, L paketinden itibaren | [var](https://hilfe.sevdesk.de/de/articles/9360787-kassenbuch), Buchhaltung paketinden itibaren |
+| KDV ön beyanı (Umsatzsteuer-Voranmeldung) | rakamlar ve Mein ELSTER’e yüklenecek dosya. Kendi geliştirici erişiminizle doğrudan gönderim ¹ | ortak yazılım üzerinden | – | var, L paketinden itibaren | var, Buchhaltung paketinden itibaren |
 | Telefon uygulaması | kendi sunucunuzla, tarayıcıdan kurulur ¹ | – | web sürümü | var | var |
+
+</details>
 
 – : belirtilen sayfalarda yazmıyor. ¹ Henüz gerçek cihaz, mağaza veya gerçek gönderimle denenmedi, bkz. [Sınırlar](#sınırlar). Fiyatlara KDV ve süreli indirimler dahil değildir.
 
-Kaynaklar: Fakturama ([özellikler](https://www.fakturama.info/), [indirme sayfası](https://www.fakturama.info/download/), [sürüm 2.2.0](https://www.fakturama.info/version-2-2-0/)), [Rechly Desktop](https://rechly.de/desktop), [Lexware Office](https://www.lexware.de/preise/), [sevdesk](https://sevdesk.de/preise/). Güncel olmayan bir bilgi görürseniz [Issue](../../issues) açın, düzeltelim.
+Kaynaklar: Fakturama ([özellikler](https://www.fakturama.info/), [indirme sayfası](https://www.fakturama.info/download/), [sürüm 2.2.0](https://www.fakturama.info/version-2-2-0/)), [Rechly Desktop](https://rechly.de/desktop), [Lexware Office](https://www.lexware.de/preise/), sevdesk ([fiyatlar](https://sevdesk.de/preise/), [entegrasyonlar](https://sevdesk.de/integrationen/)). Güncel olmayan bir bilgi görürseniz [Issue](../../issues) açın, düzeltelim.
 
 **Başka bir program ne zaman daha uygun:** KDV ön beyanını Mein ELSTER ve kendi geliştirici erişiminiz olmadan vermek, banka hesabınızı kendiniz kayıt yaptırmadan çevrimiçi bağlamak veya kendi sunucunuzu kurmadan telefondan çalışmak istiyorsanız Lexware Office ve sevdesk gibi bulut hizmetleri bunun için yapılmıştır.
 

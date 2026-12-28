@@ -34,27 +34,37 @@ Nothing to install, no sign-up, with a made-up company. What you enter stays in 
 
 ## How it compares
 
-As of 2026-12-25, based on what the vendors state on their own pages.
+As of 2026-12-29, based on what the vendors state on their own pages.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/en-vergleich-dunkel.png">
+  <img alt="Neu-Rechnung, Fakturama, Rechly Desktop, Lexware Office and sevdesk compared by price, open source, location of the data, e-invoices, reminders, online shops, cash register, bank, VAT and phone. Everything is also written out in the table below." src="docs/images/en-vergleich.png">
+</picture>
+
+<details>
+<summary>The comparison as a table with all details</summary>
 
 | | Neu-Rechnung | Fakturama | Rechly Desktop | Lexware Office | sevdesk |
 |---|---|---|---|---|---|
-| Price | **€0** | €0 | €0 | from €7.90 a month, with e-invoices from €12.90 | 3 invoices a month free, then from €12.90 a month |
+| Price | **€0** | €0 | €0 | from €7.90 a month, with e-invoices from €12.90 | 3 invoices a month free, then €11.90 a month, from €8.90 with a 24-month term |
 | Open source | **yes, Apache-2.0** | yes | yes, AGPL-3.0 | no | no |
 | Where the data is | **on your computer or your server** | on your computer | on your computer | with the vendor (cloud) | with the vendor (cloud) |
 | Runs on | Windows, macOS, Linux, browser with your own server | Windows, macOS, Linux | Windows, macOS | browser, Android, iOS | browser, mobile apps |
 | Also needs | **nothing** | LibreOffice or OpenOffice | nothing | nothing | nothing |
 | XRechnung and ZUGFeRD | yes | yes | yes | yes | yes |
-| Payment reminders | yes, three levels | yes | overview of overdue invoices, levels in the web version | yes | yes, with levels |
-| Online shops | Shopify, Amazon, Gambio, xt:Commerce, modified, osCommerce ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce | – | through extensions | – |
+| Payment reminders | yes, three levels | yes | overview of overdue invoices, levels in the web version | yes | yes, with levels, from plan Buchhaltung |
+| Online shops | Shopify, Amazon, Gambio, xt:Commerce, modified, osCommerce ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce in testing | – | through extensions | through partner integrations |
 | Cash register with TSE | **Epson, fiskaly** ¹ | – | – | – | – |
-| Bank transactions | statement as a file, any number of accounts. Direct fetch (FinTS) with your own registration ¹ | – | – | online banking | online banking |
-| Cash book (Kassenbuch) | yes | – | – | yes, from plan L | [yes](https://hilfe.sevdesk.de/de/articles/9360787-kassenbuch) |
-| Advance VAT return (Umsatzsteuer-Voranmeldung) | figures and a file to upload in Mein ELSTER. Direct filing with your own developer access ¹ | through partner software | – | yes, from plan L | yes |
+| Bank transactions | statement as a file, any number of accounts. Direct fetch (FinTS) with your own registration ¹ | – | – | online banking | online banking, from plan Buchhaltung |
+| Cash book (Kassenbuch) | yes | – | – | yes, from plan L | [yes](https://hilfe.sevdesk.de/de/articles/9360787-kassenbuch), from plan Buchhaltung |
+| Advance VAT return (Umsatzsteuer-Voranmeldung) | figures and a file to upload in Mein ELSTER. Direct filing with your own developer access ¹ | through partner software | – | yes, from plan L | yes, from plan Buchhaltung |
 | Phone app | with your own server, installed from the browser ¹ | – | web version | yes | yes |
+
+</details>
 
 – : not stated on the pages listed. ¹ Not yet tested with real devices, shops or a real submission, see [Limits](#limits). Prices without VAT and without limited-time discounts.
 
-Sources (in German): Fakturama ([features](https://www.fakturama.info/), [download](https://www.fakturama.info/download/), [version 2.2.0](https://www.fakturama.info/version-2-2-0/)), [Rechly Desktop](https://rechly.de/desktop), [Lexware Office](https://www.lexware.de/preise/), [sevdesk](https://sevdesk.de/preise/). Something out of date? Please open an [issue](../../issues) and we will correct it.
+Sources (in German): Fakturama ([features](https://www.fakturama.info/), [download](https://www.fakturama.info/download/), [version 2.2.0](https://www.fakturama.info/version-2-2-0/)), [Rechly Desktop](https://rechly.de/desktop), [Lexware Office](https://www.lexware.de/preise/), sevdesk ([prices](https://sevdesk.de/preise/), [integrations](https://sevdesk.de/integrationen/)). Something out of date? Please open an [issue](../../issues) and we will correct it.
 
 **When another product suits you better:** you want to file the advance VAT return without Mein ELSTER and without developer access of your own, connect your bank account online without registering for it yourself or work from your phone without setting up a server of your own. Cloud services such as Lexware Office and sevdesk are made for that.
 
