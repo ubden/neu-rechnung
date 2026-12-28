@@ -97,7 +97,7 @@ Program DATEV'e hiçbir şey göndermez; vergi dairesine yalnızca doğrudan gö
 
 ## Kendi sunucunuzda
 
-0.6.0 sürümünden itibaren Neu-Rechnung isteğe bağlı olarak birden çok kişi için sunucu olarak da çalışır ([kılavuz, Almanca](docs/server.md)). Yukarıdakilerin hepsi orada da geçerlidir. Farklar şunlardır:
+0.8.0 sürümünden itibaren Neu-Rechnung isteğe bağlı olarak birden çok kişi için sunucu olarak da çalışır ([kılavuz, Almanca](docs/server.md)). Yukarıdakilerin hepsi orada da geçerlidir. Farklar şunlardır:
 
 - **Sunucuyu siz işletirsiniz.** Sunucu bir sağlayıcıdaysa verilerinizi sizin adınıza işler. Bunun için onunla bir veri işleme sözleşmesi (Auftragsverarbeitung) gerekir.
 - **Kullanıcılar:** Ad, giriş adı, rol, dil, son giriş, parolanın özeti ve açıksa ikinci adımın şifrelenmiş anahtarı saklanır. Parolanın kendisi hiçbir yerde durmaz.

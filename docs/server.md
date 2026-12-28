@@ -2,6 +2,12 @@
 
 Für alle, die zu mehreren arbeiten oder Neu-Rechnung im Browser und auf dem Handy nutzen wollen. Der Server läuft bei Ihnen, auf einem eigenen Rechner oder bei einem Anbieter Ihrer Wahl. An uns gehen keine Daten.
 
+> **Der Server ist Beta.** Automatische Tests prüfen ihn bei jeder Änderung, auch mit Docker und PostgreSQL. Eine unabhängige Sicherheitsprüfung gab es noch nicht, und im Alltag ist er kaum erprobt. Bis dahin raten wir:
+>
+> - Betreiben Sie ihn im eigenen Netz oder hinter einem VPN, nicht offen im Internet.
+> - Muss er doch offen erreichbar sein, schalten Sie für jedes Konto die Anmeldung in zwei Schritten ein und spielen Sie neue Versionen gleich ein.
+> - Heben Sie Kopien der [Sicherungen](#sichern) an einem anderen Ort auf.
+
 Arbeiten Sie allein an einem Rechner, brauchen Sie das alles nicht. Dafür gibt es das [installierte Programm](../README.md#installieren).
 
 [Installieren](#installieren) · [Im Netz erreichbar machen](#im-netz-erreichbar-machen) · [Benutzer](#benutzer-und-rollen) · [Handy](#auf-dem-handy) · [Sichern](#sichern) · [Aktualisieren](#aktualisieren) · [Umziehen](#umziehen) · [Ausgesperrt](#ausgesperrt) · [Ohne Docker](#ohne-docker) · [Einstellungen](#alle-einstellungen) · [Grenzen](#grenzen)
@@ -32,6 +38,8 @@ Nach dem Start ist Neu-Rechnung nur von diesem Rechner aus erreichbar. Das ist A
 ## Im Netz erreichbar machen
 
 ### Mit eigenem Namen im Internet
+
+Solange der Server Beta ist, raten wir davon ab, ihn für alle offen ins Internet zu stellen. Sicherer ist er [im eigenen Netz](#nur-im-eigenen-netz) oder hinter einem VPN.
 
 Legen Sie neben `compose.yaml` eine Datei `.env` mit zwei Zeilen an:
 
@@ -161,7 +169,7 @@ Stellt eine neue Version die Datenbank um, legt der Server vorher eine Kopie an 
 Wollen Sie selbst bestimmen, wann eine neue Version kommt, nennen Sie sie in `.env`:
 
 ```ini
-NR_VERSION=0.6.0
+NR_VERSION=0.8.0
 ```
 
 Die Datei `compose.yaml` ändert sich selten. Ob sich etwas getan hat, steht in den [Änderungen](../CHANGELOG.md).
@@ -263,6 +271,7 @@ Ohne Docker, als Umgebungsvariablen:
 
 ## Grenzen
 
+- **Beta.** Noch ohne unabhängige Sicherheitsprüfung und kaum im Alltag erprobt, siehe [oben](#neu-rechnung-als-server).
 - **Keine Kasse mit Bargeld.** TSE, Kassenlade und Kartengerät gibt es nur im installierten Programm.
 - **Drucken** geht über den Browser und den Drucker, der dort eingerichtet ist.
 - **Ein Server je Datenbank.** Ein zweiter wird abgewiesen, denn zwei vergäben Rechnungsnummern doppelt.

@@ -28,7 +28,7 @@ Nothing to install, no sign-up, with a made-up company. What you enter stays in 
 - **As little typing as possible.** The app reads supplier, amount and date from PDFs and e-invoices, suggests the matching invoice for bank payments and remembers what comes back regularly.
 - **One app instead of many.** Quotes, invoices, reminders, expenses, bank, EÜR, stock, labels, time, site measurement, cash register and online shops. Switch off what you do not need and it disappears from the menu.
 - **Double-click and go.** No Java, LibreOffice, Docker, database or administrator rights. Updates arrive by themselves.
-- **Together, if you like.** As your own [server](docs/server.md), Neu-Rechnung runs in the browser and on the phone, with users and roles. The data still stays with you.
+- **Together, if you like.** As your own [server](docs/server.md) (beta), Neu-Rechnung runs in the browser and on the phone, with users and roles. The data still stays with you.
 
 ![Writing an invoice with a live PDF preview](docs/images/en-editor.png)
 
@@ -128,7 +128,7 @@ It covers standard, partial, prepayment, final, cancellation, correction, credit
 
 ### Office and safety
 
-- **Several people** with your own server: roles from owner to tax adviser, roles of your own, approval of drafts, two-step sign-in.
+- **Several people** with your own server (beta): roles from owner to tax adviser, roles of your own, approval of drafts, two-step sign-in.
 - **Several companies** in one app, each with its own database, numbers and backup.
 - **Import from your old software**: customers and products from CSV or Excel, with columns recognised automatically.
 - **Modules**: switch off what you do not need and it disappears from the menu.
@@ -155,6 +155,8 @@ docker compose up -d
 - **Phone:** put it on the home screen, photograph receipts, record time, even without a connection.
 - **PostgreSQL** is included and sets itself up. Certificate, daily backup and checks run by themselves.
 - **Moving** takes one file, from the computer to the server and back.
+
+**The server is beta.** It has not had an independent security review yet. Run it in your own network or behind a VPN, not openly on the internet.
 
 The cash register is not included, it exists only in the installed app. For everything else see the [server guide](docs/server.md) (in German).
 
@@ -216,7 +218,7 @@ Please read these points before you rely on the app.
 - **The advance VAT return has not been tried with a real submission yet.** Without developer access of your own the app sends nothing; it creates a file that you upload, check and submit in Mein ELSTER. Direct filing has only been tested against a simulated ERiC. Switch on “Test only” there first, and compare every figure the first time. ERiC does not exist for Linux on ARM processors.
 - **The cash book does not replace a cash register.** It takes over what you have already recorded on paper and therefore prints no receipt itself. Ask your tax adviser whether it is enough for your business.
 - The DATEV export contains outgoing invoices, not self-billing or incoming ones. Do a test import with your tax adviser before you rely on it.
-- The installed app is for one person on one computer. For several people there is the [server](docs/server.md). **It is new.** It is tested automatically, including with PostgreSQL, but not yet proven in daily work and on many phones. There is no cash register, card terminal or cash drawer on it.
+- The installed app is for one person on one computer. For several people there is the [server](docs/server.md). **It is beta.** It is tested automatically, including with PostgreSQL. It has not had an independent security review yet and is not proven in daily work and on many phones. There is no cash register, card terminal or cash drawer on it.
 - On macOS and Linux, every version is installed, started and checked with an e-invoice automatically. It has seen little everyday use there so far.
 
 <details>

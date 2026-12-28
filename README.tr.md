@@ -28,7 +28,7 @@ Kurulum ve kayıt yok, uydurma bir firmayla açılır. Girdikleriniz tarayıcıd
 - **Mümkün olduğunca az yazarsınız.** Satıcıyı, tutarı ve tarihi program PDF'ten ve e-faturadan okur. Banka hareketine uygun faturayı önerir. Tekrar edenleri aklında tutar.
 - **Birçok program yerine tek program.** Teklif, fatura, ihtar, gider, banka, EÜR, stok, etiket, çalışma süresi, metraj, kasa ve online mağaza. İhtiyaç duymadığınızı kapatırsınız, menüden kaybolur.
 - **Çift tıklayın, hazır.** Java, LibreOffice, Docker, veritabanı ya da yönetici yetkisi gerekmez. Güncellemeler kendiliğinden gelir.
-- **İsterseniz birlikte çalışırsınız.** Kendi [sunucunuzda](docs/server.md) Neu-Rechnung tarayıcıda ve telefonda, kullanıcılar ve rollerle çalışır. Veriler yine sizde kalır.
+- **İsterseniz birlikte çalışırsınız.** Kendi [sunucunuzda](docs/server.md) (beta) Neu-Rechnung tarayıcıda ve telefonda, kullanıcılar ve rollerle çalışır. Veriler yine sizde kalır.
 
 ![Fatura yazılırken PDF sağda oluşur](docs/images/tr-editor.png)
 
@@ -131,7 +131,7 @@ Görsellerdeki bütün firma ve kişiler uydurmadır.
 - **Eski programdan geçiş:** müşteri ve ürünleri CSV veya Excel dosyasından alır, sütunları kendisi tanır.
 - **Modüller:** ihtiyaç duymadığınız özelliği kapatırsınız, menüden kaybolur.
 - **İsterseniz buluta yedek:** şifreli ve her gün. Hetzner, IONOS, OVHcloud, AWS ve Wasabi hazır gelir; OneDrive, Dropbox, Nextcloud veya iCloud klasörünüz varsa o da olur.
-- **Birden çok kişi:** Kendi sunucunuzda işletme sahibinden mali müşavire kadar roller, kendi rolleriniz, taslak onayı ve iki adımlı giriş.
+- **Birden çok kişi (beta):** Kendi sunucunuzda işletme sahibinden mali müşavire kadar roller, kendi rolleriniz, taslak onayı ve iki adımlı giriş.
 - **Üç dil:** Almanca, İngilizce ve Türkçe, ayarlardan değişir. Müşteriye giden belgeler Almanca kalır.
 
 ## Kurulum
@@ -160,6 +160,8 @@ docker compose up -d
 - **Telefon:** Ana ekrana ekleyin, belge fotoğrafı çekin, süre girin. Bağlantı yokken de olur.
 - **PostgreSQL** birlikte gelir ve kendini kurar. Sertifika, günlük yedek ve denetim kendiliğinden çalışır.
 - **Taşınma** tek dosyayla olur, bilgisayardan sunucuya ve geri.
+
+**Sunucu beta aşamasındadır.** Bağımsız bir güvenlik incelemesi henüz yapılmadı. Onu kendi ağınızda veya bir VPN arkasında çalıştırın, internete açık bırakmayın.
 
 Nakit kasa sunucuda yoktur, yalnızca bilgisayara kurulan programdadır. Ayrıntılar [sunucu kılavuzunda](docs/server.md) (Almanca).
 
@@ -252,7 +254,7 @@ Programa güvenmeden önce bu maddeleri okuyun.
 - **KDV ön beyanı gerçek bir gönderimle henüz denenmedi.** Kendi geliştirici erişiminiz yoksa program hiçbir şey göndermez; Mein ELSTER’e yükleyeceğiniz dosyayı hazırlar, orada kontrol edip siz gönderirsiniz. Doğrudan gönderim şimdiye kadar yalnızca taklit bir ERiC ile sınandı. Orada önce “Yalnızca dene” seçeneğini açın ve ilk seferde her rakamı karşılaştırın. ARM işlemcili Linux bilgisayarlar için ERiC yoktur.
 - **Kasa defteri yazarkasanın yerini tutmaz.** Kâğıtta zaten yazdığınız kaydı devralır, bu yüzden kendisi makbuz yazdırmaz. İşletmenize yetip yetmediğini mali müşavirinize sorun.
 - DATEV dosyası, yayımlanmış biçim tanımına (EXTF 700) göre üretilir. Kestiğiniz faturaları içerir; § 14 Abs. 2 UStG Gutschrift belgeleri ve gelen faturalar içinde yoktur. İlk gerçek kullanımdan önce mali müşavirinizle deneme aktarımı yapın.
-- Kurulan program tek kişi ve tek bilgisayar içindir. Birden çok kişi için [sunucu](docs/server.md) vardır. **Sunucu yenidir.** PostgreSQL dahil kendiliğinden sınanır, ama günlük işte ve çeşitli telefonlarda henüz denenmedi. Kasa, kart cihazı ve para çekmecesi orada yoktur.
+- Kurulan program tek kişi ve tek bilgisayar içindir. Birden çok kişi için [sunucu](docs/server.md) vardır. **Sunucu beta aşamasındadır.** PostgreSQL dahil kendiliğinden sınanır. Bağımsız bir güvenlik incelemesi henüz yapılmadı, günlük işte ve çeşitli telefonlarda da denenmedi. Kasa, kart cihazı ve para çekmecesi orada yoktur.
 - Her sürüm macOS ve Linux’ta otomatik olarak kurulur, açılır ve bir e-faturayla denenir. Günlük kullanımda ise oralarda henüz az denendi.
 
 <details>

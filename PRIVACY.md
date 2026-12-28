@@ -97,7 +97,7 @@ An DATEV schickt das Programm nichts, an das Finanzamt nur beim direkten Senden,
 
 ## Auf einem eigenen Server
 
-Ab Version 0.6.0 läuft Neu-Rechnung auf Wunsch auch als Server für mehrere Personen ([Anleitung](docs/server.md)). Alles Bisherige gilt dort genauso, mit diesen Unterschieden:
+Ab Version 0.8.0 läuft Neu-Rechnung auf Wunsch auch als Server für mehrere Personen ([Anleitung](docs/server.md)). Alles Bisherige gilt dort genauso, mit diesen Unterschieden:
 
 - **Betreiber sind Sie.** Steht der Server bei einem Anbieter, verarbeitet dieser Ihre Daten in Ihrem Auftrag. Dafür brauchen Sie mit ihm eine Vereinbarung zur Auftragsverarbeitung.
 - **Benutzer:** Gespeichert sind Name, Anmeldename, Rolle, Sprache, letzte Anmeldung, der Prüfwert des Passworts und auf Wunsch der verschlüsselte Schlüssel für den zweiten Schritt. Das Passwort selbst steht nirgends.

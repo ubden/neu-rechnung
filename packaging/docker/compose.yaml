@@ -1,9 +1,10 @@
-# Neu-Rechnung als Server für mehrere Personen. Diese eine Datei genügt.
+# Neu-Rechnung als Server für mehrere Personen (Beta). Diese eine Datei genügt.
 #
 #   docker compose up -d                 startet alles, die Passwörter entstehen dabei von selbst
 #   docker compose logs rechnung         zeigt beim ersten Start den Einrichtungscode
 #
 # Danach läuft Neu-Rechnung auf http://localhost:8080, erreichbar nur von diesem Rechner.
+# Der Server ist Beta: bitte im eigenen Netz oder hinter einem VPN betreiben, nicht offen im Internet.
 # Für andere Geräte braucht es einen Namen im Internet. Dazu neben diese Datei eine Datei „.env“ mit zwei Zeilen legen:
 #
 #   COMPOSE_PROFILES=internet

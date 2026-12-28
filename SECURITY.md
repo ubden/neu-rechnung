@@ -19,7 +19,7 @@ Only the latest version gets fixes.
 
 ## What the server protects
 
-The optional [server](docs/server.md) for several people adds:
+The optional [server](docs/server.md) for several people is **beta**. It has not had an independent security review yet, so run it in your own network or behind a VPN, not openly on the internet. It adds:
 
 - Every call is checked on the server against the role of the person in that company. The interface only hides what is not allowed.
 - Passwords are stored as scrypt hashes. A second step (TOTP) is available for every account. Repeated wrong attempts are slowed down per account and per address.

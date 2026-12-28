@@ -97,7 +97,7 @@ The app sends nothing to DATEV, something to the tax office only when you file d
 
 ## On your own server
 
-From version 0.6.0, Neu-Rechnung can also run as a server for several people ([guide, in German](docs/server.md)). Everything above applies there too, with these differences:
+From version 0.8.0, Neu-Rechnung can also run as a server for several people ([guide, in German](docs/server.md)). Everything above applies there too, with these differences:
 
 - **You are the operator.** If the server is with a hosting provider, that provider processes your data on your behalf. You need a data processing agreement with them.
 - **Users:** the server stores name, login name, role, language, last sign-in, a hash of the password and, if switched on, the encrypted key for the second step. The password itself is not stored anywhere.

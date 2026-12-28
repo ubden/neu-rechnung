@@ -28,7 +28,7 @@ Ohne Installation und ohne Anmeldung, mit einer erfundenen Firma. Was Sie eingeb
 - **So wenig tippen wie möglich.** Lieferant, Betrag und Datum liest das Programm aus PDF und E-Rechnung. Zu Bankumsätzen schlägt es die Rechnung vor. Wiederkehrendes merkt es sich.
 - **Ein Programm statt vieler.** Angebot, Rechnung, Mahnung, Ausgaben, Bank, EÜR, Lager, Etiketten, Zeiten, Aufmaß, Kasse und Onlineshop. Was Sie nicht brauchen, schalten Sie aus, und es verschwindet aus dem Menü.
 - **Doppelklick, fertig.** Kein Java, kein LibreOffice, kein Docker, keine Datenbank, keine Administratorrechte. Updates kommen von selbst.
-- **Zu mehreren, wenn Sie wollen.** Als eigener [Server](docs/server.md) läuft Neu-Rechnung im Browser und auf dem Handy, mit Benutzern und Rollen. Auch dann liegen die Daten bei Ihnen.
+- **Zu mehreren, wenn Sie wollen.** Als eigener [Server](docs/server.md) (Beta) läuft Neu-Rechnung im Browser und auf dem Handy, mit Benutzern und Rollen. Auch dann liegen die Daten bei Ihnen.
 
 ![Rechnung schreiben, rechts entsteht das PDF](docs/images/de-editor.png)
 
@@ -128,7 +128,7 @@ Alle Firmen und Personen auf den Bildern sind erfunden.
 
 ### Büro und Sicherheit
 
-- **Mehrere Personen** mit dem eigenen Server: Rollen von Inhaber bis Steuerberatung, eigene Rollen, Freigabe von Entwürfen, Anmeldung in zwei Schritten.
+- **Mehrere Personen** mit dem eigenen Server (Beta): Rollen von Inhaber bis Steuerberatung, eigene Rollen, Freigabe von Entwürfen, Anmeldung in zwei Schritten.
 - **Mehrere Firmen** in einem Programm, jede mit eigener Datenbank, eigenen Nummern und eigener Sicherung.
 - **Übernahme aus dem alten Programm**: Kunden und Artikel aus CSV oder Excel. Die Spalten erkennt das Programm selbst.
 - **Module**: Was ein Betrieb nicht braucht, lässt sich ausschalten und verschwindet aus dem Menü.
@@ -161,6 +161,8 @@ docker compose up -d
 - **Handy:** auf dem Startbildschirm ablegen, Belege fotografieren, Zeiten erfassen, auch ohne Verbindung.
 - **PostgreSQL** ist dabei und richtet sich selbst ein. Zertifikat, tägliche Sicherung und Prüfung laufen von selbst.
 - **Umziehen** geht mit einer Datei, vom Rechner auf den Server und zurück.
+
+**Der Server ist Beta.** Eine unabhängige Sicherheitsprüfung gab es noch nicht. Betreiben Sie ihn im eigenen Netz oder hinter einem VPN, nicht offen im Internet.
 
 Nicht dabei ist die Kasse mit Bargeld, die gibt es nur im installierten Programm. Alles Weitere steht in der [Anleitung für den Server](docs/server.md).
 
@@ -253,7 +255,7 @@ Lesen Sie diese Punkte, bevor Sie sich auf das Programm verlassen.
 - **Die Umsatzsteuer-Voranmeldung ist noch nicht mit einer echten Übertragung erprobt.** Ohne eigenen Entwicklerzugang sendet das Programm nichts, sondern erzeugt eine Datei, die Sie in Mein ELSTER hochladen, prüfen und dort absenden. Das direkte Senden ist bisher nur mit einem Nachbau von ERiC geprüft. Schalten Sie dort zuerst „Nur testen“ ein, und vergleichen Sie beim ersten Mal jede Zahl. Auf Rechnern mit Linux und ARM-Prozessor gibt es ERiC nicht.
 - **Das Kassenbuch ersetzt keine Kasse.** Es übernimmt, was Sie schon auf Papier festgehalten haben, und druckt deshalb selbst keine Quittung. Ob es für Ihren Betrieb reicht, klären Sie mit Ihrer Steuerberatung.
 - Der DATEV-Export folgt der veröffentlichten Formatbeschreibung (EXTF 700). Er enthält Ausgangsrechnungen, aber keine Gutschriften nach § 14 Abs. 2 UStG und keine Eingangsrechnungen. Machen Sie vor dem ersten echten Einsatz einen Probeimport mit Ihrer Kanzlei.
-- Das installierte Programm ist für eine Person an einem Rechner. Für mehrere gibt es den [Server](docs/server.md). **Er ist neu.** Geprüft wird er automatisch, auch mit PostgreSQL, im Alltag und auf vielen Handys ist er noch nicht erprobt. Kasse, Kartengerät und Kassenlade gibt es dort nicht.
+- Das installierte Programm ist für eine Person an einem Rechner. Für mehrere gibt es den [Server](docs/server.md). **Er ist Beta.** Geprüft wird er automatisch, auch mit PostgreSQL. Eine unabhängige Sicherheitsprüfung steht noch aus, im Alltag und auf vielen Handys ist er noch nicht erprobt. Kasse, Kartengerät und Kassenlade gibt es dort nicht.
 - Unter macOS und Linux wird jede Version automatisch installiert, gestartet und mit einer E-Rechnung geprüft. Im Alltag ist sie dort noch wenig erprobt.
 
 <details>
