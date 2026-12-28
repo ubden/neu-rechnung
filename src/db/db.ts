@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -227,10 +227,62 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX payments_cash ON payments(cash_id) WHERE cash_id IS NOT NULL;
   CREATE TRIGGER payments_locked_a BEFORE UPDATE OF account, cash_id ON payments BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
   `,
+  `
+  -- Wer etwas getan hat. Am einzelnen Rechner bleibt das leer, ältere Zeilen behalten ihre Prüfsumme.
+  ALTER TABLE audit ADD COLUMN actor TEXT;
+  -- Stand vor und nach einer Änderung an Stammdaten und Einstellungen. id ist die Zeile im Protokoll, dort stehen nur Feldnamen und Prüfsumme.
+  -- Wird ein Kunde ohne Belege gelöscht, verschwinden auch seine früheren Angaben, und die Kette bleibt trotzdem prüfbar.
+  CREATE TABLE history (id INTEGER PRIMARY KEY REFERENCES audit(id), entity TEXT NOT NULL, entity_id TEXT, was TEXT NOT NULL, now TEXT, salt TEXT NOT NULL) STRICT;
+  CREATE INDEX history_entity ON history(entity, entity_id);
+  CREATE TRIGGER history_locked_u BEFORE UPDATE ON history BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER history_locked_d BEFORE DELETE ON history WHEN OLD.entity <> 'contact' OR EXISTS (SELECT 1 FROM contacts WHERE id = CAST(OLD.entity_id AS INTEGER)) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+
+  -- Abgeschlossene Monate. Eine Zeile schließt auch alles davor ab und lässt sich nicht zurücknehmen.
+  CREATE TABLE closings (month TEXT PRIMARY KEY, at TEXT NOT NULL, data TEXT NOT NULL) STRICT;
+  CREATE TRIGGER closings_locked_i BEFORE INSERT ON closings WHEN NEW.month <= (SELECT max(month) FROM closings) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER closings_locked_u BEFORE UPDATE ON closings BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER closings_locked_d BEFORE DELETE ON closings BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  -- In einem abgeschlossenen Monat hebt eine Gegenbuchung auf, was sonst als entfernt markiert würde. undoes nennt die aufgehobene Zeile.
+  ALTER TABLE payments ADD COLUMN undoes INTEGER REFERENCES payments(id);
+  ALTER TABLE entries ADD COLUMN undoes INTEGER REFERENCES entries(id);
+  CREATE UNIQUE INDEX payments_undoes ON payments(undoes) WHERE undoes IS NOT NULL;
+  CREATE UNIQUE INDEX entries_undoes ON entries(undoes) WHERE undoes IS NOT NULL;
+  CREATE TRIGGER payments_locked_r BEFORE UPDATE OF undoes ON payments BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER entries_locked_r BEFORE UPDATE OF undoes ON entries BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  -- Was gilt: weder entfernt noch durch eine Gegenbuchung aufgehoben
+  CREATE VIEW live_payments AS SELECT * FROM payments p WHERE p.voided = 0 AND p.undoes IS NULL AND NOT EXISTS (SELECT 1 FROM payments x WHERE x.undoes = p.id);
+  CREATE VIEW live_entries AS SELECT * FROM entries e WHERE e.voided = 0 AND e.undoes IS NULL AND NOT EXISTS (SELECT 1 FROM entries x WHERE x.undoes = e.id);
+  -- Eine E-Rechnung gehört zu höchstens einer geltenden Ausgabe.
+  DROP INDEX entries_incoming;
+  CREATE INDEX entries_incoming ON entries(incoming_id) WHERE incoming_id IS NOT NULL;
+  CREATE TRIGGER entries_incoming_i BEFORE INSERT ON entries WHEN NEW.incoming_id IS NOT NULL AND EXISTS (SELECT 1 FROM live_entries WHERE incoming_id = NEW.incoming_id) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER entries_incoming_u BEFORE UPDATE OF incoming_id ON entries WHEN NEW.incoming_id IS NOT NULL AND EXISTS (SELECT 1 FROM live_entries WHERE incoming_id = NEW.incoming_id AND id <> NEW.id) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER entries_closed_u BEFORE UPDATE ON entries WHEN (substr(OLD.date, 1, 7) <= (SELECT max(month) FROM closings) OR (NEW.date <> OLD.date AND substr(NEW.date, 1, 7) <= (SELECT max(month) FROM closings)))
+    AND (NEW.supplier <> OLD.supplier OR NEW.number <> OLD.number OR NEW.date <> OLD.date OR NEW.category <> OLD.category OR NEW.gross <> OLD.gross OR NEW.taxes <> OLD.taxes OR NEW.years IS NOT OLD.years OR NEW.tax_year IS NOT OLD.tax_year OR NEW.vat <> OLD.vat OR NEW.voided <> OLD.voided) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER payments_closed_u BEFORE UPDATE ON payments WHEN substr(OLD.date, 1, 7) <= (SELECT max(month) FROM closings)
+    AND (NEW.voided <> OLD.voided OR (OLD.bank_tx IS NOT NULL AND (NEW.bank_tx IS NOT OLD.bank_tx OR NEW.bank_amount IS NOT OLD.bank_amount))) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER entry_files_closed_u BEFORE UPDATE OF voided ON entry_files WHEN (SELECT substr(date, 1, 7) FROM entries WHERE id = OLD.entry_id) <= (SELECT max(month) FROM closings) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER bank_tx_closed_d BEFORE DELETE ON bank_tx WHEN substr(OLD.date, 1, 7) <= (SELECT max(month) FROM closings) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+
+  -- Fassungen der Verfahrensdokumentation. facts hält fest, von welchen Einstellungen sie ausgeht.
+  CREATE TABLE procedures (id INTEGER PRIMARY KEY, at TEXT NOT NULL, facts TEXT NOT NULL, answers TEXT NOT NULL, sha256 TEXT NOT NULL, bytes BLOB NOT NULL) STRICT;
+  CREATE TRIGGER procedures_locked_i BEFORE INSERT ON procedures WHEN NEW.id <> (SELECT coalesce(max(id), 0) + 1 FROM procedures) BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER procedures_locked_u BEFORE UPDATE ON procedures BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  CREATE TRIGGER procedures_locked_d BEFORE DELETE ON procedures BEGIN SELECT RAISE(ABORT, 'LOCKED'); END;
+  `,
 ]
 const APP_ID = 0x4e527231 // "NRr1"
 
+const ZERO = '0'.repeat(64)
+
 export type Row = Record<string, string | number | null | Uint8Array>
+export interface Verified { ok: boolean; entries: number; documents: number; problems: string[] }
+/** Letzte Zeile des Protokolls. Sie steht für alles davor. */
+export interface Head { id: number; hash: string; at: string }
+interface AuditRow { id: number; at: string; action: string; entity: string; entity_id: string | null; detail: string; prev: string; hash: string; actor: string | null }
+/** Ältere Zeilen kennen keine Person, ihre Prüfsumme bleibt, wie sie war. */
+const link = (r: Omit<AuditRow, 'id' | 'hash'>): string => sha256([r.prev, r.at, r.action, r.entity, r.entity_id ?? '', r.detail, ...(r.actor === null ? [] : [r.actor])].join('\n'))
+const stateHash = (h: { salt: string; was: string; now: string | null }): string => sha256([h.salt, h.was, h.now ?? ''].join('\n'))
 export const sha256 = (b: Uint8Array | string): string => createHash('sha256').update(b).digest('hex')
 
 const copies = (path: string) => join(dirname(path), 'Vor dem Update')
@@ -253,6 +305,8 @@ function dropCopies(path: string): void {
 export class Db {
   raw: DatabaseSync
   path: string
+  /** Wer gerade arbeitet. Das setzt nur der Server mit mehreren Benutzern. */
+  actor: () => string | null = () => null
   constructor(path: string) {
     this.path = path
     this.raw = new DatabaseSync(path)
@@ -273,38 +327,77 @@ export class Db {
   }
 
   /** Verkettetes Änderungsprotokoll: jede Zeile enthält die Prüfsumme der vorherigen. */
-  audit(action: string, entity: string, id: string | number | null, detail: unknown = {}): void {
-    const prev = this.get<{ hash: string }>('SELECT hash FROM audit ORDER BY id DESC LIMIT 1')?.hash ?? '0'.repeat(64)
-    const at = new Date().toISOString(), d = JSON.stringify(detail), eid = id === null ? null : String(id)
-    this.run('INSERT INTO audit (at, action, entity, entity_id, detail, prev, hash) VALUES (?,?,?,?,?,?,?)', at, action, entity, eid, d, prev, sha256([prev, at, action, entity, eid ?? '', d].join('\n')))
+  audit(action: string, entity: string, id: string | number | null, detail: unknown = {}): number {
+    const r = { at: new Date().toISOString(), action, entity, entity_id: id === null ? null : String(id), detail: JSON.stringify(detail), prev: this.head()?.hash ?? ZERO, actor: this.actor() }
+    return this.run('INSERT INTO audit (at, action, entity, entity_id, detail, prev, hash, actor) VALUES (?,?,?,?,?,?,?,?)', r.at, r.action, r.entity, r.entity_id, r.detail, r.prev, link(r), r.actor)
+  }
+  head(): Head | undefined { return this.get<Head & Record<string, never>>('SELECT id, hash, at FROM audit ORDER BY id DESC LIMIT 1') }
+  /** Hält eine Änderung an Stammdaten oder Einstellungen fest. Ohne Unterschied entsteht nichts. Passwörter gehören nicht hierher. Nur in einer Transaktion aufrufen. */
+  change(entity: string, id: string | number | null, was: object | null, now: object | null): void {
+    if (!was) { if (now) this.audit('create', entity, id); return }
+    const a = was as Record<string, unknown>, b = (now ?? {}) as Record<string, unknown>, fields = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).sort()
+    if (now && !fields.length) return
+    // Das Salz sorgt dafür, dass sich aus der Prüfsumme nach einer Löschung nichts mehr erraten lässt.
+    const h = { salt: randomBytes(16).toString('hex'), was: JSON.stringify(was), now: now && JSON.stringify(now) }
+    const row = this.audit(now ? 'update' : 'delete', entity, id, { ...(now ? { fields } : {}), state: stateHash(h) })
+    this.run('INSERT INTO history (id, entity, entity_id, was, now, salt) VALUES (?,?,?,?,?,?)', row, entity, id === null ? null : String(id), h.was, h.now, h.salt)
   }
 
   /** Prüft Protokollkette und Prüfsummen aller festgeschriebenen Belege. */
-  verify(): { ok: boolean; entries: number; documents: number; problems: string[] } {
-    const problems: string[] = []
-    let prev = '0'.repeat(64)
-    const rows = this.all<{ id: number; at: string; action: string; entity: string; entity_id: string | null; detail: string; prev: string; hash: string }>('SELECT * FROM audit ORDER BY id')
-    const finals = new Map<string, string>(), till = new Map<string, string>(), cash = new Map<string, string>()
-    for (const r of rows) {
-      if (r.prev !== prev || r.hash !== sha256([r.prev, r.at, r.action, r.entity, r.entity_id ?? '', r.detail].join('\n'))) problems.push(`audit:${r.id}`)
-      prev = r.hash
-      if (r.action === 'finalize') finals.set(r.entity_id!, (JSON.parse(r.detail) as { hash: string }).hash)
-      if (r.entity === 'cash_book' && r.action === 'book') cash.set(r.entity_id!, (JSON.parse(r.detail) as { hash: string }).hash)
-      if (r.entity === 'till_receipt' || r.entity === 'till_closing') till.set(`${r.entity}:${r.entity_id}`, (JSON.parse(r.detail) as { hash: string }).hash)
+  verify(): Verified { const s = this.scan(); for (;;) { const r = s.next(); if (r.done) return r.value } }
+  /** Dieselbe Prüfung mit Pausen, damit das Programm dabei bedienbar bleibt. */
+  async verifySoon(rest: () => Promise<unknown>): Promise<Verified> { const s = this.scan(); for (;;) { const r = s.next(); if (r.done) return r.value; await rest() } }
+  /** Liest in Häppchen, damit auch große Datenbestände in den Speicher passen. Zwischen zwei Häppchen darf weitergearbeitet werden: Neue Zeilen kommen vor jedem Vergleich dazu. */
+  private *scan(): Generator<void, Verified> {
+    const problems: string[] = [], finals = new Map<string, string>(), booked = new Map<string, string>(), states = new Map<string, { state: string; who: string | null }>(), gone = new Set<string | null>()
+    let last = 0, prev = ZERO, entries = 0, documents = 0
+    const more = (): boolean => {
+      const rows = this.all<AuditRow>('SELECT id, at, action, entity, entity_id, detail, prev, hash, actor FROM audit WHERE id > ? ORDER BY id LIMIT 500', last)
+      for (const r of rows) {
+        if (r.prev !== prev || r.hash !== link(r)) problems.push(`audit:${r.id}`)
+        prev = r.hash; last = r.id; entries++
+        if (r.action === 'finalize') finals.set(r.entity_id!, (JSON.parse(r.detail) as { hash: string }).hash)
+        else if (r.action === 'contact_delete') gone.add(r.entity_id)
+        else if ((r.entity === 'cash_book' && r.action === 'book') || r.entity === 'till_receipt' || r.entity === 'till_closing' || (r.entity === 'month' && r.action === 'close') || r.entity === 'procedure') booked.set(`${r.entity}:${r.entity_id}`, (JSON.parse(r.detail) as { hash: string }).hash)
+        else if (r.detail.includes('"state":"')) { const d = JSON.parse(r.detail) as { state?: unknown }; if (typeof d.state === 'string' && /^[0-9a-f]{64}$/.test(d.state)) states.set(String(r.id), { state: d.state, who: r.entity === 'contact' ? r.entity_id : null }) }
+      }
+      return rows.length === 500
     }
-    const docs = this.all<{ id: number; number: string }>("SELECT id, number FROM documents WHERE status = 'final'")
-    for (const d of docs) if (finals.get(String(d.id)) !== this.docHash(d.id)) problems.push(`document:${d.number}`)
-    if (finals.size !== docs.length) problems.push('documents:count')
-    for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM artifacts')) if (sha256(a.bytes) !== a.sha256) problems.push(`artifact:${a.id}`)
-    for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM doc_files')) if (sha256(a.bytes) !== a.sha256) problems.push(`file:${a.id}`)
-    for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM incoming')) if (sha256(a.bytes) !== a.sha256) problems.push(`incoming:${a.id}`)
-    for (const a of this.all<{ id: number; sha256: string; bytes: Uint8Array }>('SELECT id, sha256, bytes FROM entry_files')) if (sha256(a.bytes) !== a.sha256) problems.push(`receipt:${a.id}`)
-    let booked = 0
-    for (const t of ['receipt', 'closing'] as const) for (const { id } of this.all<{ id: number }>(`SELECT id FROM till_${t}s`)) { booked++; if (till.get(`till_${t}:${id}`) !== this.tillHash(t, id)) problems.push(`till_${t}:${id}`) }
-    if (booked !== till.size) problems.push('till:count')
-    const book = this.all<{ id: number }>('SELECT id FROM cash_book'); for (const { id } of book) if (cash.get(String(id)) !== this.cashHash(id)) problems.push(`cash:${id}`)
-    if (book.length !== cash.size) problems.push('cash:count')
-    return { ok: problems.length === 0, entries: rows.length, documents: docs.length, problems }
+    const fresh = () => { while (more()); }
+    while (more()) yield
+
+    const seen = new Set<string>(), check = (d: { id: number; number: string }) => { seen.add(String(d.id)); documents++; if (finals.get(String(d.id)) !== this.docHash(d.id)) problems.push(`document:${d.number}`) }
+    for (let at = 0; ;) {
+      fresh(); const docs = this.all<{ id: number; number: string }>("SELECT id, number FROM documents WHERE status = 'final' AND id > ? ORDER BY id LIMIT 100", at)
+      docs.forEach(check); if (docs.length < 100) break
+      at = docs.at(-1)!.id; yield
+    }
+    for (const [name, table] of [['artifact', 'artifacts'], ['file', 'doc_files'], ['incoming', 'incoming'], ['receipt', 'entry_files'], ['procedure', 'procedures']]) for (let at = 0; ;) {
+      yield
+      // Dateien einzeln lesen, zusammen können es mehrere Gigabyte sein.
+      const ids = this.all<{ id: number }>(`SELECT id FROM ${table} WHERE id > ? ORDER BY id LIMIT 20`, at)
+      for (const { id } of ids) { const a = this.get<{ sha256: string; bytes: Uint8Array } & Record<string, never>>(`SELECT sha256, bytes FROM ${table} WHERE id = ?`, id); if (a && sha256(a.bytes) !== a.sha256) problems.push(`${name}:${id}`) }
+      if (ids.length < 20) break
+      at = ids.at(-1)!.id
+    }
+    for (let at = 0; ;) {
+      yield; fresh()
+      const rows = this.all<{ id: number; was: string; now: string | null; salt: string }>('SELECT id, was, now, salt FROM history WHERE id > ? ORDER BY id LIMIT 200', at)
+      for (const h of rows) { if (states.get(String(h.id))?.state !== stateHash(h)) problems.push(`history:${h.id}`); states.delete(String(h.id)) }
+      if (rows.length < 200) break
+      at = rows.at(-1)!.id
+    }
+
+    // Ab hier ohne Pause, damit die Zahlen zusammenpassen.
+    yield; fresh()
+    for (const d of this.all<{ id: number; number: string }>("SELECT id, number FROM documents WHERE status = 'final'")) if (!seen.has(String(d.id))) check(d)
+    if (finals.size !== documents) problems.push('documents:count')
+    const compare = (name: string, entity: string, rows: { id: number | string }[], hash: (id: never) => string) => { for (const { id } of rows) { const k = `${entity}:${id}`; if (booked.get(k) !== hash(id as never)) problems.push(`${name}:${id}`); booked.delete(k) } if ([...booked.keys()].some((k) => k.startsWith(`${entity}:`))) problems.push(`${name}:count`) }
+    compare('till_receipt', 'till_receipt', this.all('SELECT id FROM till_receipts'), (id: number) => this.tillHash('receipt', id)); compare('till_closing', 'till_closing', this.all('SELECT id FROM till_closings'), (id: number) => this.tillHash('closing', id))
+    compare('cash', 'cash_book', this.all('SELECT id FROM cash_book'), (id: number) => this.cashHash(id)); compare('month', 'month', this.all('SELECT month AS id FROM closings'), (id: string) => this.closingHash(id)); compare('procedure', 'procedure', this.all('SELECT id FROM procedures'), (id: number) => this.procedureHash(id))
+    // Frühere Angaben dürfen nur fehlen, wenn der Kunde gelöscht wurde.
+    for (const [id, x] of states) if ((x.who === null || !gone.has(x.who)) && !this.get('SELECT 1 FROM history WHERE id = ?', Number(id))) problems.push(`history:${id}`)
+    return { ok: problems.length === 0, entries, documents, problems }
   }
 
   docHash(id: number): string {
@@ -319,6 +412,17 @@ export class Db {
   /** Prüfsumme einer Zeile im Kassenbuch. Die Verbindung zum Kontoumsatz gehört nicht dazu, sie darf sich ändern. */
   cashHash(id: number): string { return sha256(JSON.stringify(Object.values(this.get('SELECT id, date, kind, amount, text, receipt, doc_id, entry_id, ref_id, bank_made, created_at FROM cash_book WHERE id = ?', id) ?? {}))) }
 
+  /** Prüfsumme eines Monatsabschlusses */
+  closingHash(month: string): string { return sha256(JSON.stringify(Object.values(this.get('SELECT month, at, data FROM closings WHERE month = ?', month) ?? {}))) }
+
+  /** Prüfsumme einer Fassung der Verfahrensdokumentation */
+  procedureHash(id: number): string { return sha256(JSON.stringify(Object.values(this.get('SELECT id, at, facts, answers, sha256 FROM procedures WHERE id = ?', id) ?? {}))) }
+
+  /** Letzte Protokollzeile einer Sicherung, ohne sie umzustellen. Fehlt darin eine der genannten Zeilen, gehört sie zu einem anderen Bestand. */
+  static headOf(path: string, marks: Pick<Head, 'id' | 'hash'>[] = []): Head | undefined {
+    let db: DatabaseSync | undefined
+    try { db = new DatabaseSync(path, { readOnly: true }); const has = db.prepare('SELECT 1 FROM audit WHERE id = ? AND hash = ?'); return marks.every((m) => has.get(m.id, m.hash)) ? (db.prepare('SELECT id, hash, at FROM audit ORDER BY id DESC LIMIT 1').get() as Head | undefined) : undefined } catch { return undefined } finally { db?.close() }
+  }
   static check(path: string): void {
     let db: DatabaseSync | undefined
     try {

@@ -1,8 +1,9 @@
+import type { Column } from './gdpdu.ts'
+
 /**
  * Dateien und Spalten der DSFinV-K 2.4, übernommen aus der index.xml, die das Bundeszentralamt für Steuern dazu veröffentlicht.
  * Typ: A = Text mit Höchstlänge, N = Zahl mit Nachkommastellen (ohne Angabe: ganze Zahl).
  */
-export type Column = readonly [name: string, type: string, text: string]
 /** Stehen in jeder Datei vorn und verbinden sie mit dem Kassenabschluss */
 export const KEYS: readonly Column[] = [['Z_KASSE_ID', 'A50', 'ID der (Abschluss-) Kasse'], ['Z_ERSTELLUNG', 'A30', 'Zeitpunkt des Kassenabschlusses'], ['Z_NR', 'N', 'Nr. des Kassenabschlusses']]
 export const TABLES: readonly (readonly [file: string, name: string, columns: readonly Column[]])[] = [

@@ -31,7 +31,8 @@ Schließen Sie einen Dienst an, zum Beispiel einen Cloud-Speicher, gelten dessen
 | Kasse: Belege, Beträge, Signaturen der TSE | Gesetzliche Aufzeichnung von Bargeschäften |
 | Kartenzahlungen: Betrag, Kartenart, Vorgangsnummer und die Kartennummer so gekürzt, wie das Kartengerät sie meldet | Zahlung der Rechnung zuordnen |
 | Verschickte E-Mails: Empfänger, Betreff, Zeit, Namen der Anhänge | Nachweis, was wann verschickt wurde |
-| Protokoll der Änderungen | Eingriffe in die Buchführung erkennbar machen |
+| Protokoll der Änderungen, ab Version 0.5.0 mit dem Stand von Firma, Kunden, Artikeln, Vorlagen und Einstellungen vor und nach jeder Änderung. Passwörter stehen nie darin. | Änderungen nachvollziehbar und Eingriffe in die Buchführung erkennbar machen |
+| Verfahrensdokumentation: zuständige Person, weitere Personen mit Zugang, Steuerberatung | Den Ablauf für das Finanzamt beschreiben |
 | Passwörter und Schlüssel der Dienste, die Sie anschließen | Dort anmelden |
 
 Welche dieser Daten entstehen, hängt davon ab, welche Module Sie nutzen.
@@ -51,6 +52,7 @@ Welche dieser Daten entstehen, hängt davon ab, welche Module Sie nutzen.
 - Verbindungen ins Internet sind immer verschlüsselt, das Zertifikat der Gegenseite wird geprüft.
 - Kartengeräte und Epson-TSEs in Ihrem eigenen Netz sprechen unverschlüsselt mit dem Programm. Vollständige Kartennummern oder die PIN einer Karte verlangt das Programm nie.
 - Technische Fehlermeldungen stehen in der Datei `fehler.log` im selben Ordner. Sie wird nirgendwohin geschickt.
+- Die Datei `stand.json` daneben enthält nur Nummer, Prüfsumme und Zeitpunkt des letzten Protokolleintrags. Daran erkennt das Programm, ob eine ältere Datenbank eingesetzt wurde.
 
 ## Wann Daten Ihren Rechner verlassen
 
@@ -82,8 +84,9 @@ An Finanzamt, DATEV und Banken schickt das Programm nichts. Es erzeugt Dateien, 
 
 - **Festgeschriebene Belege, Zahlungen und empfangene Rechnungen lassen sich im Programm nicht löschen.** Rechnungen müssen acht Jahre aufbewahrt werden ([§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)), Bücher und Aufzeichnungen zehn ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html)). Danach löscht das Programm nichts von selbst.
 - Entwürfe, nicht abgerechnete Zeiten und Aufmaße sowie Kontoauszüge ohne Zuordnung können Sie löschen. Beim Löschen von Zeiten und Aufmaßen bleibt der alte Inhalt im Protokoll.
-- **Kunden ohne Belege** löschen Sie im Fenster des Kunden mit „Löschen“. Im Protokoll bleibt nur die interne Nummer. Hängen noch Entwürfe, wiederkehrende Rechnungen, Zeiten oder Aufmaße am Kunden, löschen Sie diese zuerst. **Kunden mit Belegen** verschwinden nur aus der Liste, ihre Angaben bleiben gespeichert. In Version 0.3.0 gibt es das Löschen noch nicht: Überschreiben Sie dort die Angaben, speichern Sie und entfernen Sie den Kunden dann aus der Liste.
+- **Kunden ohne Belege** löschen Sie im Fenster des Kunden mit „Löschen“. Im Protokoll bleibt nur die interne Nummer, der Verlauf der Angaben verschwindet mit. Ausgenommen sind Termine und Preise gelöschter wiederkehrender Rechnungen sowie der Inhalt gelöschter Zeiten und Aufmaße. Hängen noch Entwürfe, wiederkehrende Rechnungen, Zeiten oder Aufmaße am Kunden, löschen Sie diese zuerst. **Kunden mit Belegen** verschwinden nur aus der Liste, ihre Angaben bleiben gespeichert, ab Version 0.5.0 auch frühere Fassungen davon. In Version 0.3.0 gibt es das Löschen noch nicht: Überschreiben Sie dort die Angaben, speichern Sie und entfernen Sie den Kunden dann aus der Liste.
 - Von übersprungenen und stornierten Shop-Bestellungen entfernt das Programm Name, Anschrift, E-Mail und Telefon nach 30 Tagen. Trennen Sie den Shop, verschwinden alle Bestellungen, zu denen es noch keinen Beleg gibt, sofort.
+- Jede Fassung der Verfahrensdokumentation und Einträge aus abgeschlossenen Monaten bleiben gespeichert.
 - Stellt eine neue Version die Datenbank um, bleibt der alte Stand 30 Tage im Ordner `Vor dem Update`.
 - Im Sicherungsordner bleiben die letzten 14 Kopien. In der Cloud bleiben die fünf neuesten, dazu je Tag eine für 14 Tage und je Monat eine für zwölf Monate. Was Sie im Programm löschen, steckt so lange noch in den Sicherungen. Holen Sie eine Sicherung zurück, legt das Programm den bisherigen Stand in den Ordner `backups`. Diese Kopie bleibt, bis Sie sie löschen.
 - **Deinstallieren löscht Ihre Daten nicht.** Wollen Sie alles entfernen, löschen Sie danach den Ordner `Neu-Rechnung` aus der Tabelle oben (beide, wenn Sie von der bisherigen Version in den Store gewechselt sind), Ihre Sicherungen und die Dateien beim Cloud-Anbieter. Denken Sie vorher an die Aufbewahrungsfristen.

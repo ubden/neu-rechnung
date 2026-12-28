@@ -1,5 +1,7 @@
 # Verfahrensdokumentation: Rechnungen mit Neu-Rechnung
 
+> **Ab Version 0.5 füllt das Programm dieses Dokument selbst aus:** „DATEV und Archiv → Ordnung und Nachweise → Verfahrensdokumentation“. Es fragt nur, was es nicht wissen kann, und bewahrt jede Fassung auf. Diese Vorlage ist für alle, die den Text lieber selbst schreiben.
+>
 > **Vorlage.** Die GoBD verlangen, dass Sie Ihren eigenen Ablauf beschreiben. Dieser Text beschreibt, was das Programm tut. Alles in [eckigen Klammern] müssen Sie ergänzen. Lassen Sie das Ergebnis von Ihrer Steuerberatung prüfen. Eine Zertifizierung nach GoBD ist mit dem Programm nicht verbunden.
 
 | | |
@@ -45,7 +47,7 @@ Mit Neu-Rechnung schreibt, prüft, versendet und empfängt das Unternehmen Rechn
 
 1. [Person] erfasst Belege [täglich / wöchentlich] als Foto, PDF oder E-Rechnung. PDF-Dateien und E-Rechnungen speichert das Programm unverändert, Fotos verkleinert es vor dem Speichern auf höchstens 2.400 Bildpunkte. [Person] prüft, ob alle Angaben lesbar sind.
 2. Betrag, Datum und Steuer liest das Programm aus PDF und E-Rechnung vor. [Person] vergleicht die Werte mit dem Beleg und wählt die Kategorie.
-3. Einträge lassen sich ändern und entfernen. Das Protokoll hält alte und neue Werte fest, entfernte Einträge und ersetzte Dateien bleiben in der Datenbank gespeichert.
+3. Einträge lassen sich ändern und entfernen. Das Protokoll hält alte und neue Werte fest, entfernte Einträge und ersetzte Dateien bleiben in der Datenbank gespeichert. In abgeschlossenen Monaten ändert sich nichts mehr (Abschnitt 8): Der alte Eintrag bleibt stehen und wird mit einer Gegenbuchung aufgehoben.
 4. Kontoauszüge lädt [Person] [monatlich] als Datei aus dem Online-Banking und liest sie ein. Eingelesene Umsätze sind nicht änderbar. Bereits vorhandene Umsätze erkennt das Programm und übergeht sie. Die Originaldateien der Bank werden in [Ablage] aufbewahrt.
 5. Das Unternehmen führt diese Konten im Programm: [Name und letzte vier Stellen der IBAN, Standardkonto kennzeichnen]. Jeder Auszug und jede Zahlung gehört zu einem davon. Nicht mehr genutzte Konten werden stillgelegt und bleiben in den alten Belegen lesbar.
 6. Das Programm schlägt zu jedem Umsatz eine Rechnung, einen Beleg oder eine Kategorie vor. [Person] bestätigt oder ändert den Vorschlag. Ohne Bestätigung wird nichts zugeordnet.
@@ -80,10 +82,11 @@ Der Buchungsstapel für DATEV wird [monatlich] erzeugt und an [Kanzlei] übergeb
 ## 8. Unveränderbarkeit
 
 - Datenbankregeln sperren das Ändern und Löschen von festgeschriebenen Belegen, Dateien, Zahlungsdaten, Mahnungen, empfangenen Rechnungen und Kontoumsätzen.
-- Ein Protokoll hält die Vorgänge fest. Jeder Eintrag enthält die Prüfsumme des vorherigen. „DATEV und Archiv → Unveränderbarkeit prüfen“ rechnet die Kette und die Prüfsummen der Dateien nach.
-- Grenze: Wer Zugriff auf den Rechner hat, kann die ganze Datei löschen oder gegen eine ältere tauschen. Dagegen schützen die Sicherungen in Abschnitt 9 und die Zugangsregeln in Abschnitt 2.
-
-Die Prüfung läuft [vierteljährlich] durch [Person], Ergebnis: [Ablage].
+- Ein Protokoll hält die Vorgänge fest. Jeder Eintrag enthält die Prüfsumme des vorherigen. Änderungen an Firma, Kunden, Artikeln, Vorlagen und Einstellungen stehen mit dem Stand davor und danach im Verlauf.
+- [Person] schließt jeden Monat bis zum Ende des Folgemonats ab. Danach lassen sich Zahlungen, Ausgaben und Zuordnungen dieses Monats nicht mehr ändern oder löschen. Korrekturen sind Gegenbuchungen, die auf den ersten Eintrag verweisen. Was später dazukommt, kennzeichnet das Programm als nacherfasst. Ein Abschluss lässt sich nicht zurücknehmen.
+- Das Programm rechnet die Kette und die Prüfsummen aller Dateien einmal in der Woche nach und hält das Ergebnis im Protokoll fest. Von Hand geht es unter „DATEV und Archiv → Ordnung und Nachweise → Jetzt prüfen“.
+- Wird eine ältere Datenbank eingesetzt oder die Uhr des Rechners zurückgestellt, weist das Programm darauf hin und protokolliert es. [Person] klärt die Ursache.
+- Grenze: Wer Zugriff auf den Rechner hat, kann die ganze Datei löschen. Dagegen schützen die Sicherungen in Abschnitt 9 und die Zugangsregeln in Abschnitt 2.
 
 ## 9. Sicherung und Aufbewahrung
 
@@ -91,11 +94,11 @@ Die Prüfung läuft [vierteljährlich] durch [Person], Ergebnis: [Ablage].
 - [Falls eingerichtet:] Täglich geht eine weitere Sicherung an [Anbieter, Standort]. Sie wird vorher auf dem Rechner mit AES-256 verschlüsselt. Es bleiben die Stände der letzten 14 Tage und je ein Stand für die letzten zwölf Monate. Die Rettungsdatei mit dem Schlüssel liegt [Ort, getrennt vom Rechner]. [Mit der Steuer- oder Datenschutzberatung klären, ob ein Vertrag zur Auftragsverarbeitung mit dem Anbieter nötig ist.]
 - Zusätzlich sichert [Person] [monatlich] auf [Medium an einem anderen Ort].
 - Eine Wiederherstellung wird [jährlich] getestet. Zuletzt: [Datum].
-- Rechnungen werden acht Jahre aufbewahrt (§ 14b UStG). Die Frist beginnt mit dem Ende des Kalenderjahres, in dem die Rechnung ausgestellt wurde. Für andere Unterlagen gelten eigene Fristen (§ 147 AO).
+- Rechnungen werden acht Jahre aufbewahrt (§ 14b UStG). Die Frist beginnt mit dem Ende des Kalenderjahres, in dem die Rechnung ausgestellt wurde. Bücher, Aufzeichnungen und diese Verfahrensdokumentation werden zehn Jahre aufbewahrt, Geschäftsbriefe sechs (§ 147 AO). Das Programm löscht nichts davon von selbst.
 
 ## 10. Zugriff der Finanzverwaltung
 
-Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die Originaldateien (XML und PDF) und Listen der Belege, Zahlungen, Ausgaben, Lagerbuchungen, Arbeitszeiten und Aufmaße. Für eine Prüfung der Kasse gibt es einen eigenen Export (Abschnitt 13).
+Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die Originaldateien (XML und PDF), alle Listen als CSV (Belege mit Positionen, Zahlungen, Ausgaben, Kassenbuch, Kontoumsätze, Umsatzsteuer, Lager, Arbeitszeiten, Aufmaße, Kunden, Artikel, Einstellungen), den Verlauf der Änderungen, die Monatsabschlüsse, das Protokoll und alle Fassungen der Verfahrensdokumentation. Die index.xml beschreibt die Listen nach dem Beschreibungsstandard für die Datenträgerüberlassung. Die Datei LIESMICH.txt erklärt, wie sich die Kette der Prüfsummen nachrechnen lässt. Für eine Prüfung der Kasse gibt es einen eigenen Export (Abschnitt 13).
 
 ## 11. Schnellverkauf und Lager
 

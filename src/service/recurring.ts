@@ -16,15 +16,28 @@ export function nextDate(date: string, interval: keyof typeof STEP, anchorDay: n
 const fill = (s: string | undefined, date: string) => s?.replaceAll('{MONAT}', MONTHS[Number(date.slice(5, 7)) - 1]).replaceAll('{JAHR}', date.slice(0, 4)).replaceAll('{QUARTAL}', `Q${Math.ceil(Number(date.slice(5, 7)) / 3)}`)
 
 export const listRecurring = (app: App): Recurring[] => app.db.all<Omit<Recurring, 'data'> & { data: string }>('SELECT * FROM recurring ORDER BY active DESC, next_date').map((r) => ({ ...r, data: JSON.parse(r.data) as DocData }))
+/** Für das Protokoll: Kunde, Termine und Preise. Name und freie Texte bleiben draußen, sonst überdauerten Angaben zu einem Kunden dessen Löschung. */
+const plain = (r: Pick<Recurring, 'interval' | 'next_date' | 'end_date'> & { active: unknown; data: DocData }) => ({
+  contactId: r.data.contactId ?? null, interval: r.interval, next_date: r.next_date, end_date: r.end_date || null, active: !!r.active,
+  lines: r.data.lines.map((l) => ({ productId: l.productId, qty: l.qty, unit: l.unit, unitPrice: l.unitPrice, gross: l.gross, discountPct: l.discountPct, taxCase: l.taxCase })),
+})
 export function saveRecurring(app: App, r: Omit<Recurring, 'id' | 'anchor_day'> & { id?: number; anchor_day?: number }): number {
   if (!r.name?.trim()) throw new AppError('required', 'name')
   if (!(r.interval in STEP) || !/^\d{4}-\d{2}-\d{2}$/.test(r.next_date)) throw new AppError('required', 'next_date')
   const v = [r.name.trim(), r.interval, r.anchor_day ?? Number(r.next_date.slice(8, 10)), r.next_date, r.end_date || null, r.active ? 1 : 0, JSON.stringify(r.data)]
-  if (r.id === undefined) return app.db.run('INSERT INTO recurring (name, interval, anchor_day, next_date, end_date, active, data) VALUES (?,?,?,?,?,?,?)', ...v)
+  return app.db.tx(() => {
+  const old = r.id === undefined ? undefined : listRecurring(app).find((x) => x.id === r.id)
+  if (r.id === undefined) { const id = app.db.run('INSERT INTO recurring (name, interval, anchor_day, next_date, end_date, active, data) VALUES (?,?,?,?,?,?,?)', ...v); app.db.audit('create', 'recurring', id); return id }
   app.db.run('UPDATE recurring SET name=?, interval=?, anchor_day=?, next_date=?, end_date=?, active=?, data=? WHERE id=?', ...v, r.id)
+  if (old) {
+    const a = plain(old), b = plain(r)
+    if (JSON.stringify(a) !== JSON.stringify(b)) app.db.change('recurring', r.id, a, b)
+    else if (old.name !== r.name.trim() || JSON.stringify(old.data) !== JSON.stringify(r.data)) app.db.audit('update', 'recurring', r.id, { fields: ['text'] })
+  }
   return r.id
+  })
 }
-export const deleteRecurring = (app: App, id: number): void => { app.db.run('DELETE FROM recurring WHERE id = ?', id) }
+export const deleteRecurring = (app: App, id: number): void => app.db.tx(() => { const old = listRecurring(app).find((x) => x.id === id); if (!old) return; app.db.run('DELETE FROM recurring WHERE id = ?', id); app.db.change('recurring', id, plain(old), null) })
 
 /** Erstellt für jeden fälligen Termin einen Entwurf. Versendet oder festgeschrieben wird nichts von selbst. */
 export function runRecurring(app: App, today = localToday()): number[] {

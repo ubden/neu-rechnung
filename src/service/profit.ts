@@ -82,7 +82,7 @@ export function profit(app: App, year: number): Profit {
   const entryPays = new Map<number, Pay[]>()
   for (const p of livePays(app, "entry_id IS NOT NULL AND type = 'payment'")) { const g = entryPays.get(p.entry_id!); if (g) g.push(p); else entryPays.set(p.entry_id!, [p]) }
   let unpaid = 0, home = dec(0)
-  for (const e of app.db.all<{ id: number; incoming_id: number | null; supplier: string; number: string; date: string; category: CategoryId; gross: string; taxes: string; years: number | null; tax_year: number | null; note: string }>('SELECT id, incoming_id, supplier, number, date, category, gross, taxes, years, tax_year, note FROM entries WHERE voided = 0')) {
+  for (const e of app.db.all<{ id: number; incoming_id: number | null; supplier: string; number: string; date: string; category: CategoryId; gross: string; taxes: string; years: number | null; tax_year: number | null; note: string }>('SELECT id, incoming_id, supplier, number, date, category, gross, taxes, years, tax_year, note FROM live_entries')) {
     const c = category(e.category), gross = dec(e.gross), tax = (JSON.parse(e.taxes) as EntryTax[]).reduce((s, t) => s.plus(t.tax), dec(0)), pays = entryPays.get(e.id) ?? [], base: ProfitItem = { date: e.date, party: entryTitle(e), number: e.number, amount: '', entryId: e.id }
     if (!pays.length && e.date.startsWith(String(year)) && c.group !== 'neutral') unpaid++
     if (c.group === 'neutral') continue
@@ -112,7 +112,7 @@ export function profit(app: App, year: number): Profit {
   }
 
   const list = (from: number, to: number): ProfitRow[] => [...rows].filter(([r]) => r >= from && r <= to).sort(([a], [b]) => a - b).map(([r, items]) => ({ row: rowIn(year, r), label: ROWS[r] ?? Object.values(CATEGORIES).find((c) => 'row' in c && c.row === r)!.label, amount: m2(items.reduce((s, x) => s.plus(x.amount), dec(0))), items: items.sort((a, b) => a.date.localeCompare(b.date)) }))
-  const income = list(0, 26), expense = list(27, 99), total = (x: ProfitRow[]) => x.reduce((s, r) => s.plus(r.amount), dec(0)), first = app.db.get<{ y: string | null }>('SELECT min(substr(date, 1, 4)) y FROM payments WHERE voided = 0')?.y, now = Number(localToday().slice(0, 4)), co = app.setting<{ name: string; legalForm?: string }>('company')
+  const income = list(0, 26), expense = list(27, 99), total = (x: ProfitRow[]) => x.reduce((s, r) => s.plus(r.amount), dec(0)), first = app.db.get<{ y: string | null }>('SELECT min(substr(date, 1, 4)) y FROM live_payments')?.y, now = Number(localToday().slice(0, 4)), co = app.setting<{ name: string; legalForm?: string }>('company')
   const aways = [...off].map(([k, items]) => ({ row: null, label: category(k as CategoryId).label, amount: m2(items.reduce((s, x) => s.plus(x.amount), dec(0))), items }))
   return {
     year, form: formYear(year), exactForm: formYear(year) === year, income, expense, incomeTotal: m2(total(income)), expenseTotal: m2(total(expense)), profit: m2(total(income).minus(total(expense))), notDeductible: aways,

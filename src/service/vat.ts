@@ -143,7 +143,7 @@ interface EntryRaw { id: number; incoming_id: number | null; supplier: string; n
 function entryMoves(app: App, cx: Context): { moves: Move[]; untaxed: Move[] } {
   const moves: Move[] = [], untaxed: Move[] = [], pays = new Map<number, Pay[]>()
   for (const p of livePays(app, 'entry_id IS NOT NULL')) { const g = pays.get(p.entry_id!); if (g) g.push(p); else pays.set(p.entry_id!, [p]) }
-  for (const e of app.db.all<EntryRaw>('SELECT id, incoming_id, supplier, number, date, category, gross, taxes, vat, note FROM entries WHERE voided = 0')) {
+  for (const e of app.db.all<EntryRaw>('SELECT id, incoming_id, supplier, number, date, category, gross, taxes, vat, note FROM live_entries')) {
     const c = category(e.category), gross = dec(e.gross), taxes = JSON.parse(e.taxes) as EntryTax[], mine = pays.get(e.id) ?? [], full = new Map<string, Big>()
     const add = (date: string, kz: Map<string, Big>) => { for (const [k, v] of kz) if (v.eq(0)) kz.delete(k); if (kz.size) moves.push({ date, party: entryTitle(e), number: e.number, ref: `e${e.id}`, entryId: e.id, kz }) }, share = (f: Big) => new Map([...full].map(([k, v]) => [k, r2(v.times(f))]))
     if (c.dir === 'out') { if (e.vat) put(full, KIND_KZ[e.vat], gross); else for (const t of taxes) put(full, t.rate === 'import' ? '62' : '66', dec(t.tax)) }
@@ -187,7 +187,7 @@ const smallNow = (app: App): boolean => !!app.setting<{ smallBusiness?: boolean 
 /** Wer erst später Kleinunternehmer wurde, hat davor noch Vorsteuer und versteuerte Umsätze. */
 const deducts = (app: App, sums: Map<string, Big>): boolean => !smallNow(app) || ['66', '81', '86'].some((k) => sums.has(k))
 /** Kleinunternehmer geben nur ab, wenn sie für einen Einkauf selbst Steuer schulden (§ 18 Abs. 4a UStG). */
-const owes = (app: App, p?: string): boolean => { const { from, to } = p ? rangeOf(p) : { from: '', to: NEVER }; return !!app.db.get("SELECT 1 FROM entries WHERE voided = 0 AND (vat <> '' OR taxes <> '[]') AND date BETWEEN ? AND ? LIMIT 1", from, to) }
+const owes = (app: App, p?: string): boolean => { const { from, to } = p ? rangeOf(p) : { from: '', to: NEVER }; return !!app.db.get("SELECT 1 FROM live_entries WHERE (vat <> '' OR taxes <> '[]') AND date BETWEEN ? AND ? LIMIT 1", from, to) }
 
 function reports(app: App) {
   const cfg = config(app), cx = context(app, cfg), { moves, untaxed } = entryMoves(app, cx), all = [...docMoves(app, cx), ...moves], sent = filings(app)
@@ -201,6 +201,8 @@ export function vatDue(app: App): { period: string; due: string; days: number } 
   for (let p = cfg.since, n = 0; rangeOf(p).to < today && n < 600; p = step(cfg, p), n++) if (!done.has(p) && (!small || owes(app, p))) { const due = dueOf(p, ruleOf(cfg, Number(p.slice(0, 4))).extended); return { period: p, due, days: Math.round((Date.parse(due) - Date.parse(today)) / 864e5) } }
   return null
 }
+/** Zeitraum bis zu diesem Tag, für den noch keine Voranmeldung vermerkt ist */
+export function vatOpen(app: App, to: string): string | null { const d = vatDue(app); return d && rangeOf(d.period).to <= to ? d.period : null }
 export const vatShown = (app: App): boolean => app.prefs().modules.includes('vat') && (!smallNow(app) || owes(app))
 /** Nächster Zeitraum. Zum Jahreswechsel kann sich der Rhythmus ändern. */
 const step = (cfg: Config, p: string): string => { const n = nextPeriod(p); return periodOf(rangeOf(n).from, ruleOf(cfg, Number(n.slice(0, 4))).period) }

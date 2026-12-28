@@ -31,7 +31,8 @@ If you connect a service, such as cloud storage, its terms and privacy notice ap
 | Cash register: receipts, amounts, TSE signatures | Records of cash sales required by law |
 | Card payments: amount, card type, transaction number, and the card number shortened as the terminal reports it | Matching the payment to the invoice |
 | Sent e-mails: recipients, subject, time, names of the attachments | Proof of what was sent and when |
-| Log of changes | Making tampering with the books detectable |
+| Log of changes, from version 0.5.0 with the state of company, customers, products, templates and settings before and after each change. Passwords are never in it. | Making changes traceable and tampering with the books detectable |
+| Procedure documentation: person in charge, other people with access, tax adviser | Describing the process for the tax office |
 | Passwords and keys of the services you connect | Signing in there |
 
 Which of this data exists depends on the modules you use.
@@ -51,6 +52,7 @@ Which of this data exists depends on the modules you use.
 - Connections to the internet are always encrypted, and the certificate of the other side is checked.
 - Card terminals and Epson TSEs in your own network talk to the app without encryption. The app never asks for full card numbers or card PINs.
 - Technical error messages are kept in the file `fehler.log` in the same folder. It is not sent anywhere.
+- The file `stand.json` next to it only contains the number, checksum and time of the last log entry. The app uses it to notice if an older database was put in place.
 
 ## When data leaves your computer
 
@@ -82,8 +84,9 @@ The app sends nothing to the tax office, DATEV or banks. It creates files that y
 
 - **Finalised documents, payments and received invoices cannot be deleted in the app.** German law requires invoices to be kept for eight years ([§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)), books and records for ten ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html)). The app does not delete anything by itself afterwards.
 - You can delete drafts, times and measurements that have not been billed, and bank statements that have not been matched. When times and measurements are deleted, the old content stays in the log.
-- **Customers without documents** can be deleted with “Delete” in the customer's window. Only the internal number stays in the log. If the customer still has drafts, recurring invoices, times or site measurements, delete those first. **Customers with documents** only disappear from the list, and their details stay stored. Version 0.3.0 cannot delete customers yet: there, overwrite the details, save, and then remove the customer from the list.
+- **Customers without documents** can be deleted with “Delete” in the customer's window. Only the internal number stays in the log, the history of the details goes too. The exceptions are dates and prices of deleted recurring invoices and the content of deleted times and measurements. If the customer still has drafts, recurring invoices, times or site measurements, delete those first. **Customers with documents** only disappear from the list, and their details stay stored, from version 0.5.0 including earlier versions of them. Version 0.3.0 cannot delete customers yet: there, overwrite the details, save, and then remove the customer from the list.
 - For skipped and cancelled shop orders, the app removes name, address, e-mail and phone after 30 days. If you disconnect the shop, all orders without a document disappear at once.
+- Every version of the procedure documentation and entries from closed months stay stored.
 - If a new version converts the database, the old state stays in the folder `Vor dem Update` for 30 days.
 - The backup folder keeps the last 14 copies. The cloud keeps the five newest, plus one per day for 14 days and one per month for twelve months. What you delete in the app remains in the backups for that long. When you restore a backup, the app puts the previous state into the folder `backups`. That copy stays until you delete it.
 - **Uninstalling does not delete your data.** To remove everything, delete the folder `Neu-Rechnung` from the table above afterwards (both, if you moved from the previous version to the Store), along with your backups and the files at your cloud provider. Mind the retention periods first.

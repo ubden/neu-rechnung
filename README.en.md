@@ -91,6 +91,7 @@ It covers standard, partial, prepayment, final, cancellation, correction, credit
 - **Expenses**: drop a receipt as a photo, PDF or e-invoice. From PDFs and e-invoices the app reads supplier, amount, date and VAT; for photos there are usually three fields to fill in.
 - **Income and expense overview (EÜR)** in the order of the official Anlage EÜR form, with depreciation, 70 % business meals and mileage, as PDF and CSV for your tax adviser.
 - **DATEV export** (EXTF 700 posting batches for SKR03 and SKR04) and a ZIP archive of all documents.
+- **Records in order for a tax audit**: close months, after which corrections are only possible as counter entries. The app fills in the German procedure documentation (Verfahrensdokumentation) from your settings and keeps every version. The archive contains all lists with an index.xml following the description standard of the tax authorities.
 
 ### Trades and services
 
@@ -148,7 +149,7 @@ Yes. If it happens only now and then, you write a receipt by hand and enter it i
 Yes. Tick one box during setup and the app writes invoices without VAT and adds the required note.
 
 **Is it GoBD-certified?**
-No. Finalised documents are locked against changes and a log makes tampering detectable, but whether your process meets the GoBD also depends on you. A German template for the process documentation is included.
+No. Finalised documents are locked against changes and a log makes tampering detectable, months can be closed, and the app fills in the process documentation for you. Whether your process meets the GoBD also depends on you. There is no official seal for it.
 
 **Can I get my data out again?**
 Yes. All documents as a ZIP archive, postings for DATEV, reports as CSV. The database is an ordinary SQLite file.

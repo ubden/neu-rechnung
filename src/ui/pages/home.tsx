@@ -1,4 +1,5 @@
-import { BadgeEuro, CloudAlert, FilePlus2, Plus, Unplug } from 'lucide-react'
+import { BadgeEuro, CloudAlert, FilePlus2, Plus, TriangleAlert, Unplug } from 'lucide-react'
+import { localToday } from '../../core/calc.ts'
 import { api } from '../api.ts'
 import { Badge, Button, cx, Empty, fmtDate, fmtEur, listAmount, Page, useLoad } from '../ui.tsx'
 import { MonthChart } from '../chart.tsx'
@@ -13,6 +14,7 @@ export function Home({ state, go, onNew, onOther }: { state: AppState; go: Go; o
   if (!d) return null
   return <Page title={t('hello')} sub={new Intl.DateTimeFormat(locale, { dateStyle: 'full' }).format(new Date())}>
     {state.vat.due && <div className={cx('note', state.vat.due.days < 4 && 'warn')}><BadgeEuro size={18} aria-hidden /><span>{t(state.vat.due.days < 0 ? 'vt_home_late' : 'vt_home', { p: periodName(t, locale, state.vat.due.period), d: fmtDate(state.vat.due.due) })} <button type="button" className="link" onClick={() => go({ page: 'vat' })}>{t('open_do')}</button></span></div>}
+    {state.guard && <div className={cx('note', state.guard.kind === 'broken' ? 'bad' : 'warn')}><TriangleAlert size={18} aria-hidden /><span>{t(`gd_${state.guard.kind}`, { d: fmtDate(localToday(new Date(state.guard.at))) })} <button type="button" className="link" onClick={() => go({ page: 'export' })}>{t('cl_n_go')}</button></span></div>}
     {state.cloud && <div className="note warn"><CloudAlert size={18} aria-hidden /><span>{state.cloud.kind === 'late' ? t('cl_n_late', { n: state.cloud.days }) : t('cl_n_rescue')} <button type="button" className="link" onClick={() => go({ page: 'settings', tab: 'backup' })}>{t('cl_n_go')}</button></span></div>}
     {!state.shopFault && state.shopHold && <div className="note warn"><Unplug size={18} aria-hidden /><span>{t('os_home_hold', { n: SHOP_NAMES[state.shopHold] })} <button type="button" className="link" onClick={() => go({ page: 'shops' })}>{t('os_home_go')}</button></span></div>}
     {state.shopFault && <div className="note warn"><Unplug size={18} aria-hidden /><span>{t('os_home', { n: SHOP_NAMES[state.shopFault] })} <button type="button" className="link" onClick={() => go({ page: 'shops' })}>{t('os_home_go')}</button></span></div>}

@@ -1,5 +1,34 @@
 # Änderungen / Yenilikler / Changes
 
+## 0.5.0 (2026-12-28)
+
+**Deutsch**
+
+- **Ordnung und Nachweise:** Unter „DATEV und Archiv“ zeigen vier Zeilen, was bei einer Betriebsprüfung zählt: Protokoll, Sicherung, Verfahrensdokumentation und Monatsabschluss. Jede Zeile hat einen Knopf.
+- **Monat abschließen:** Danach ändert sich in diesen Monaten nichts mehr. Korrekturen speichert das Programm als Gegenbuchung, Nachgereichtes kennzeichnet es als nacherfasst. Nach der Umsatzsteuer-Voranmeldung schlägt es den Abschluss vor.
+- **Verfahrensdokumentation:** Das Programm füllt sie aus Ihren Einstellungen aus und fragt nur, was es nicht wissen kann. Jede Fassung bleibt als PDF gespeichert. Ändert sich etwas Wichtiges, schlägt es eine neue vor.
+- **Archiv für die Betriebsprüfung:** jetzt mit allen Listen, Stammdaten und Änderungen, dazu eine index.xml nach dem Beschreibungsstandard der Finanzverwaltung.
+- **Mehr im Protokoll:** Änderungen an Firma, Kunden, Artikeln, Vorlagen und Einstellungen stehen mit dem Stand davor und danach darin. Passwörter nie. Löschen Sie einen Kunden, verschwindet auch sein Verlauf.
+- **Prüfung von selbst:** Einmal in der Woche rechnet das Programm Protokoll und Dateien nach. Es meldet sich auch, wenn eine ältere Datenbank eingesetzt oder die Uhr des Rechners zurückgestellt wurde.
+
+**Türkçe**
+
+- **Kayıt düzeni ve belgeler:** “DATEV ve arşiv” sayfasında dört satır, vergi denetiminde önemli olanları gösterir: kayıt defteri, yedek, Verfahrensdokumentation ve ay kapatma. Her satırda tek düğme vardır.
+- **Ay kapatma:** Bundan sonra o aylarda hiçbir şey değişmez. Program düzeltmeleri karşı kayıt olarak saklar, sonradan gelenleri işaretler. KDV ön beyanından sonra kapatmayı kendisi önerir.
+- **Verfahrensdokumentation:** Program bu belgeyi ayarlarınızdan doldurur, yalnızca bilemeyeceği şeyleri sorar. Her sürüm PDF olarak saklanır. Önemli bir şey değişince yeni sürüm önerir.
+- **Vergi denetimi arşivi:** Artık bütün listeleri, ana verileri ve değişiklikleri içerir. Ayrıca maliyenin tanımlama standardına göre bir index.xml vardır.
+- **Daha eksiksiz kayıt:** Firma, müşteri, ürün, şablon ve ayar değişiklikleri önceki ve sonraki hâliyle kaydedilir. Parolalar hiçbir zaman kaydedilmez. Bir müşteriyi silerseniz geçmişi de silinir.
+- **Kendiliğinden denetim:** Program haftada bir kayıt defterini ve dosyaları yeniden hesaplar. Eski bir veritabanı konulduğunda veya bilgisayarın saati geri alındığında da uyarır.
+
+**English**
+
+- **Records in order:** four lines under “DATEV and archive” show what matters in a tax audit: log, backup, procedure documentation and month closing. Each line has one button.
+- **Close a month:** after that nothing changes in these months any more. The app stores corrections as counter entries and marks anything added later. After the VAT return it suggests closing.
+- **Procedure documentation:** the app fills in this German document from your settings and asks only what it cannot know. Every version is kept as a PDF. If something important changes, it suggests a new one.
+- **Archive for a tax audit:** now with all lists, master data and changes, plus an index.xml following the description standard of the German tax authorities.
+- **More in the log:** changes to company, customers, products, templates and settings are kept with their state before and after. Passwords never are. If you delete a customer, their history goes too.
+- **Checks itself:** once a week the app recalculates the log and the files. It also tells you if an older database was put in place or the computer's clock was set back.
+
 ## 0.4.0 (2026-12-28)
 
 **Deutsch**

@@ -4,7 +4,7 @@ import { fontFile } from './render.ts'
 
 export const W = 595.28, H = 841.89, L = 48, R = W - 48, GREY = '#5b6562', INK = '#1a1d21'
 export interface Col { t: string; x: number; w: number; right?: boolean }
-interface TextOpt { f?: 'R' | 'S' | 'B'; size?: number; color?: string; width?: number; right?: boolean }
+interface TextOpt { f?: 'R' | 'S' | 'B'; size?: number; color?: string; width?: number; right?: boolean; /** Fließtext braucht keine gleich breiten Ziffern und ist ohne sie um ein Vielfaches schneller gesetzt */ prose?: boolean }
 /** Schlichtes A4-Blatt mit Tabellen für Listen und Nachweise */
 export interface Sheet {
   doc: PDFKit.PDFDocument; y: number
@@ -23,7 +23,7 @@ export async function sheet(o: { title: string; author: string; footer: string; 
   const top = () => { if (columns) { s.y += s.row(columns, columns.map((k) => k.t), { f: 'S', color: GREY, size: 8 }) + 3; s.rule(INK); s.y += 5 } }
   const s: Sheet = {
     doc, y: 48,
-    text(t, x, q = {}) { doc.font(q.f ?? 'R').fontSize(q.size ?? 9).fillColor(q.color ?? INK); const opt = { width: q.width ?? R - x, align: q.right ? 'right' as const : 'left' as const, lineGap: 1.2, features: ['tnum'] as PDFKit.Mixins.OpenTypeFeatures[] }, h = doc.heightOfString(t, opt); doc.text(t, x, s.y, opt); return h },
+    text(t, x, q = {}) { doc.font(q.f ?? 'R').fontSize(q.size ?? 9).fillColor(q.color ?? INK); const opt = { width: q.width ?? R - x, align: q.right ? 'right' as const : 'left' as const, lineGap: 1.2, ...(q.prose ? {} : { features: ['tnum'] as PDFKit.Mixins.OpenTypeFeatures[] }) }, h = doc.heightOfString(t, opt); doc.text(t, x, s.y, opt); return h },
     rule(color = '#d5dad8', x = L) { doc.moveTo(x, s.y).lineTo(R, s.y).lineWidth(0.6).strokeColor(color).stroke() },
     row: (cols, v, q = {}) => Math.max(...v.map((t, i) => s.text(t || ' ', cols[i].x, { ...q, width: cols[i].w, right: cols[i].right }))),
     head(cols) { columns = cols; top() },

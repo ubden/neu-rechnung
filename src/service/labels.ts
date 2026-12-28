@@ -17,13 +17,18 @@ export interface LabelRequest extends LabelPrefs {
 export interface LabelResult { bytes: Uint8Array; pages: number; labels: number; size: { width: number; height: number }; hints: { code: 'base_missing' | 'tight' | 'too_small' | 'was_none'; names: string[] }[] }
 
 export const listDesigns = (app: App): LabelDesign[] => [...BUILTIN_DESIGNS, ...app.db.all<{ id: string; data: string }>('SELECT id, data FROM label_designs ORDER BY name COLLATE NOCASE').map((r) => ({ ...sanitizeDesign(JSON.parse(r.data) as LabelDesign), id: r.id }))]
+const designRow = (app: App, id: string): object | null => { const r = app.db.get<{ data: string }>('SELECT data FROM label_designs WHERE id = ?', id); return r ? (JSON.parse(r.data) as object) : null }
 export function saveDesign(app: App, x: Partial<LabelDesign>): LabelDesign {
   const d = sanitizeDesign(x), id = d.id && !BUILTIN_DESIGNS.some((b) => b.id === d.id) ? d.id : `e${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
   if (!d.boxes.length) throw new AppError('label_empty')
-  app.db.run('INSERT INTO label_designs (id, name, data, updated_at) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, data = excluded.data, updated_at = excluded.updated_at', id, d.name, JSON.stringify({ ...d, id }), new Date().toISOString())
+  app.db.tx(() => {
+    const was = designRow(app, id)
+    app.db.run('INSERT INTO label_designs (id, name, data, updated_at) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET name = excluded.name, data = excluded.data, updated_at = excluded.updated_at', id, d.name, JSON.stringify({ ...d, id }), new Date().toISOString())
+    app.db.change('label_design', id, was, { ...d, id })
+  })
   return { ...d, id }
 }
-export const deleteDesign = (app: App, id: string): void => { app.db.run('DELETE FROM label_designs WHERE id = ?', id) }
+export const deleteDesign = (app: App, id: string): void => app.db.tx(() => { const was = designRow(app, id); if (!was) return; app.db.run('DELETE FROM label_designs WHERE id = ?', id); app.db.change('label_design', id, was, null) })
 
 /**
  * Niedrigster Endpreis der 30 Tage vor der letzten Preissenkung (§ 11 Abs. 1 PAngV). Ohne echte Senkung gibt es nichts zu bewerben.

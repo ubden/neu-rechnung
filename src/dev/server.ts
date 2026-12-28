@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { createServer as createVite } from 'vite'
 import { toApiError, type Host } from '../service/api.ts'
 import { Companies } from '../service/companies.ts'
+import { checkAuto, watch } from '../service/watch.ts'
 import { ValidatorClient } from '../validation/client.ts'
 
 const root = resolve(import.meta.dirname, '../..'), data = resolve(process.env.NR_DATA ?? join(root, '.dev-data')), port = Number(process.env.PORT ?? 5187)
@@ -37,6 +38,7 @@ const host: Host = {
   print: async (bytes, o) => { writeFileSync(join(out, `druck-${o.printer ?? 'dialog'}-${Math.round(o.width)}x${Math.round(o.height)}.pdf`), bytes); return true },
 }
 const hub = new Companies(options, host)
+for (const a of hub.all()) { watch(a); setTimeout(() => void checkAuto(a), 5000) }
 const pack = (_k: string, v: unknown) => {
   if (v instanceof Uint8Array) return { $b64: Buffer.from(v).toString('base64') }
   if (v && typeof v === 'object' && (v as { type?: string }).type === 'Buffer' && Array.isArray((v as { data?: unknown }).data)) return { $b64: Buffer.from((v as { data: number[] }).data).toString('base64') }

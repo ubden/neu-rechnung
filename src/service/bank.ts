@@ -11,9 +11,10 @@ import { guessVat } from '../core/vat.ts'
 import { sha256 } from '../db/db.ts'
 import { accountFromFile, accounts, activeAccounts, byKey, knownAccount, mainId } from './accounts.ts'
 import type { App } from './app.ts'
+import { isClosed } from './closing.ts'
 import { cashFromBank, cashOn, cashUnbank, isCashTx } from './cashbook.ts'
 import { tillReady } from './till.ts'
-import { dropPayment, entrySign, lately, learned, listEntries, livePays, putPayment, removeEntry, suppliers, writeEntry, type Pay } from './entries.ts'
+import { again, dropPayment, entrySign, lately, learned, listEntries, livePays, putPayment, removeEntry, suppliers, writeEntry, type Pay } from './entries.ts'
 import type { BankChoices, BankCreate, BankImportResult, BankItem, BankRow, BankState, BankSuggestion, BankTarget, Supplier } from './types.ts'
 
 interface Tx extends RawTx { id: number; import_id: number }
@@ -74,8 +75,11 @@ export async function importBank(app: App, files: { name: string; bytes: Uint8Ar
 }
 /** Macht einen Import rückgängig, solange kein Umsatz daraus zugeordnet ist. */
 export function undoImport(app: App, id: number): void {
-  const used = app.db.get<{ n: number }>('SELECT count(DISTINCT t.id) n FROM bank_tx t JOIN payments p ON p.bank_tx = t.id WHERE t.import_id = ?', id)?.n ?? 0
+  const used = app.db.get<{ n: number }>('SELECT count(DISTINCT t.id) n FROM bank_tx t JOIN live_payments p ON p.bank_tx = t.id WHERE t.import_id = ?', id)?.n ?? 0
   if (used) throw new AppError('bank_used', String(used))
+  // Gehört ein Umsatz zu einem abgeschlossenen Monat oder zu einer Gegenbuchung, bleibt die Datei.
+  const first = app.db.get<{ d: string | null }>('SELECT min(date) d FROM bank_tx WHERE import_id = ?', id)!.d
+  if ((first && isClosed(app, first)) || app.db.get('SELECT 1 FROM bank_tx t JOIN payments p ON p.bank_tx = t.id WHERE t.import_id = ?', id)) throw new AppError('month_import')
   app.db.tx(() => { app.db.run('DELETE FROM bank_imports WHERE id = ?', id); app.db.audit('import_undo', 'bank', id) })
 }
 
@@ -144,7 +148,7 @@ function handPays(app: App): Target[] {
 interface Ctx { targets: Target[]; pays: Target[]; past: Supplier[]; ibans: Map<string, Set<string>>; own: Set<string>; small: boolean; /** Bargeld wird hier geführt */ cash: boolean }
 function context(app: App): Ctx {
   const ibans = new Map<string, Set<string>>()
-  for (const r of app.db.all<{ iban: string; partner: string }>("SELECT DISTINCT t.iban, d.partner FROM payments p JOIN bank_tx t ON t.id = p.bank_tx JOIN documents d ON d.id = p.doc_id WHERE p.voided = 0 AND t.iban <> ''")) { const s = ibans.get(r.iban); if (s) s.add(r.partner); else ibans.set(r.iban, new Set([r.partner])) }
+  for (const r of app.db.all<{ iban: string; partner: string }>("SELECT DISTINCT t.iban, d.partner FROM live_payments p JOIN bank_tx t ON t.id = p.bank_tx JOIN documents d ON d.id = p.doc_id WHERE t.iban <> ''")) { const s = ibans.get(r.iban); if (s) s.add(r.partner); else ibans.set(r.iban, new Set([r.partner])) }
   for (const c of app.listContacts()) if (c.iban) { const k = cleanIban(c.iban), s = ibans.get(k); if (s) s.add(c.name); else ibans.set(k, new Set([c.name])) }
   const c = app.company()
   return { targets: targets(app), pays: handPays(app), past: suppliers(app), ibans, own: new Set(accounts(app).map((a) => a.iban ?? '').filter(Boolean)), small: c.smallBusiness, cash: cashOn(app) || tillReady(app) }
@@ -235,7 +239,7 @@ function suggestions(app: App, txs: Tx[], pays: Map<number, Pay[]>): Map<number,
 }
 
 /** Zahl der Umsätze, die noch nicht vollständig zugeordnet sind */
-export const bankOpen = (app: App, year?: number): number => app.db.get<{ n: number }>('SELECT count(*) n FROM bank_tx t WHERE CAST(round(t.amount * 100) AS INTEGER) <> (SELECT coalesce(sum(CAST(round(p.bank_amount * 100) AS INTEGER)), 0) FROM payments p WHERE p.bank_tx = t.id AND p.voided = 0) AND t.date LIKE ?', year === undefined ? '%' : `${year}-%`)!.n
+export const bankOpen = (app: App, year?: number, span?: { from: string; to: string }): number => app.db.get<{ n: number }>('SELECT count(*) n FROM bank_tx t WHERE CAST(round(t.amount * 100) AS INTEGER) <> (SELECT coalesce(sum(CAST(round(p.bank_amount * 100) AS INTEGER)), 0) FROM payments p WHERE p.bank_tx = t.id AND p.voided = 0) AND t.date BETWEEN ? AND ?', span?.from ?? (year === undefined ? '' : `${year}-01-01`), span?.to ?? (year === undefined ? '9999' : `${year}-12-31`))!.n
 export function bankState(app: App): BankState {
   const txs = app.db.all<Tx>('SELECT * FROM bank_tx ORDER BY date DESC, id DESC'), pays = assigned(app), sug = suggestions(app, txs, pays)
   const docs = new Map(app.db.all<{ id: number; number: string; partner: string }>("SELECT id, number, partner FROM documents WHERE status = 'final'").map((d) => [d.id, d])), entries = new Map(app.db.all<{ id: number; supplier: string; number: string; category: CategoryId }>('SELECT id, supplier, number, category FROM entries').map((e) => [e.id, e]))
@@ -313,8 +317,11 @@ export function releaseBank(app: App, id: number): void {
   txOf(app, id)
   app.db.tx(() => {
     cashUnbank(app, id)
-    for (const p of livePays(app, 'bank_tx = ?', id)) if (p.bank_made) dropPayment(app, p.id); else { app.db.run('UPDATE payments SET bank_tx = NULL, bank_amount = NULL WHERE id = ?', p.id); app.db.audit('bank_unlink', 'payment', p.id, { bank: id }) }
+    for (const p of livePays(app, 'bank_tx = ?', id)) if (p.bank_made) dropPayment(app, p.id); else if (isClosed(app, p.date)) {
+      // Nach dem Monatsabschluss bleibt die alte Zuordnung stehen, die Zahlung entsteht ohne sie neu.
+      dropPayment(app, p.id, true); putPayment(app, again(p, false))
+    } else { app.db.run('UPDATE payments SET bank_tx = NULL, bank_amount = NULL WHERE id = ?', p.id); app.db.audit('bank_unlink', 'payment', p.id, { bank: id }) }
     // Ausgaben, die nur aus diesem Umsatz entstanden sind, verschwinden mit. Hat jemand einen Beleg angehängt, bleiben sie offen stehen.
-    for (const e of app.db.all<{ id: number }>('SELECT id FROM entries e WHERE bank_tx = ? AND voided = 0 AND NOT EXISTS (SELECT 1 FROM entry_files f WHERE f.entry_id = e.id AND f.voided = 0)', id)) removeEntry(app, e.id)
+    for (const e of app.db.all<{ id: number }>('SELECT id FROM live_entries e WHERE bank_tx = ? AND NOT EXISTS (SELECT 1 FROM entry_files f WHERE f.entry_id = e.id AND f.voided = 0)', id)) removeEntry(app, e.id)
   })
 }

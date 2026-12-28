@@ -10,7 +10,7 @@ import type { Booking } from '../export/datev.ts'
 import { cashPdf } from '../pdf/cashbook.ts'
 import type { App } from './app.ts'
 import type { AccountKey } from './defaults.ts'
-import { putPayment, writeEntry } from './entries.ts'
+import { cancelEntry, dropPayment, putPayment, writeEntry } from './entries.ts'
 import { tillReady } from './till.ts'
 import type { CashInput, CashKind, CashRow, CashState } from './types.ts'
 
@@ -48,10 +48,10 @@ function add(app: App, x: { date: string; kind: CashKind; amount: Big; text: str
 /** Zahlung einer Ausgabe oder Einnahme aus dem Kassenbuch. Nur in einer Transaktion aufrufen. */
 export const cashForEntry = (app: App, x: { entryId: number; date: string; amount: string; text: string; receipt: string }): number => add(app, { date: x.date, kind: x.amount.startsWith('-') ? 'expense' : 'income', amount: dec(x.amount), text: x.text, receipt: x.receipt, entryId: x.entryId })
 /** Gegenbuchung am selben Tag, damit der Bestand jedes Tages stimmt. Wann sie entstand, steht im Protokoll. Nur in einer Transaktion aufrufen. */
-export function cashReverse(app: App, id: number): void {
+export function cashReverse(app: App, id: number): number {
   const r = app.db.get<Raw & Record<string, never>>('SELECT * FROM cash_book WHERE id = ?', id)
   if (!r || r.ref_id !== null || app.db.get('SELECT 1 FROM cash_book WHERE ref_id = ?', id)) throw new AppError('cash_undone')
-  add(app, { date: r.date, kind: r.kind, amount: dec(r.amount).neg(), text: `Storno zu Nr. ${id}: ${r.text}`, receipt: r.receipt, docId: r.doc_id ?? undefined, entryId: r.entry_id ?? undefined, ref: id })
+  return add(app, { date: r.date, kind: r.kind, amount: dec(r.amount).neg(), text: `Storno zu Nr. ${id}: ${r.text}`, receipt: r.receipt, docId: r.doc_id ?? undefined, entryId: r.entry_id ?? undefined, ref: id })
 }
 
 export function cashStart(app: App, amount: string, date = localToday()): void {
@@ -89,11 +89,10 @@ export function cashUndo(app: App, id: number): void {
   if (!r || r.kind === 'opening') throw new AppError('cash_undone')
   if (r.bank_tx !== null) throw new AppError('cash_linked')
   app.db.tx(() => {
-    const p = app.db.get<{ id: number; entry_id: number | null }>('SELECT id, entry_id FROM payments WHERE cash_id = ? AND voided = 0', id)
-    if (p) { app.db.run('UPDATE payments SET voided = 1 WHERE id = ?', p.id); app.db.audit('payment_void', 'payment', p.id) }
-    cashReverse(app, id)
+    const p = app.db.get<{ id: number; entry_id: number | null }>('SELECT id, entry_id FROM live_payments WHERE cash_id = ?', id)
+    if (p) dropPayment(app, p.id); else cashReverse(app, id)
     // Eine reine Kassenausgabe ohne Beleg verschwindet mit. Hängt ein Beleg daran, bleibt sie offen stehen.
-    if (p?.entry_id && !app.db.get('SELECT 1 FROM entry_files WHERE entry_id = ?1 AND voided = 0 UNION ALL SELECT 1 FROM entries WHERE id = ?1 AND incoming_id IS NOT NULL', p.entry_id)) { app.db.run('UPDATE entries SET voided = 1 WHERE id = ?', p.entry_id); app.db.audit('void', 'entry', p.entry_id, { cash: id }) }
+    if (p?.entry_id && !app.db.get('SELECT 1 FROM entry_files WHERE entry_id = ?1 AND voided = 0 UNION ALL SELECT 1 FROM entries WHERE id = ?1 AND incoming_id IS NOT NULL', p.entry_id)) cancelEntry(app, p.entry_id, { cash: id })
   })
 }
 /** Vergleicht das gezählte Geld mit dem Kassenbuch. Eine Differenz wird offen ausgewiesen, nie stillschweigend angepasst. */
@@ -134,9 +133,9 @@ export function nextReceipt(app: App): string {
 export const cashBalance = (app: App): string => m2(sum(all(app)))
 export function cashState(app: App, month?: string | null): CashState {
   const list = all(app), months = [...new Set(list.map((r) => r.date.slice(0, 7)))].sort().reverse(), shown = month && /^\d{4}-\d{2}$/.test(month) ? month : months[0] ?? localToday().slice(0, 7)
-  const undone = new Set(list.map((r) => r.ref_id)), numbers = new Map(app.db.all<{ id: number; number: string }>("SELECT id, number FROM documents WHERE id IN (SELECT doc_id FROM cash_book WHERE doc_id IS NOT NULL)").map((d) => [d.id, d.number]))
+  const undone = new Set(list.map((r) => r.ref_id)), numbers = new Map(app.db.all<{ id: number; number: string }>("SELECT id, number FROM documents WHERE id IN (SELECT doc_id FROM cash_book WHERE doc_id IS NOT NULL)").map((d) => [d.id, d.number])), entries = new Map(app.db.all<{ cash_id: number; entry_id: number }>('SELECT cash_id, entry_id FROM live_payments WHERE cash_id IS NOT NULL AND entry_id IS NOT NULL').map((p) => [p.cash_id, p.entry_id]))
   let balance = sum(list.filter((r) => r.date.slice(0, 7) < shown)); const carried = m2(balance)
-  const rows = list.filter((r) => r.date.startsWith(shown)).map((r): CashRow => { balance = balance.plus(r.amount); return { id: r.id, date: r.date, kind: r.kind, amount: r.amount, text: r.text, plain: r.text === TEXT[r.kind as keyof typeof TEXT], receipt: r.receipt, balance: m2(balance), docId: r.doc_id, number: r.doc_id === null ? null : numbers.get(r.doc_id) ?? null, entryId: r.entry_id, storno: r.ref_id !== null, undone: undone.has(r.id), bank: r.bank_tx !== null, late: r.created_at.slice(0, 10) > r.date ? r.created_at.slice(0, 10) : null } })
+  const rows = list.filter((r) => r.date.startsWith(shown)).map((r): CashRow => { balance = balance.plus(r.amount); return { id: r.id, date: r.date, kind: r.kind, amount: r.amount, text: r.text, plain: r.text === TEXT[r.kind as keyof typeof TEXT], receipt: r.receipt, balance: m2(balance), docId: r.doc_id, number: r.doc_id === null ? null : numbers.get(r.doc_id) ?? null, entryId: entries.get(r.id) ?? r.entry_id, storno: r.ref_id !== null, undone: undone.has(r.id), bank: r.bank_tx !== null, late: r.created_at.slice(0, 10) > r.date ? r.created_at.slice(0, 10) : null } })
   const c = app.company()
   return { on: cashOn(app), started: list.length > 0, since: list[0]?.date ?? null, balance: m2(sum(list)), month: shown, months, carried, rows, closing: m2(balance), personal: !corporate(c), vatFree: c.smallBusiness, expenses: app.prefs().modules.includes('expenses'), receipt: nextReceipt(app), counted: list.filter((r) => r.kind === 'count' && r.ref_id === null && !undone.has(r.id)).at(-1)?.date ?? null }
 }

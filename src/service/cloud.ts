@@ -156,7 +156,7 @@ async function backup(app: App): Promise<CloudBackup> {
     await at.put(key, { file: sealed, ...u })
     const all = await at.list(prefix), mine = all.find((x) => x.key === key)
     if (mine?.size !== u.size) throw new AppError('cloud_failed', 'size')
-    note({ lastOk: `${time}Z`, lastSize: u.size, lastError: undefined })
+    app.db.tx(() => { note({ lastOk: `${time}Z`, lastSize: u.size, lastError: undefined }); app.db.audit('backup', 'database', null, { cloud: a.provider }) })
     // Aufräumen ist Beiwerk: Klappt es nicht, ist die Sicherung trotzdem da.
     for (const old of outdated(all.map((x) => x.key))) await at.del(old).catch(() => undefined)
     return { key, at: `${time}Z`, size: u.size }

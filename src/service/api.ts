@@ -27,6 +27,9 @@ import { importCsv, previewCsv } from './csvimport.ts'
 import { cardAnswer, cardCan, cardCheck, cardClose, cardConnect, cardConnectSumUp, cardDevice, cardFind, cardOff, cardOp, cardPending, cardSet, cardSlip, cardStart, cardStop, cardTest } from './cards.ts'
 import { drawerAfter, drawerOpen } from './drawer.ts'
 import { ossExport, ossReport } from './oss.ts'
+import { closedUntil, closeMonth, closingInfo } from './closing.ts'
+import { procedureFile, procedurePreview, procedureSave } from './procedure.ts'
+import { checkNow, guardOk, recordsState } from './watch.ts'
 import { legalText, systemName, type LegalFile } from './legal.ts'
 import { SUPPORT_MAIL } from '../core/about.ts'
 import { shopBill, shopConnect, shopDraft, shopFile, shopLinkFile, shopOff, shopProducts, deliver, shopRefund, shopRefundDraft, shopRefundSkip, shopRows, shopSend, shopSent, shopSet, shopSettled, shopSkip, shopState, shopSync, shopView } from './shops.ts'
@@ -43,7 +46,7 @@ import type { MeasureData } from '../core/measure.ts'
 import type { LabelDesign } from '../core/labels.ts'
 import { computeTotals } from '../core/calc.ts'
 import { byMail, type ShopId } from '../shops/order.ts'
-import type { BankCreate, BankItem, CardInput, CashInput, EntryInput, MailSettings, Prefs, ProductRow, ShopChange, ShopInput, TillMove, TimeInput, Timer, UpdateState } from './types.ts'
+import type { BankCreate, BankItem, CardInput, CashInput, EntryInput, MailSettings, Prefs, ProcedureAnswers, ProductRow, ShopChange, ShopInput, TillMove, TimeInput, Timer, UpdateState } from './types.ts'
 
 /** Was die Umgebung bereitstellt: Dateidialoge und das Öffnen von Links. */
 export interface Host {
@@ -139,7 +142,7 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     entryFile: (id: number) => entryFile(app, id), entryFileSave: (id: number) => file(entryFile(app, id)), entryFileVoid: (id: number) => dropFile(app, id), entryKnown: (bytes: Uint8Array) => knownFile(app, bytes),
     suppliers: () => suppliers(app), entryGaps: (x: Parameters<typeof gaps>[1]) => gaps(app, x), entryFrom: (incomingId: number) => draftFromIncoming(app, incomingId), entryWaiting: () => waiting(app).length, entryBook: () => bookWaiting(app),
     profit: (year: number) => profit(app, year), profitExport: async (year: number, as: 'pdf' | 'csv') => file(await profitExport(app, year, as)),
-    vat: (period?: string | null) => vatPage(app, period), vatExport: async (period: string, as: 'xml' | 'pdf' | 'csv') => file(await vatExport(app, period, as)), vatRule: (x: Parameters<typeof saveVatRule>[1]) => saveVatRule(app, x), vatSpecial: (year: number, amount: string) => saveVatSpecial(app, year, amount),
+    vat: (period?: string | null) => { const d = vatPage(app, period), to = d.report?.state === 'filed' ? d.report.to.slice(0, 7) : null; return { ...d, close: to && to > (closedUntil(app) ?? '') ? to : null } }, vatExport: async (period: string, as: 'xml' | 'pdf' | 'csv') => file(await vatExport(app, period, as)), vatRule: (x: Parameters<typeof saveVatRule>[1]) => saveVatRule(app, x), vatSpecial: (year: number, amount: string) => saveVatSpecial(app, year, amount),
     vatOwn: (x: Parameters<typeof saveVatOwn>[1]) => saveVatOwn(app, x), vatOwnDrop: (id: number, period: string) => dropVatOwn(app, id, period), vatFile: (period: string) => fileVat(app, period), vatUnfile: (id: number) => unfileVat(app, id),
 
     mail: () => mailSettings(app), mailSave: async (s: MailSettings, pw?: { smtp?: string; imap?: string }) => { const x = await saveMailSettings(app, s, pw); /* Was auf ein richtiges Passwort gewartet hat, geht jetzt hinaus. */ if (shopState(app).links.some((l) => byMail(l.shop) && l.hold)) void deliver(app); return x },
@@ -189,7 +192,9 @@ export function createApi(app: App, host: Host, hub?: Companies) {
     shopRefund: (id: number, ref: string, gross?: string | null) => shopRefund(app, id, ref, gross), shopRefundDraft: (id: number, ref: string, gross?: string | null) => shopRefundDraft(app, id, ref, gross), shopRefundSkip: (id: number, ref: string) => shopRefundSkip(app, id, ref),
     shopFile: (bytes: Uint8Array) => shopFile(app, bytes), shopProducts: () => shopProducts(app), oss: (year: number, quarter: number) => ossReport(app, year, quarter), ossSave: (year: number, quarter: number) => file(ossExport(app, year, quarter)),
 
-    dashboard: () => app.dashboard(), verify: () => app.db.verify(),
+    dashboard: () => app.dashboard(), verify: () => checkNow(app),
+    records: () => recordsState(app), guardOk: (kind: 'older' | 'clock') => guardOk(app, kind), monthInfo: (month: string) => closingInfo(app, month), monthClose: (month: string) => closeMonth(app, month),
+    procedurePreview: (a: ProcedureAnswers) => procedurePreview(app, a), procedureSave: (a: ProcedureAnswers) => procedureSave(app, a), procedureBytes: (id: number) => procedureFile(app, id).bytes, procedureFile: async (id: number) => file(procedureFile(app, id)),
     backup: async () => { const p = await host.pickSave(`neu-rechnung-${localToday()}.nrbackup`); if (p) app.backup(p); return p },
     backupDir: async () => { const d = await host.pickDir(); if (d) app.savePrefs({ backupDir: d }); return d },
     restore: async () => { const [p] = await host.pickOpen('backup'); return p ? app.restore(p) : null },

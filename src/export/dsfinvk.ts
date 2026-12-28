@@ -6,7 +6,8 @@ import type { Company } from '../core/types.ts'
 import { dec } from '../core/calc.ts'
 import { DSFINVK, NO_VAT, PROCESS_TYPE, VAT_KEYS, type Bon, type BonTse, type TillSums } from '../core/till.ts'
 import type { TseInfo } from '../tse/tse.ts'
-import { KEYS, TABLES, type Column } from './dsfinvk-schema.ts'
+import { KEYS, TABLES } from './dsfinvk-schema.ts'
+import { DTD, DTD_NAME, indexXml, type Column } from './gdpdu.ts'
 
 export type ExportCompany = Pick<Company, 'name' | 'street' | 'zip' | 'city' | 'country' | 'taxNumber' | 'vatId'>
 export interface ExportClosing {
@@ -26,7 +27,6 @@ function cell(v: string | number | undefined, type: string): string {
   if (v === undefined || v === '') return ''
   return type[0] === 'A' ? text(String(v), Number(type.slice(1))) : dec(String(v)).toFixed(Number(type.slice(1) || 0)).replace('.', ',')
 }
-const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X']
 
 function rows(c: ExportClosing, locate: Locate): Record<string, Row[]> {
@@ -80,21 +80,6 @@ export function dsfinvk(list: ExportClosing[], locate: Locate): { name: string; 
     for (const [, name, cols] of TABLES) for (const r of all[name]) { const full: Row = { ...key, ...r }; byTable.get(name)!.push(columns(name, cols).map(([n, t]) => cell(full[n], t)).join(';')) }
   }
   const files = TABLES.map(([url, name, cols]) => ({ name: url, data: [columns(name, cols).map(([n]) => n).join(';'), ...byTable.get(name)!].join('\r\n') + '\r\n' }))
-  const k = list[0]?.company
-  const col = ([n, t, d]: Column) => `        <VariableColumn>\n          <Name>${n}</Name>\n          <Description>${xml(d)}</Description>\n${t[0] === 'A' ? `          <AlphaNumeric/>\n          <MaxLength>${t.slice(1)}</MaxLength>` : t.length > 1 ? `          <Numeric>\n            <Accuracy>${t.slice(1)}</Accuracy>\n          </Numeric>` : '          <Numeric/>'}\n        </VariableColumn>`
-  const table = ([url, name, cols]: (typeof TABLES)[number]) => `    <Table>\n      <URL>${url}</URL>\n      <Name>${name}</Name>\n      <Description>${url}</Description>\n      <UTF8/>\n      <DecimalSymbol>,</DecimalSymbol>\n      <DigitGroupingSymbol>.</DigitGroupingSymbol>\n      <Range>\n        <From>2</From>\n      </Range>\n      <VariableLength>\n        <ColumnDelimiter>;</ColumnDelimiter>\n        <RecordDelimiter>&#xD;&#xA;</RecordDelimiter>\n        <TextEncapsulator>"</TextEncapsulator>\n${columns(name, cols).map(col).join('\n')}\n      </VariableLength>\n    </Table>`
-  const index = `<?xml version="1.0" encoding="utf-8"?>\n<!DOCTYPE DataSet SYSTEM "gdpdu-01-09-2004.dtd">\n<DataSet>\n  <Version>1.0</Version>\n  <DataSupplier>\n    <Name>${xml(k?.name ?? '')}</Name>\n    <Location>${xml(`${k?.zip ?? ''} ${k?.city ?? ''}`.trim())}</Location>\n    <Comment>DSFinV-K ${DSFINVK}, erstellt mit Neu-Rechnung</Comment>\n  </DataSupplier>\n  <Media>\n    <Name>Kassendaten</Name>\n${TABLES.map(table).join('\n')}\n  </Media>\n</DataSet>\n`
-  return [{ name: 'index.xml', data: index }, { name: 'gdpdu-01-09-2004.dtd', data: DTD }, ...files]
+  const index = indexXml({ company: list[0]?.company, comment: `DSFinV-K ${DSFINVK}, erstellt mit Neu-Rechnung`, media: 'Kassendaten', tables: TABLES.map(([file, name, cols]) => ({ file, name, text: file, columns: columns(name, cols) })) })
+  return [{ name: 'index.xml', data: index }, { name: DTD_NAME, data: DTD }, ...files]
 }
-
-const TEXTS = 'Version Location Comment Length References From To AcceptNoTables MaxLength TextEncapsulator Accuracy ImpliedAccuracy Format DecimalSymbol DigitGroupingSymbol Command URL Description Name Epoch ColumnDelimiter RecordDelimiter SkipNumBytes'
-const MODELS: [string, string][] = [
-  ['DataSet', '(Extension*, Version, DataSupplier?, Command*, Media+, Command*)'], ['Extension', '(Name, URL)'], ['DataSupplier', '(Name, Location, Comment)'], ['Media', '(Name, Command*, (Table+, Command*)?, AcceptNoTables?)'],
-  ['Table', '(URL, Name?, Description?, Validity?, (ANSI | Macintosh | OEM | UTF16 | UTF7 | UTF8)?, (DecimalSymbol, DigitGroupingSymbol)?, SkipNumBytes?, Range?, Epoch?, (VariableLength | FixedLength))'],
-  ['Validity', '(Range, Format?)'], ['Range', '(From, (To | Length)?)'], ['ANSI', 'EMPTY'], ['Macintosh', 'EMPTY'], ['OEM', 'EMPTY'], ['UTF16', 'EMPTY'], ['UTF7', 'EMPTY'], ['UTF8', 'EMPTY'],
-  ['VariableLength', '(ColumnDelimiter?, RecordDelimiter?, TextEncapsulator?, ((VariablePrimaryKey+, VariableColumn*) | (VariableColumn+)), ForeignKey*)'], ['FixedLength', '((Length | RecordDelimiter)?, ((FixedPrimaryKey+, FixedColumn*) | (FixedColumn+)), ForeignKey*)'],
-  ...['VariablePrimaryKey', 'VariableColumn'].map((n): [string, string] => [n, '(Name, Description?, (Numeric | (AlphaNumeric, MaxLength?) | Date), Map*)']), ...['FixedPrimaryKey', 'FixedColumn'].map((n): [string, string] => [n, '(Name, Description?, (Numeric | AlphaNumeric | Date), Map*, FixedRange)']),
-  ['FixedRange', '(From, (To | Length))'], ['AlphaNumeric', 'EMPTY'], ['Date', '(Format?)'], ['Numeric', '((ImpliedAccuracy | Accuracy)?)'], ['Map', '(Description?, From, To)'], ['ForeignKey', '(Name+, References, Alias*)'], ['Alias', '(From, To)'],
-]
-/** Grammatik des Beschreibungsstandards für die Datenträgerüberlassung. Prüfprogramme erwarten sie neben der index.xml. `Media` ist gleichbedeutend, aber eindeutig formuliert, weil strenge XML-Prüfer die übliche Fassung ablehnen. */
-export const DTD = [...MODELS.map(([n, m]) => `<!ELEMENT ${n} ${m}>`), ...TEXTS.split(' ').map((n) => `<!ELEMENT ${n} (#PCDATA)>`)].join('\r\n') + '\r\n'

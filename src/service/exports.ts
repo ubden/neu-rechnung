@@ -1,19 +1,17 @@
-import type { DocData, TaxCase } from '../core/types.ts'
+import type { Company, DocData, TaxCase } from '../core/types.ts'
 import { computeTotals, dec, m2 } from '../core/calc.ts'
 import { DOC_TYPES } from '../core/doctypes.ts'
-import { category, type CategoryId } from '../core/categories.ts'
 import { AppError } from '../core/errors.ts'
 import { bookingBatch, belegfeld, type Booking } from '../export/datev.ts'
+import { describe, DTD, DTD_NAME, indexXml, listCsv } from '../export/gdpdu.ts'
 import { ossOf, taxOf } from '../core/tax.ts'
 import { cleanVatId } from '../core/ids.ts'
-import { KIND_LABEL, type VatKind } from '../core/vat.ts'
-import type { App } from './app.ts'
-import { accountNames } from './accounts.ts'
-import { cashBookBookings, cashRows } from './cashbook.ts'
+import { VERSION, type App } from './app.ts'
+import { cashBookBookings } from './cashbook.ts'
 import { ACCOUNTS, accountKey, type AccountKey } from './defaults.ts'
-import { measureRows } from './measures.ts'
+import { archiveLists, readme } from './lists.ts'
+import { procedureFile } from './procedure.ts'
 import { cashBookings, dsfinvkFiles } from './tillexport.ts'
-import { timesCsv } from './times.ts'
 import { safeName, zip } from './zip.ts'
 
 const ADVANCE = new Set(['partial', 'prepayment', 'part_invoice'])
@@ -78,34 +76,23 @@ export function datevExport(app: App, from: string, to: string, withDocuments: b
 }
 
 export const csv = (rows: (string | number | null)[][]) => '\ufeff' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n') + '\r\n'
-/** Vollständiger Datenexport eines Zeitraums für Betriebsprüfung oder Archiv (Belege im Original, Listen als CSV, Protokoll). */
+/** Vollständiger Datenexport eines Zeitraums für Betriebsprüfung oder Archiv: Belege im Original, alle Listen mit Beschreibung in der index.xml, Protokoll. */
 export function archiveExport(app: App, from: string, to: string): { zip: Uint8Array; name: string; count: number } {
+  if (from > to) throw new AppError('period_order')
   const files: { name: string; data: Uint8Array | string }[] = [], docs = app.listDocs({ status: 'final', from, to })
   for (const d of docs) for (const a of app.getDoc(d.id).artifacts) files.push({ name: `Ausgang/${a.name}`, data: app.artifact(a.id).bytes })
   // Verschickte Anlagen gehören zum Schriftwechsel und werden mit aufbewahrt. Interne Dateien bleiben draußen.
   for (const d of docs) for (const f of app.db.all<{ id: number; name: string; bytes: Uint8Array }>('SELECT id, name, bytes FROM doc_files WHERE doc_id = ? AND sent_at IS NOT NULL', d.id)) files.push({ name: `Anlagen/${safeName(d.number!)}/${f.id}_${f.name}`, data: f.bytes })
-  const inc = app.db.all<{ id: number; name: string; supplier: string | null; number: string | null; date: string | null; gross: string | null; status: string; sha256: string; received_at: string; bytes: Uint8Array }>("SELECT id, name, supplier, number, date, gross, status, sha256, received_at, bytes FROM incoming WHERE coalesce(date, substr(received_at, 1, 10)) BETWEEN ? AND ?", from, to)
+  for (const m of app.db.all<{ number: string; bytes: Uint8Array }>('SELECT number, bytes FROM dunnings WHERE date BETWEEN ? AND ? ORDER BY id', from, to)) files.push({ name: `Mahnungen/${safeName(m.number)}.pdf`, data: m.bytes })
+  const inc = app.db.all<{ id: number; name: string; bytes: Uint8Array }>('SELECT id, name, bytes FROM incoming WHERE coalesce(date, substr(received_at, 1, 10)) BETWEEN ? AND ?', from, to)
   for (const i of inc) files.push({ name: `Eingang/${i.id}_${i.name}`, data: i.bytes })
-  const names = accountNames(app), book = cashRows(app, from, to)
-  const pays = app.db.all<{ number: string; date: string; amount: string; type: string; note: string | null; voided: number; cash: number; account: string | null; tx: string | null }>('SELECT d.number, p.date, p.amount, p.type, p.note, p.voided, p.cash, p.account, t.account tx FROM payments p JOIN documents d ON d.id = p.doc_id LEFT JOIN bank_tx t ON t.id = p.bank_tx WHERE p.date BETWEEN ? AND ? ORDER BY p.date', from, to)
-  files.push({ name: 'ausgangsbelege.csv', data: csv([['Nummer', 'Belegart', 'Datum', 'Faellig', 'Partner', 'Netto', 'Brutto', 'Offen', 'Status'], ...docs.map((d) => [d.number, DOC_TYPES[d.kind].titleDe, d.date, d.dueDate, d.partner, d.net, d.gross, d.open, d.payStatus])]) })
-  files.push({ name: 'eingangsbelege.csv', data: csv([['Lieferant', 'Nummer', 'Datum', 'Brutto', 'Status', 'Empfangen', 'SHA-256', 'Datei'], ...inc.map((i) => [i.supplier, i.number, i.date, i.gross, i.status, i.received_at, i.sha256, `${i.id}_${i.name}`])]) })
-  files.push({ name: 'zahlungen.csv', data: csv([['Rechnung', 'Datum', 'Betrag', 'Art', 'Notiz', 'Storniert', 'Konto'], ...pays.map((p) => [p.number, p.date, p.amount, p.type, p.note, p.voided, p.cash ? 'Kasse' : names(p)?.label ?? ''])]) })
-  if (book.length) files.push({ name: 'kassenbuch.csv', data: csv([['Nr', 'Datum', 'Beleg', 'Vorgang', 'Einnahme', 'Ausgabe', 'Bestand', 'Storno zu', 'Erfasst'], ...book]) })
-  // Ausgaben mit Belegen und Kontoumsätzen. Eine Ausgabe zählt mit, wenn der Beleg oder seine Zahlung in den Zeitraum fällt.
-  const ent = app.db.all<{ id: number; supplier: string; number: string; date: string; category: CategoryId; gross: string; taxes: string; vat: VatKind | ''; paid: string | null; note: string; voided: number; incoming_id: number | null }>("SELECT e.id, e.supplier, e.number, e.date, e.category, e.gross, e.taxes, e.vat, e.note, e.voided, e.incoming_id, (SELECT group_concat(p.date, ' ') FROM payments p WHERE p.entry_id = e.id AND p.voided = 0) paid FROM entries e WHERE e.date BETWEEN ?1 AND ?2 OR EXISTS (SELECT 1 FROM payments p WHERE p.entry_id = e.id AND p.voided = 0 AND p.date BETWEEN ?1 AND ?2) ORDER BY e.date, e.id", from, to)
-  const papers = new Map<number, string>()
+  const papers = new Map<number, string>(), ent = app.db.all<{ id: number }>('SELECT id FROM entries e WHERE e.date BETWEEN ?1 AND ?2 OR EXISTS (SELECT 1 FROM payments p WHERE p.entry_id = e.id AND p.voided = 0 AND p.date BETWEEN ?1 AND ?2) ORDER BY id', from, to)
   for (const e of ent) for (const f of app.db.all<{ id: number; name: string; bytes: Uint8Array }>('SELECT id, name, bytes FROM entry_files WHERE entry_id = ?', e.id)) { files.push({ name: `Ausgaben/${e.id}_${f.id}_${f.name}`, data: f.bytes }); papers.set(e.id, [papers.get(e.id), `${e.id}_${f.id}_${f.name}`].filter(Boolean).join(' | ')) }
-  if (ent.length) files.push({ name: 'ausgaben.csv', data: csv([['ID', 'Lieferant', 'Nummer', 'Datum', 'Kategorie', 'Brutto', 'Steuer', 'Bezahlt am', 'Notiz', 'Entfernt', 'Datei'], ...ent.map((e) => [e.id, e.supplier, e.number, e.date, category(e.category).label.de, e.gross, e.vat ? KIND_LABEL[e.vat].de : (JSON.parse(e.taxes) as { rate: string; tax: string }[]).map((t) => `${t.rate === 'import' ? 'Einfuhr' : `${t.rate} %`}: ${t.tax}`).join(', '), e.paid, e.note, e.voided, papers.get(e.id) ?? (e.incoming_id === null ? '' : `Eingang/${e.incoming_id}`)])]) })
-  const bank = app.db.all<Record<string, string | number | null>>("SELECT t.id, t.account, t.date, t.amount, t.name, t.iban, t.purpose, t.ref, i.name AS file, i.sha256, (SELECT group_concat(coalesce(d.number, 'Ausgabe ' || p.entry_id), ' ') FROM payments p LEFT JOIN documents d ON d.id = p.doc_id WHERE p.bank_tx = t.id AND p.voided = 0) AS used FROM bank_tx t JOIN bank_imports i ON i.id = t.import_id WHERE t.date BETWEEN ? AND ? ORDER BY t.date, t.id", from, to)
-  if (bank.length) files.push({ name: 'kontoumsaetze.csv', data: csv([['ID', 'Konto', 'Datum', 'Betrag', 'Name', 'IBAN', 'Verwendungszweck', 'Referenz', 'Importdatei', 'SHA-256', 'Zugeordnet'], ...bank.map((r) => Object.values(r))]) })
-  const moves = app.db.all<Record<string, string | number | null>>(`SELECT m.id, m.date, p.name, json_extract(p.data, '$.gtin') gtin, m.kind, m.qty, m.counted, m.cost, d.number, i.number incoming, m.undo_of, m.note, m.created_at FROM stock_moves m JOIN products p ON p.id = m.product_id LEFT JOIN documents d ON d.id = m.doc_id LEFT JOIN incoming i ON i.id = m.incoming_id WHERE m.date BETWEEN ? AND ? ORDER BY m.id`, from, to)
-  if (moves.length) files.push({ name: 'lagerbuchungen.csv', data: csv([['ID', 'Datum', 'Artikel', 'GTIN', 'Art', 'Menge', 'Gezaehlt', 'Einkaufspreis', 'Beleg', 'Lieferantenrechnung', 'Hebt auf', 'Notiz', 'Erfasst'], ...moves.map((r) => Object.values(r))]) })
-  const times = timesCsv(app, from, to), sized = measureRows(app, from, to)
-  if (times) files.push({ name: 'arbeitszeiten.csv', data: times })
-  if (sized.length) files.push({ name: 'aufmasse.csv', data: csv([['ID', 'Datum', 'Kunde', 'Baustelle', 'Auftrag', 'Position', 'Raum oder Bauteil', 'Flaeche', 'Formel', 'Ergebnis', 'Einheit'], ...sized]) })
+  for (const p of app.db.all<{ id: number }>('SELECT id FROM procedures ORDER BY id')) { const f = procedureFile(app, p.id); files.push({ name: `Verfahrensdokumentation/${f.name}`, data: f.bytes }) }
+  const lists = archiveLists(app, from, to, papers)
+  for (const l of lists) files.push({ name: l.file, data: listCsv(l) })
+  files.push({ name: 'index.xml', data: indexXml({ company: app.setting<Company>('company'), comment: `Zeitraum ${from} bis ${to}, erstellt mit Neu-Rechnung ${VERSION}`, media: 'Archiv', tables: lists.map(describe) }) }, { name: DTD_NAME, data: DTD }, { name: 'LIESMICH.txt', data: `\ufeff${readme(from, to, VERSION)}` })
   for (const f of dsfinvkFiles(app, from, to).files) files.push({ name: `Kasse/DSFinV-K/${f.name}`, data: f.data })
-  files.push({ name: 'protokoll.csv', data: csv([['Nr', 'Zeit', 'Aktion', 'Objekt', 'ID', 'Details', 'Vorherige Pruefsumme', 'Pruefsumme'], ...app.db.all<Record<string, string | number | null>>('SELECT id, at, action, entity, entity_id, detail, prev, hash FROM audit ORDER BY id').map((r) => Object.values(r))]) })
   files.push({ name: 'pruefung.json', data: JSON.stringify(app.db.verify(), null, 2) })
   app.db.audit('export', 'archive', null, { from, to, count: docs.length + inc.length + ent.length })
   return { zip: zip(files), name: `Neu-Rechnung_Archiv_${from}_${to}.zip`, count: docs.length + inc.length + ent.length }

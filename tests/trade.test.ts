@@ -279,7 +279,7 @@ describe('Inventar', () => {
   it('legt die Lagerbuchungen ins Archiv', () => {
     const app = newApp(), p = goods(app), read = (from: string, to: string) => unzip(archiveExport(app, from, to).zip)['lagerbuchungen.csv']
     bookStock(app, { kind: 'in', date: '2026-03-01', items: [{ productId: p.id, qty: '4', cost: '2' }], note: 'Lieferschein 7' })
-    expect(new TextDecoder().decode(read('2026-01-01', '2026-12-31'))).toMatch(/"2026-03-01";"Tee".*"in";"4".*"Lieferschein 7"/); expect(read('2025-01-01', '2025-12-31')).toBeUndefined()
+    expect(new TextDecoder().decode(read('2026-01-01', '2026-12-31'))).toMatch(/2026-03-01;"Tee".*"in";4;.*"Lieferschein 7"/); expect(read('2025-01-01', '2025-12-31')).toBeUndefined()
   })
 })
 

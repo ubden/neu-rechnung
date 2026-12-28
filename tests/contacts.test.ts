@@ -47,6 +47,15 @@ describe('Kunden löschen', () => {
     app.deleteDraft(named); app.saveDraft(doc({ contactId: a, partner: { ...partner, name: 'Müller' } })); expect([contactUse(app, a).drafts, contactUse(app, b).drafts]).toEqual([1, 0])
     deleteContact(app, b); expect(exists(app, a)).toBe(true); expect(exists(app, b)).toBe(false)
   })
+  it('hinterlässt auch über wiederkehrende Rechnungen keine Spur', () => {
+    const app = newApp(), id = add(app, 'Zyxel Unikat'), d = doc({ kind: 'invoice', contactId: id, partner: { ...partner, name: 'Zyxel Unikat' }, deliverTo: { name: 'Zyxel Unikat', street: 'Lieferweg 77', zip: '20457', city: 'Hamburg', country: 'DE' }, intro: 'Liebe Frau Unikat' })
+    const x = { interval: 'monthly' as const, next_date: '2099-01-01', end_date: null, active: 1 }, r = saveRecurring(app, { ...x, name: 'Zyxel Unikat, Wartung', data: d }), rows = () => app.db.all<{ action: string; detail: string }>("SELECT action, detail FROM audit WHERE entity = 'recurring' ORDER BY id")
+    saveRecurring(app, { ...x, id: r, name: 'Zyxel Unikat, Pflege', data: d }); expect(rows().at(-1)).toMatchObject({ action: 'update', detail: '{"fields":["text"]}' })
+    saveRecurring(app, { ...x, id: r, name: 'Zyxel Unikat, Pflege', data: d }); expect(rows()).toHaveLength(2)
+    saveRecurring(app, { ...x, id: r, name: 'Zyxel Unikat, Pflege', data: { ...d, lines: d.lines.map((l) => ({ ...l, unitPrice: '77' })) } }); expect(rows()).toHaveLength(3); expect(app.db.get<{ now: string }>("SELECT now FROM history WHERE entity = 'recurring'")!.now).toContain('"77"')
+    deleteRecurring(app, r); deleteContact(app, id); expect(app.db.verify().ok).toBe(true)
+    const f = readFileSync(app.db.path).toString('latin1'); for (const s of ['Zyxel', 'Lieferweg', 'Liebe Frau']) expect(f, s).not.toContain(s)
+  })
   it('nennt alles Offene und löscht erst, wenn es weg ist', () => {
     const app = newApp(), id = add(app, 'Bauherr'), other = add(app, 'Andere'), steps: [Partial<typeof FREE>, () => void][] = []
     const d = app.saveDraft(doc({ contactId: id })); steps.push([{ drafts: 1 }, () => app.deleteDraft(d)])

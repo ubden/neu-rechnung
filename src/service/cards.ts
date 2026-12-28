@@ -73,7 +73,7 @@ export async function cardConnectSumUp(app: App, key: string, code: string): Pro
   const a = await sumup(app, { key: k }).connect(code)
   return keep(app, { provider: 'sumup', name: a.name ?? 'SumUp', merchant: a.merchant, reader: a.reader, slips: false, close: false }, { key: k })
 }
-export function cardSet(app: App, x: { slips?: boolean; close?: boolean }): CardDevice { const d = device(app); if (!d) throw new AppError('card_setup'); app.setSetting('card_device', { ...d, ...x }); return cardDevice(app)! }
+export function cardSet(app: App, x: { slips?: boolean; close?: boolean }): CardDevice { const d = device(app); if (!d) throw new AppError('card_setup'); app.db.tx(() => { app.setSetting('card_device', { ...d, ...x }); app.db.audit('update', 'card_device', null, x) }); return cardDevice(app)! }
 export function cardOff(app: App): void { idle(app); app.db.tx(() => { app.db.run("DELETE FROM settings WHERE key IN ('card_device', 'card_secret')"); app.db.audit('disconnect', 'card_device', null) }) }
 /** Ist das Gerät bereit? */
 export const cardTest = async (app: App) => (await terminal(app)).state()

@@ -162,8 +162,12 @@ export async function timeSheet(app: App, f: { key: string; from?: string | null
   const bytes = await timeSheetPdf({ company: app.company(), partner: c ?? { name: rows[0].customer }, fontsDir: app.opt.fontsDir, sign: true, rows: rows.map((r) => ({ ...r, billed: r.minutes })), sums: names.map((name) => { const m = total(rows.filter((r) => (r.activity || 'Arbeitszeit') === name)); return { name, minutes: m, qty: hours(m) } }) })
   return { name: `Stundenzettel_${rows[0].customer}_${rows[rows.length - 1].date}.pdf`, bytes }
 }
-/** Alle Zeiten eines Zeitraums als Tabelle */
+/** Alle Zeiten eines Zeitraums als Zeilen einer Tabelle */
+export function timesRows(app: App, from: string, to: string): (string | number | null)[][] {
+  const used = usage(app)
+  return timeRows(app, 'date BETWEEN ? AND ?', from, to).map((e) => [e.id, e.date, e.start, e.end, e.pause, hm(e.minutes), hours(e.minutes), e.customer, e.project, e.activity, e.note, e.person, e.rate, e.billable ? 'ja' : 'nein', used.get(e.id)?.number ?? null])
+}
 export function timesCsv(app: App, from: string, to: string): string | null {
-  const used = usage(app), list = timeRows(app, 'date BETWEEN ? AND ?', from, to)
-  return list.length ? csv([['ID', 'Datum', 'Beginn', 'Ende', 'Pause (Min.)', 'Dauer (Std:Min)', 'Dauer (Std.)', 'Kunde', 'Projekt', 'Taetigkeit', 'Notiz', 'Wer', 'Stundensatz netto', 'Berechnen', 'Rechnung'], ...list.map((e) => [e.id, e.date, e.start, e.end, e.pause, hm(e.minutes), hours(e.minutes), e.customer, e.project, e.activity, e.note, e.person, e.rate, e.billable ? 'ja' : 'nein', used.get(e.id)?.number ?? null])]) : null
+  const rows = timesRows(app, from, to)
+  return rows.length ? csv([['ID', 'Datum', 'Beginn', 'Ende', 'Pause (Min.)', 'Dauer (Std:Min)', 'Dauer (Std.)', 'Kunde', 'Projekt', 'Taetigkeit', 'Notiz', 'Wer', 'Stundensatz netto', 'Berechnen', 'Rechnung'], ...rows]) : null
 }

@@ -22,7 +22,12 @@ export function mailSettings(app: App): MailSettings {
 export async function saveMailSettings(app: App, s: MailSettings, passwords: Passwords = {}): Promise<MailSettings> {
   const pw = app.setting<Passwords>('mail_secrets') ?? {}
   for (const k of ['smtp', 'imap'] as const) if (passwords[k] !== undefined) { if (passwords[k]) pw[k] = await app.opt.secrets.encrypt(passwords[k]); else delete pw[k] }
-  app.db.tx(() => { app.setSetting('mail', s); app.setSetting('mail_secrets', pw) })
+  app.db.tx(() => {
+    const bare = ({ smtp: { hasPassword: _s, ...smtp }, imap: { hasPassword: _i, ...imap }, ...x }: MailSettings) => ({ ...x, smtp, imap })
+    app.db.change('mail', null, bare(mailSettings(app)), bare({ ...DEFAULT_MAIL, ...s })); app.setSetting('mail', s); app.setSetting('mail_secrets', pw)
+    // Vom Passwort selbst steht nirgends etwas, nur dass es ein neues gibt.
+    const given = (['smtp', 'imap'] as const).filter((k) => passwords[k] !== undefined); if (given.length) app.db.audit('password', 'mail', null, { for: given })
+  })
   return mailSettings(app)
 }
 async function password(app: App, k: 'smtp' | 'imap', given?: string): Promise<string> {

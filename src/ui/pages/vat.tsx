@@ -9,6 +9,7 @@ import { Button, cx, Field, fmtDate, fmtEur, fmtNum, Modal, Num, Page, Segmented
 import { useT, type Key } from '../i18n/index.ts'
 import type { Go } from '../app.tsx'
 import { EntryDialog } from './entry.tsx'
+import { MonthDialog } from './records.tsx'
 
 const ELSTER = 'https://www.elster.de/eportal/formulare-leistungen/alleformulare/ustvaeru'
 const TONE: Record<VatPeriod['state'], string> = { filed: 'good', changed: 'bad', late: 'bad', open: 'warn', running: '' }
@@ -18,7 +19,7 @@ const euro = (v: string) => `${fmtNum(v, 0, 0)} €`
 
 /** Umsatzsteuer-Voranmeldung: prüfen, als Datei für Mein ELSTER speichern, als gesendet merken. */
 export function VatPage({ go }: { go: Go }) {
-  const { t, locale } = useT(), toast = useToast(), { busy, run } = useBusy(), [want, setWant] = useState<string | null>(null), { data: d } = useLoad(() => api.vat(want), [want]), [entry, setEntry] = useState<number | null>(null), [open, setOpen] = useState<'rule' | 'own' | null>(null)
+  const { t, locale } = useT(), toast = useToast(), { busy, run } = useBusy(), [want, setWant] = useState<string | null>(null), { data: d } = useLoad(() => api.vat(want), [want]), [entry, setEntry] = useState<number | null>(null), [open, setOpen] = useState<'rule' | 'own' | 'month' | null>(null)
   if (!d) return null
   const r = d.report
   if (!d.setup.ready) return <Page title={t('vt_t')} sub={t('vt_sub')}><section className="card pad narrow"><h2>{t('vt_start_t')}</h2><p className="muted">{t('vt_start_b')}</p><RuleForm d={d} onDone={() => undefined} /></section></Page>
@@ -33,7 +34,7 @@ export function VatPage({ go }: { go: Go }) {
         <div className="stat"><span>{t('vt_due')}</span><b>{fmtDate(r.due)}</b><span>{t(d.rule.extended ? 'vt_due_ext' : 'vt_due_h')}</span></div>
         <div className="stat"><span>{t('vt_state')}</span><b><span className={cx('badge', TONE[r.state])}>{t(`vt_s_${r.state}`)}</span></b><span>{r.filed.length ? t('vt_filed_at', { d: fmtDate(r.filed.at(-1)!.at.slice(0, 10)) }) : `${fmtDate(r.from)} – ${fmtDate(r.to)}`}</span></div>
       </div>
-      <Sending r={r} busy={busy} onSave={() => export_('xml')} />
+      <Sending r={r} busy={busy} onSave={() => export_('xml')} onFile={() => setWant(r.period)} onMonth={d.close ? () => setOpen('month') : undefined} month={d.close} />
       <Lines title="vt_sales" list={r.lines.filter((l) => l.unit === 'net' && l.kz !== '50')} period={r.period} onShow={show} />
       <Lines title="vt_input" list={r.lines.filter((l) => l.unit === 'tax' && l.kz !== '37')} period={r.period} onShow={show} />
       <Lines title="vt_info" list={r.lines.filter((l) => l.kz === '50' || l.kz === '37')} period={r.period} onShow={show} />
@@ -41,6 +42,7 @@ export function VatPage({ go }: { go: Go }) {
       <p className="muted">{t('vt_note')}</p></>}
     {entry !== null && <EntryDialog src={{ id: entry }} onClose={() => setEntry(null)} />}
     {open === 'rule' && <Modal title={t('vt_rules')} onClose={() => setOpen(null)}><RuleForm d={d} onDone={() => setOpen(null)} /></Modal>}
+    {open === 'month' && d.close && <MonthDialog months={[d.close]} go={go} onClose={() => setOpen(null)} />}
     {open === 'own' && r && <OwnDialog period={r.period} name={periodName(t, locale, r.period)} onClose={() => setOpen(null)} />}
   </Page>
 }
@@ -61,16 +63,16 @@ function Hints({ r, go, onRules }: { r: VatReport; go: Go; onRules: () => void }
 }
 
 /** Drei Schritte bis zur Abgabe. Das Programm sendet nicht selbst, deshalb sagt es an jeder Stelle, was noch fehlt. */
-function Sending({ r, busy, onSave }: { r: VatReport; busy: boolean; onSave: () => void }) {
-  const { t } = useT(), toast = useToast(), { busy: marking, run } = useBusy(), last = r.filed.at(-1)
+function Sending({ r, busy, onSave, onFile, month, onMonth }: { r: VatReport; busy: boolean; onSave: () => void; /** Bleibt beim Zeitraum, sonst springt die Seite sofort zum nächsten */ onFile: () => void; month: string | null; onMonth?: () => void }) {
+  const { t, locale } = useT(), toast = useToast(), { busy: marking, run } = useBusy(), last = r.filed.at(-1)
   if (r.state === 'running') return <div className="note"><span>{t('vt_running', { d: fmtDate(r.to) })}</span></div>
-  if (r.state === 'filed') return <div className="note good"><Check size={17} aria-hidden /><span>{t('vt_done', { d: fmtDate(last!.at.slice(0, 10)) })} <button type="button" className="link" onClick={() => void run(() => api.vatUnfile(last!.id))}>{t('vt_undo')}</button></span></div>
+  if (r.state === 'filed') return <div className="note good"><Check size={17} aria-hidden /><span>{t('vt_done', { d: fmtDate(last!.at.slice(0, 10)) })} <button type="button" className="link" onClick={() => void run(() => api.vatUnfile(last!.id))}>{t('vt_undo')}</button>{onMonth && month && <> <button type="button" className="link" onClick={onMonth}>{t('vt_close', { m: periodName(t, locale, month) })}</button></>}</span></div>
   return <section className="card pad send"><h2>{t(r.state === 'changed' ? 'vt_again_t' : 'vt_send_t')}</h2>
     {r.state === 'changed' && <><p>{t('vt_again_b', { d: fmtDate(last!.at.slice(0, 10)), a: fmtEur(last!.result), b: fmtEur(r.result) })}</p><div className="table-wrap"><table className="table small"><tbody>{r.changes.slice(0, 40).map((c, i) => <tr key={i}><td className="tight">Kz {c.kz}</td><td>{c.party || vatField(c.kz)?.label.de}{c.number && <small>{c.number}</small>}</td><td className="num tight">{c.was === null ? t('vt_new') : fmtEur(c.was)}</td><td className="num tight">{c.now === null ? t('vt_gone') : fmtEur(c.now)}</td></tr>)}</tbody></table></div></>}
     <ol className="steps">
       <li><b>{t(r.xml ? 'vt_1' : 'vt_1_hand')}</b><p className="muted">{t(!r.xml ? 'vt_1_hand_b' : r.fresh ? 'vt_1_fresh' : 'vt_1_b', { y: r.year })}</p>{r.xml && <Button kind="primary" icon={FileDown} busy={busy} disabled={!r.taxNo} onClick={onSave}>{t('vt_1_do')}</Button>}</li>
       <li><b>{t('vt_2')}</b><p className="muted">{t(r.xml ? 'vt_2_b' : 'vt_2_hand', { y: r.year })}</p><Button icon={Send} onClick={() => void run(() => api.openExternal(ELSTER))}>{t('vt_2_do')}</Button></li>
-      <li><b>{t('vt_3')}</b><p className="muted">{t('vt_3_b')}</p><Button icon={Check} busy={marking} onClick={() => void run(async () => { await api.vatFile(r.period); toast.ok(t('saved')) })}>{t('vt_3_do')}</Button></li>
+      <li><b>{t('vt_3')}</b><p className="muted">{t('vt_3_b')}</p><Button icon={Check} busy={marking} onClick={() => void run(async () => { onFile(); await api.vatFile(r.period); toast.ok(t('saved')) })}>{t('vt_3_do')}</Button></li>
     </ol>
   </section>
 }

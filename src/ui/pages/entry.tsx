@@ -105,6 +105,8 @@ export function EntryDialog({ src, at, more, onClose, onDone }: { src: EntrySour
   return <Modal wide title={at ?? t(entry ? 'xp_edit' : 'xp_new')} onClose={onClose} footer={foot}><div className={cx('entry', plain && 'plain')}>
     <div className="grid">
       {l.read && <p className="muted">{t('xp_read')}</p>}
+      {entry?.late && <p className="muted">{t('mc_was_late')}</p>}
+      {entry?.closed ? <div className="note"><span>{t('mc_edit')}</span></div> : !!co?.closed && f.date.slice(0, 7) <= co.closed && f.date !== '' && <div className="note"><span>{t('mc_late')}</span></div>}
       {!!gaps?.length && <Field label={t('xp_into')}>{(id) => <Select id={id} value={String(chosen?.id ?? '')} onChange={join} options={[{ value: '', label: t('xp_into_no') }, ...gaps.slice(0, 60).map((g) => ({ value: String(g.id), label: `${fmtEur(g.gross)}, ${g.supplier}, ${fmtDate(g.date)}` }))]} />}</Field>}
       {!plain && <Field label={t('xp_from')}>{(id) => <Combo id={id} value={f.supplier} onText={(supplier) => setF(apply({ ...f, supplier }, supplier))} options={(known ?? []).map((s) => ({ key: s.name, label: s.name, sub: category(s.category).label[co?.prefs.uiLanguage ?? 'de'], item: s }))} onPick={(s) => setF(apply({ ...f, supplier: s.name, iban: f.iban || s.iban }, s.name))} />}</Field>}
       <Field label={t('category')} hint={nh ? t(nh) : undefined}>{(id) => <CategorySelect id={id} value={f.category} onChange={setCat} />}</Field>

@@ -16,6 +16,7 @@ import { getMeasure, newMeasure, saveMeasure } from '../service/measures.ts'
 import { bookStock } from '../service/stock.ts'
 import { saveTime } from '../service/times.ts'
 import { fileVat, saveVatRule, vatPage } from '../service/vat.ts'
+import { checkNow } from '../service/watch.ts'
 import { Validator } from '../validation/validator.ts'
 
 const [, , dir, root] = process.argv
@@ -107,7 +108,7 @@ for (const p of vatPage(app).periods.filter((x) => x.state === 'late' || x.state
 const mail = mailSettings(app)
 await saveMailSettings(app, { ...mail, fromName: 'Elektrotechnik Yıldız', fromAddress: 'rechnung@example.com', smtp: { ...mail.smtp, host: 'mail.example.com', user: 'rechnung@example.com' } })
 app.savePrefs({ theme: 'system', datev: { ...app.prefs().datev, consultant: '1234567', client: '10001' } })
-const check = app.db.verify()
+const check = await checkNow(app)
 if (!check.ok) throw new Error(`Beispieldaten: ${check.problems.join(', ')}`)
 app.db.raw.prepare('VACUUM INTO ?').run(join(dir, 'paket.db'))
 console.log(`Beispieldaten: ${app.listDocs().length} Belege, ${check.entries} Protokollzeilen, geprüft`)

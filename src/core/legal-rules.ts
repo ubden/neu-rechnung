@@ -13,6 +13,10 @@ export const LEGAL = {
   turnoverLimit: 800_000,
   /** § 14b Abs. 1 UStG */
   retentionYears: 8,
+  /** § 147 Abs. 3 AO: Bücher, Aufzeichnungen, Inventare, Jahresabschlüsse und Verfahrensdokumentation */
+  bookYears: 10,
+  /** § 147 Abs. 3 AO: Handels- und Geschäftsbriefe */
+  letterYears: 6,
   /** § 33 UStDV */
   smallInvoiceLimit: 250,
 } as const

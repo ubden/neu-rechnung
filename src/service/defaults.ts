@@ -28,3 +28,5 @@ export const DEFAULT_MAIL: MailSettings = {
   subject: '{BELEGART} {NUMMER}',
   body: 'Guten Tag,\n\nanbei erhalten Sie {BELEGART} {NUMMER} vom {DATUM} über {BETRAG}.\n\nMit freundlichen Grüßen\n{FIRMA}',
 }
+/** Einstellungen, die bestimmen, wie gerechnet und gebucht wird. Aussehen, Drucker und zuletzt Gewähltes gehören nicht ins Protokoll. */
+export const rules = ({ uiLanguage: _u, theme: _t, lastBackup: _b, printers: _p, label: _l, work: _w, receiptPrint: _r, numberFormats: _n, ...x }: Prefs) => x

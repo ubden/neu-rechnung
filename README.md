@@ -91,6 +91,7 @@ Alle Firmen und Personen auf den Bildern sind erfunden.
 - **Einnahmen und Ausgaben (EÜR)**: Übersicht nach den Zeilen der Anlage EÜR, mit Abschreibung, Bewirtung zu 70 % und Kilometerpauschale, als PDF und CSV für die Steuerberatung.
 - **Umsatzsteuer-Voranmeldung**: Das Programm rechnet die Kennzahlen aus Rechnungen und Ausgaben, nennt die Frist und erzeugt die Datei zum Hochladen in Mein ELSTER. Zu jeder Zahl zeigt es die Belege dahinter. Abgegeben wird erst dort, von Ihnen.
 - **DATEV-Export** (Buchungsstapel für SKR03 und SKR04) und ein Archiv aller Belege als ZIP.
+- **Ordnung für die Betriebsprüfung**: Monate abschließen, danach gehen Korrekturen nur noch als Gegenbuchung. Die Verfahrensdokumentation füllt das Programm aus Ihren Einstellungen aus und hebt jede Fassung auf. Das Archiv enthält alle Listen mit einer index.xml nach dem Beschreibungsstandard der Finanzverwaltung.
 
 ### Handwerk und Dienstleistung
 
@@ -154,7 +155,7 @@ Ja. Wer es nur ab und zu tut, schreibt eine Quittung von Hand und trägt sie ins
 Ja. Ein Haken bei der Einrichtung genügt, dann schreibt das Programm Rechnungen ohne Umsatzsteuer und setzt den vorgeschriebenen Hinweis.
 
 **Ist das Programm GoBD-zertifiziert?**
-Nein. Festgeschriebene Belege sind gegen Änderungen gesperrt, und ein Protokoll macht Eingriffe erkennbar. Ob Ihr Ablauf die GoBD erfüllt, hängt auch von Ihnen ab. Eine Vorlage für die Verfahrensdokumentation liegt bei.
+Nein. Festgeschriebene Belege sind gegen Änderungen gesperrt, und ein Protokoll macht Eingriffe erkennbar. Monate lassen sich abschließen, und die Verfahrensdokumentation füllt das Programm für Sie aus. Ob Ihr Ablauf die GoBD erfüllt, hängt auch von Ihnen ab. Ein amtliches Siegel dafür gibt es nicht.
 
 **Komme ich mit meinen Daten wieder heraus?**
 Ja. Alle Belege gibt es als ZIP-Archiv, Buchungen für DATEV, Auswertungen als CSV. Die Datenbank ist eine gewöhnliche SQLite-Datei.
@@ -199,17 +200,17 @@ Alles liegt in einem Ordner auf dem eigenen Rechner:
 
 - Keine Telemetrie. Verbindungen gehen nur zum eigenen Mailserver und, falls eingeschaltet, zum eigenen Cloud-Speicher, zur TSE der Kasse, zum Kartengerät und zu Ihren Onlineshops. Dazu kommt zweimal am Tag die Frage nach einer neuen Version bei GitHub. Sie enthält keine Kennung und keine Ihrer Daten und lässt sich abschalten. Geräte im eigenen Netz sucht das Programm nur auf Knopfdruck.
 - Mail-Passwörter und Zugänge zu Diensten verschlüsselt das Betriebssystem. Sie gelten nur auf diesem Rechner und müssen nach einem Umzug neu eingegeben werden.
-- Festgeschriebene Belege, Zahlungen und empfangene Dateien sind gegen Ändern und Löschen gesperrt. Ein verkettetes Protokoll macht Eingriffe in die Datenbank erkennbar.
+- Festgeschriebene Belege, Zahlungen und empfangene Dateien sind gegen Ändern und Löschen gesperrt. Ein verkettetes Protokoll macht Eingriffe in die Datenbank erkennbar. Das Programm rechnet es einmal in der Woche nach und meldet sich, wenn eine ältere Datenbank eingesetzt wurde.
 - **Die Sicherung ist Ihre Aufgabe.** Unter Einstellungen → Sicherung einen Ordner auf einem zweiten Laufwerk wählen, dann entsteht täglich eine Kopie. Oder dort „In der Cloud sichern“ einrichten: Die Daten werden vor dem Hochladen mit AES-256 verschlüsselt, der Schlüssel bleibt bei Ihnen. Ohne die Rettungsdatei kann niemand die Sicherung öffnen, bewahren Sie sie deshalb getrennt vom Rechner auf.
 - Stellt eine neue Version die Datenbank um, bleibt der alte Stand 30 Tage im Ordner `Vor dem Update` liegen.
 
-Was gespeichert wird, wann etwas den Rechner verlässt und wie man es löscht, steht ausführlich unter [Datenschutz](PRIVACY.md). Eine Vorlage für die [Verfahrensdokumentation](docs/verfahrensdokumentation.md) liegt bei.
+Was gespeichert wird, wann etwas den Rechner verlässt und wie man es löscht, steht ausführlich unter [Datenschutz](PRIVACY.md). Die Verfahrensdokumentation erstellt das Programm unter „DATEV und Archiv“. Wer sie selbst schreiben möchte, findet eine [Vorlage](docs/verfahrensdokumentation.md).
 
 ## Grenzen
 
 Lesen Sie diese Punkte, bevor Sie sich auf das Programm verlassen.
 
-- Das Programm ist keine Steuerberatung und nicht nach GoBD zertifiziert. Die Rechtslage ist mit Stand 25.12.2026 eingearbeitet. Lassen Sie Ihren Ablauf von einer Steuerberatung prüfen.
+- Das Programm ist keine Steuerberatung und nicht nach GoBD zertifiziert. Die Rechtslage ist mit Stand 25.12.2026 eingearbeitet. Lassen Sie Ihren Ablauf von einer Steuerberatung prüfen. Die index.xml im Archiv ist gegen die veröffentlichte Beschreibung geprüft, nicht mit der Prüfsoftware der Finanzverwaltung.
 - **Kasse, TSE, Kartengeräte und Kassenlade sind bisher nur mit Nachbauten geprüft, nicht mit echten Geräten oder Zugängen.** Probieren Sie sie zuerst in einer eigenen Testfirma aus, bei fiskaly mit einem Testschlüssel und bei Epson mit einer Entwickler-TSE, und lassen Sie Einrichtung und Export von Ihrer Steuerberatung ansehen, bevor Sie echtes Bargeld buchen. Der DSFinV-K-Export wurde gegen die veröffentlichte Beschreibung geprüft, nicht mit der Prüfsoftware der Finanzverwaltung. Für Aufzeichnungen ab 2029 ist eine neuere Fassung vorgeschrieben.
 - **Die Anbindung der Onlineshops ist bisher nur mit Nachbauten geprüft, nicht mit echten Shops und Konten.** Die Datei für xt:Commerce, modified und osCommerce lief dazu auf echtem PHP (5.6 bis 8.4) mit MySQL und MariaDB, aber mit selbst angelegten Tabellen. Beginnen Sie mit wenigen Bestellungen und lassen Sie „Rechnungen von selbst schreiben“ zuerst ausgeschaltet.
 - **Die Umsatzsteuer-Voranmeldung sendet das Programm nicht selbst.** Es erzeugt eine Datei, die Sie in Mein ELSTER hochladen, prüfen und dort absenden. Mit einer echten Übertragung ist sie noch nicht erprobt. Vergleichen Sie beim ersten Mal jede Zahl.

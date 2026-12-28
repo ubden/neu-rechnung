@@ -7,6 +7,7 @@ import { AppError } from '../core/errors.ts'
 import { printRaw } from '../devices/raw.ts'
 import { toApiError, type Host } from '../service/api.ts'
 import { cloudAuto } from '../service/cloud.ts'
+import { checkAuto, watch } from '../service/watch.ts'
 import type { AppOptions } from '../service/app.ts'
 import { Companies } from '../service/companies.ts'
 import { ValidatorClient } from '../validation/client.ts'
@@ -226,6 +227,10 @@ function open(): void {
   void w.loadURL(`${ORIGIN}index.html`)
 }
 const backup = () => { try { for (const a of service?.all() ?? []) try { a.autoBackup() } catch (e) { log(e) } } catch (e) { log(e) } }
+/** Vor der Sicherung: Passt die Datenbank zum letzten bekannten Stand, und stimmt die Uhr? */
+const look = () => { try { for (const a of service?.all() ?? []) try { watch(a) } catch (e) { log(e) } } catch (e) { log(e) } }
+/** Wöchentliche Prüfung aller Belege, eine Firma nach der anderen */
+const check = async () => { try { for (const a of service?.all() ?? []) await checkAuto(a) } catch (e) { log(e) } }
 const cloud = () => { try { for (const a of service?.all() ?? []) void cloudAuto(a).catch(log) } catch (e) { log(e) } }
 
 if (!app.requestSingleInstanceLock()) app.quit()
@@ -254,11 +259,11 @@ else {
     rmSync(printDir(), { recursive: true, force: true })
     menu(); lockDown(); serveUi(); bridge(); open()
     // Die Regeln laden erst, wenn das Fenster steht. So öffnet das Programm schneller.
-    win!.once('show', () => setTimeout(() => { validator.start(); backup(); updater?.start(); setTimeout(cloud, 10_000) }, 400))
+    win!.once('show', () => setTimeout(() => { validator.start(); look(); backup(); updater?.start(); setTimeout(cloud, 10_000); setTimeout(() => void check(), 60_000) }, 400))
     if (folder.late) win!.once('show', () => void dialog.showMessageBox(win!, { type: 'warning', title: 'Neu-Rechnung', message: L('Mit der bisherigen Version wurde weitergearbeitet', 'Önceki sürümle çalışmaya devam edilmiş', 'The previous version was still in use'), detail: L(
       'Was dort nach dem Umzug eingegeben wurde, fehlt hier. Arbeiten Sie nur noch mit dieser Version, sonst entstehen doppelte Rechnungsnummern. Am besten deinstallieren Sie die bisherige Version in den Windows-Einstellungen.',
       'Taşımadan sonra orada girilenler burada yok. Yalnızca bu sürümle çalışın, yoksa aynı fatura numarası iki kez verilir. En iyisi önceki sürümü Windows ayarlarından kaldırın.',
       'What was entered there after the move is missing here. Please work with this version only, otherwise invoice numbers are used twice. It is best to uninstall the previous version in the Windows settings.') }))
-    setInterval(() => { backup(); cloud() }, 3 * 3600_000).unref()
+    setInterval(() => { look(); backup(); cloud(); void check() }, 3 * 3600_000).unref()
   })
 }

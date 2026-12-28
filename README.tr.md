@@ -90,6 +90,7 @@ Görsellerdeki bütün firma ve kişiler uydurmadır.
 - **Giderler:** fişi fotoğraf, PDF veya e-fatura olarak bırakın. PDF ve e-faturadan satıcıyı, tutarı, tarihi ve KDV'yi program okur; fotoğrafta genellikle üç alan doldurursunuz.
 - **Gelir ve gider özeti (EÜR):** Anlage EÜR formunun satırlarına göre; amortisman, %70 temsil yemeği ve kilometre gideri dahil. Mali müşavir için PDF ve CSV olarak alınır.
 - **DATEV dışa aktarma** (SKR03 ve SKR04 için Buchungsstapel) ve bütün belgelerin ZIP arşivi.
+- **Vergi denetimi için düzen**: Aylar kapatılabilir, bundan sonra düzeltme yalnızca karşı kayıtla yapılır. Verfahrensdokumentation belgesini program ayarlarınızdan doldurur ve her sürümü saklar. Arşivde bütün listeler ve maliyenin tanımlama standardına göre bir index.xml bulunur.
 
 ### Usta ve hizmet işleri
 
@@ -153,7 +154,7 @@ Evet. Ara sıra alıyorsanız elle makbuz yazar, programdaki kasa defterine işl
 Evet. Kurulumda bir kutuyu işaretlemeniz yeter; program faturayı KDV'siz keser ve yasanın istediği notu ekler.
 
 **Programın GoBD sertifikası var mı?**
-Hayır. Kesilen belgeler değiştirilmeye karşı kilitlidir ve kayıt defteri müdahaleyi belli eder. İş akışınızın GoBD'ye uyması size de bağlıdır. İşlem belgesi (Verfahrensdokumentation) için bir taslak hazırdır.
+Hayır. Kesilen belgeler değiştirilmeye karşı kilitlidir ve kayıt defteri müdahaleyi belli eder. Aylar kapatılabilir, işlem belgesini (Verfahrensdokumentation) program sizin için doldurur. İş akışınızın GoBD'ye uyması size de bağlıdır. Bunun resmi bir sertifikası yoktur.
 
 **Verilerimi istediğimde dışarı alabilir miyim?**
 Evet. Bütün belgeler ZIP arşivi, kayıtlar DATEV dosyası, özetler CSV olarak alınır. Veritabanı sıradan bir SQLite dosyasıdır.
@@ -198,7 +199,7 @@ Her şey kendi bilgisayarınızda tek klasörde durur:
 
 - Kullanım verisi toplanmaz. Program yalnızca kendi posta sunucunuza ve, siz açarsanız, kendi bulut deponuza, kasanın TSE’sine, kart cihazına ve online mağazalarınıza bağlanır. Buna günde iki kez GitHub’a sorulan yeni sürüm sorusu eklenir. Bu sorguda kimliğiniz veya verileriniz bulunmaz, isterseniz kapatırsınız. Ağınızda cihaz aramasını yalnızca siz düğmeye basınca yapar.
 - E-posta parolalarını işletim sistemi şifreler. Yalnızca o bilgisayarda geçerlidirler, başka bilgisayara geçince yeniden girilmeleri gerekir.
-- Kesilen belgeler, ödemeler ve gelen dosyalar değiştirmeye ve silmeye karşı kilitlidir. Zincirleme kayıt, veritabanına yapılan müdahaleyi belli eder.
+- Kesilen belgeler, ödemeler ve gelen dosyalar değiştirmeye ve silmeye karşı kilitlidir. Zincirleme kayıt, veritabanına yapılan müdahaleyi belli eder. Program bunu haftada bir yeniden hesaplar ve eski bir veritabanı konulduğunda uyarır.
 - **Yedek almak sizin sorumluluğunuzdadır.** Ayarlar → Yedekleme bölümünde ikinci bir diskte klasör seçin, her gün otomatik kopya alınır. İsterseniz aynı yerden buluta yedeklemeyi kurun: veriler yüklenmeden önce AES-256 ile şifrelenir, anahtar sizde kalır. Kurtarma dosyası olmadan yedeği kimse açamaz, bu yüzden onu bilgisayardan ayrı bir yerde saklayın.
 - Yeni sürüm veritabanını dönüştürürse eski hâli 30 gün boyunca `Vor dem Update` klasöründe kalır.
 

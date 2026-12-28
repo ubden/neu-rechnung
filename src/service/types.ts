@@ -48,6 +48,13 @@ export interface Prefs {
   /** Zuletzt gewählte Abrechnung von Arbeitszeiten und Abzugsregel im Aufmaß */
   work: { group: TimeGroup; step: number; sheet: boolean; openings: OpeningRule }
 }
+/** Antworten für die Verfahrensdokumentation. Alles andere steht in den Einstellungen. */
+export interface ProcedureAnswers {
+  responsible: string; advisor: string; /** Wer außerdem mit dem Programm arbeitet */ access: string; guard: ('password' | 'disk')[]; /** Kopie der Sicherung an einem anderen Ort */ copy: string
+  /** Wie oft Belege erfasst werden */ rhythm: 'day' | 'week'; /** Papier: aufheben, nach dem Scannen vernichten, gibt es nicht */ paper: 'keep' | 'scan' | 'none'; more: string
+}
+export type ProcedureArea = 'company' | 'place' | 'modules' | 'numbers' | 'accounts' | 'mail' | 'backup' | 'vat' | 'datev' | 'till' | 'shops' | 'oss'
+export interface ProcedureState { /** Neueste zuerst */ versions: { id: number; at: string; by: string }[]; answers: ProcedureAnswers; /** Was sich seit der letzten Fassung geändert hat */ changed: ProcedureArea[]; cloud: boolean }
 export interface MailSettings {
   fromName: string; fromAddress: string
   smtp: { host: string; port: number; secure: boolean; user: string; hasPassword: boolean }
@@ -92,7 +99,15 @@ export interface UpdateState {
   mode: 'auto' | 'notify' | 'store' | 'none'; auto: boolean; /** Startet das Programm nach der Installation von selbst? */ restart: boolean; checked: string | null; /** Gerade aktualisiert, nur einmal gemeldet */ updated: boolean
   state: 'idle' | 'checking' | 'current' | 'available' | 'loading' | 'ready' | 'error'; version?: string; percent?: number; error?: 'update_offline' | 'update_damaged' | 'update_failed'
 }
-export interface AppState { cloud: CloudNotice; setup: boolean; company: Company | null; /** Eigene Konten, das Standardkonto zuerst */ accounts: Account[]; /** Kassenbuch eingeschaltet und zuständig */ cashbook: boolean; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; /** Bestellungen aus Onlineshops, bei denen etwas zu tun ist */ shopOpen: number; /** Shop, dessen Zugang erneuert werden muss */ shopFault: ShopId | null; /** Shop, dessen Rechnungen nicht hinausgehen */ shopHold: ShopId | null; /** Umsatzsteuer-Voranmeldung: im Menü zu sehen und der nächste offene Zeitraum */ vat: { shown: boolean; due: VatDue | null }; timer: Timer | null; /** Kasse eingeschaltet: `setup` ohne TSE, `ready` betriebsbereit */ till: 'setup' | 'ready' | null; /** Angeschlossenes Kartengerät */ card: CardDevice['provider'] | null; companies: CompanyInfo[] }
+/** Ergebnis der letzten Prüfung von Protokoll und Dateien */
+export interface CheckState { at: string; ok: boolean; entries: number; documents: number; problems: string[] }
+/** Etwas stimmt mit den Aufzeichnungen nicht: Prüfsummen, eine ältere Datenbank oder die Uhr */
+export type GuardNotice = { kind: 'broken' | 'older' | 'clock'; at: string } | null
+export interface RecordsState {
+  guard: GuardNotice; check: CheckState | null; backup: { last: string | null; dir: string | null; cloud: { last: string | null } | null }; procedure: ProcedureState
+  /** Vergangene Monate, die noch offen sind */ open: string[]; /** Letzter abgeschlossener Monat */ closed: string | null
+}
+export interface AppState { cloud: CloudNotice; guard: GuardNotice; /** Letzter abgeschlossener Monat */ closed: string | null; setup: boolean; company: Company | null; /** Eigene Konten, das Standardkonto zuerst */ accounts: Account[]; /** Kassenbuch eingeschaltet und zuständig */ cashbook: boolean; prefs: Prefs; version: string; dataDir: string; overdueCount: number; incomingNew: number; bankOpen: number; /** Artikel, die nachbestellt werden sollten */ stockLow: number; /** Bestellungen aus Onlineshops, bei denen etwas zu tun ist */ shopOpen: number; /** Shop, dessen Zugang erneuert werden muss */ shopFault: ShopId | null; /** Shop, dessen Rechnungen nicht hinausgehen */ shopHold: ShopId | null; /** Umsatzsteuer-Voranmeldung: im Menü zu sehen und der nächste offene Zeitraum */ vat: { shown: boolean; due: VatDue | null }; timer: Timer | null; /** Kasse eingeschaltet: `setup` ohne TSE, `ready` betriebsbereit */ till: 'setup' | 'ready' | null; /** Angeschlossenes Kartengerät */ card: CardDevice['provider'] | null; companies: CompanyInfo[] }
 
 /** Verbindung zu einem Onlineshop */
 export interface ShopLink {
@@ -206,12 +221,15 @@ export interface EntryInput {
 }
 /** Weg einer Zahlung. Der Name fehlt bei `cash` und `private`, die heißen in jeder Sprache anders. */
 export interface PayWay { id: string; label: string }
-export interface EntryRow { id: number; supplier: string; number: string; date: string; dueDate: string | null; category: CategoryId; gross: string; tax: string; taxes: EntryTax[]; open: string; status: 'open' | 'overdue' | 'partial' | 'paid'; hasFile: boolean; incomingId: number | null; bank: boolean; /** Kassenbeleg, wenn bar aus der Kasse bezahlt */ till: number | null; paidDate: string | null; years: number | null; taxYear: number | null; note: string; iban: string; vat: VatKind | ''; /** Womit zuletzt bezahlt */ way: PayWay | null; /** Zeile im Kassenbuch */ cashNo: number | null }
+export interface EntryRow { id: number; supplier: string; number: string; date: string; dueDate: string | null; category: CategoryId; gross: string; tax: string; taxes: EntryTax[]; open: string; status: 'open' | 'overdue' | 'partial' | 'paid'; hasFile: boolean; incomingId: number | null; bank: boolean; /** Kassenbeleg, wenn bar aus der Kasse bezahlt */ till: number | null; paidDate: string | null; years: number | null; taxYear: number | null; note: string; iban: string; vat: VatKind | ''; /** Womit zuletzt bezahlt */ way: PayWay | null; /** Zeile im Kassenbuch */ cashNo: number | null; /** Der Monat ist abgeschlossen */ closed: boolean; /** Erst nach dem Abschluss erfasst */ late: boolean }
 /** Eintrag, dem der Beleg fehlt. `sure`: Betrag und Name passen zum neuen Beleg. */
 export interface EntryGap extends EntryRow { sure: boolean }
 export interface EntryDetail extends EntryRow { files: { id: number; name: string; mime: string; size: number }[]; payments: { id: number; date: string; amount: string; type: string; bank: boolean; way: PayWay | null; cashNo: number | null }[] }
 /** Was der letzte Beleg eines Lieferanten über den nächsten verrät */
 export interface Supplier { name: string; category: CategoryId; taxRate: '19' | '7' | '0' | 'mix'; vat: VatKind | ''; years: number | null; iban: string; count: number }
+
+/** Was vor einem Monatsabschluss noch fehlt */
+export interface ClosingInfo { month: string; drafts: number; bankOpen: number; noFile: number; /** Zeitraum ohne vermerkte Voranmeldung */ vat: string | null }
 
 /** Offener Posten, zu dem ein Kontoumsatz passen kann. `amount` hat das Vorzeichen des Kontos. */
 export interface BankTarget { docId?: number; entryId?: number; paymentId?: number; kind: 'invoice' | 'refund' | 'entry' | 'payment'; number: string; party: string; date: string; dueDate: string | null; amount: string; /** Betrag nach Skonto */ skonto?: string; iban?: string }

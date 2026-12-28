@@ -31,7 +31,8 @@ Bulut deposu gibi bir hizmet bağlarsanız o hizmetin koşulları ve gizlilik me
 | Kasa: fişler, tutarlar, TSE imzaları | Nakit satışlar için yasal kayıt |
 | Kart ödemeleri: tutar, kart türü, işlem numarası ve cihazın bildirdiği kısaltılmış kart numarası | Ödemeyi faturayla eşleştirmek |
 | Gönderilen e-postalar: alıcı, konu, zaman, eklerin adları | Neyin ne zaman gönderildiğini göstermek |
-| Değişiklik kaydı | Muhasebeye yapılan müdahaleyi belli etmek |
+| Değişiklik kaydı, 0.5.0 sürümünden itibaren firma, müşteri, ürün, şablon ve ayarların her değişiklikten önceki ve sonraki hâliyle. Parolalar burada hiçbir zaman yer almaz. | Değişiklikleri izlenebilir kılmak ve muhasebeye yapılan müdahaleyi belli etmek |
+| Verfahrensdokumentation: sorumlu kişi, erişimi olan diğer kişiler, mali müşavir | İşleyişi vergi dairesine anlatmak |
 | Bağladığınız hizmetlerin parolaları ve anahtarları | O hizmetlerde oturum açmak |
 
 Bu verilerden hangilerinin oluşacağı kullandığınız modüllere bağlıdır.
@@ -51,6 +52,7 @@ Bu verilerden hangilerinin oluşacağı kullandığınız modüllere bağlıdır
 - İnternet bağlantıları her zaman şifrelidir ve karşı tarafın sertifikası denetlenir.
 - Kendi ağınızdaki kart cihazları ve Epson TSE'ler programla şifresiz konuşur. Program tam kart numarasını veya kart şifresini hiçbir zaman istemez.
 - Teknik hata iletileri aynı klasördeki `fehler.log` dosyasında durur. Bu dosya hiçbir yere gönderilmez.
+- Yanındaki `stand.json` dosyasında yalnızca son kaydın numarası, kontrol özeti ve zamanı bulunur. Program, eski bir veritabanının konulduğunu buradan anlar.
 
 ## Veriler bilgisayarınızdan ne zaman çıkar
 
@@ -82,8 +84,9 @@ Program vergi dairesine, DATEV'e ve bankalara hiçbir şey göndermez. Sizin ile
 
 - **Kesilen belgeler, ödemeler ve gelen faturalar programda silinemez.** Alman yasalarına göre faturalar sekiz yıl ([§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)), defterler ve kayıtlar on yıl ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html)) saklanır. Süre dolunca program kendiliğinden bir şey silmez.
 - Taslakları, faturalanmamış süre ve ölçümleri ve eşleştirilmemiş hesap özetlerini silebilirsiniz. Süre ve ölçüm silindiğinde eski içerik değişiklik kaydında kalır.
-- **Belgesi olmayan müşterileri** müşteri penceresindeki “Sil” düğmesiyle silersiniz. Değişiklik kaydında yalnızca iç numara kalır. Müşteriye bağlı taslak, tekrarlayan fatura, çalışma süresi veya metraj varsa önce onları silin. **Belgesi olan müşteriler** yalnızca listeden kalkar, bilgileri saklanmaya devam eder. 0.3.0 sürümünde silme henüz yoktur: orada bilgilerin üzerine yazıp kaydedin, sonra müşteriyi listeden kaldırın.
+- **Belgesi olmayan müşterileri** müşteri penceresindeki “Sil” düğmesiyle silersiniz. Değişiklik kaydında yalnızca iç numara kalır, bilgilerin geçmişi de silinir. Silinen tekrarlayan faturaların tarih ve fiyatları ile silinen süre ve ölçümlerin içeriği bunun dışındadır. Müşteriye bağlı taslak, tekrarlayan fatura, çalışma süresi veya metraj varsa önce onları silin. **Belgesi olan müşteriler** yalnızca listeden kalkar, bilgileri saklanmaya devam eder. 0.5.0 sürümünden itibaren bilgilerin önceki hâlleri de saklanır. 0.3.0 sürümünde silme henüz yoktur: orada bilgilerin üzerine yazıp kaydedin, sonra müşteriyi listeden kaldırın.
 - Atlanan ve iptal edilen mağaza siparişlerinde ad, adres, e-posta ve telefon 30 gün sonra silinir. Mağaza bağlantısını keserseniz belgesi olmayan bütün siparişler hemen silinir.
+- Verfahrensdokumentation belgesinin her sürümü ve kapatılmış ayların kayıtları saklanmaya devam eder.
 - Yeni sürüm veritabanını dönüştürürse eski hâli 30 gün `Vor dem Update` klasöründe kalır.
 - Yedek klasöründe son 14 kopya durur. Bulutta en yeni beş yedek, ayrıca 14 gün boyunca günde bir ve on iki ay boyunca ayda bir yedek kalır. Programda sildiğiniz veriler bu süre boyunca yedeklerde bulunur. Bir yedeği geri yüklediğinizde program önceki durumu `backups` klasörüne koyar. Bu kopya siz silene kadar kalır.
 - **Programı kaldırmak verilerinizi silmez.** Her şeyi silmek için programı kaldırdıktan sonra yukarıdaki tabloda geçen `Neu-Rechnung` klasörünü (önceki sürümden Store'a geçtiyseniz ikisini de), yedeklerinizi ve bulut sağlayıcınızdaki dosyaları silin. Önce saklama sürelerini düşünün.

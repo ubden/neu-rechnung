@@ -22,6 +22,8 @@ export function deleteContact(app: App, id: number): void {
   app.db.tx(() => {
     if (Object.values(contactUse(app, id)).some((n) => n > 0)) throw new AppError('contact_used')
     app.db.run('DELETE FROM contacts WHERE id = ?', id)
+    // Seine früheren Angaben gehen mit. Im Protokoll bleiben nur Prüfsummen, aus denen sich nichts ablesen lässt.
+    app.db.run("DELETE FROM history WHERE entity = 'contact' AND entity_id = ?", String(id))
     app.setSetting('contactSeq', Math.max(id, app.setting<number>('contactSeq') ?? 0))
     app.db.audit('contact_delete', 'contacts', id)
   })
