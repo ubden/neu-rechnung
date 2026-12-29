@@ -47,7 +47,7 @@ import { formatNumber, sequenceKey, validFormat } from './numbering.ts'
 import type { AppState, CheckResult, Contact, DocDetail, DocSummary, PayStatus, Person, Prefs, Product } from './types.ts'
 import { safeName } from './zip.ts'
 
-export const VERSION = '0.8.0'
+export const VERSION = '0.9.0'
 export interface Secrets { encrypt(s: string): Promise<string>; decrypt(s: string): Promise<string> }
 /** Lange Arbeiten, die nur lesen. Auf dem Server laufen sie in einem eigenen Faden, damit die übrigen Personen nicht warten. */
 export interface Heavy {

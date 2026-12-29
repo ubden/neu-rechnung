@@ -169,7 +169,7 @@ Stellt eine neue Version die Datenbank um, legt der Server vorher eine Kopie an 
 Wollen Sie selbst bestimmen, wann eine neue Version kommt, nennen Sie sie in `.env`:
 
 ```ini
-NR_VERSION=0.8.0
+NR_VERSION=0.9.0
 ```
 
 Die Datei `compose.yaml` ändert sich selten. Ob sich etwas getan hat, steht in den [Änderungen](../CHANGELOG.md).

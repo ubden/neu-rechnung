@@ -1,6 +1,6 @@
 # Änderungen / Yenilikler / Changes
 
-## 0.9.0 (in Arbeit)
+## 0.9.0 (2026-12-29)
 
 **Deutsch**
 
