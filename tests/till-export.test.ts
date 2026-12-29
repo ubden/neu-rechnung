@@ -1,16 +1,12 @@
-import { writeFileSync, mkdirSync } from 'node:fs'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { DtdValidator, XmlDocument, XmlDtd } from 'libxml2-wasm'
 import Big from 'big.js'
-import { localToday } from '../src/core/calc.ts'
 import type { App } from '../src/service/app.ts'
 import { archiveExport, datevExport } from '../src/service/exports.ts'
-import { saleCancel, saleLines, saleReturn, sell } from '../src/service/sale.ts'
-import { tillClose, tillMove, tillRetry, tillSetup, tillSettle, tillStart, tillClear, tillUndo } from '../src/service/till.ts'
-import { closingPdf, slipPdf, tillExport, tillNotice } from '../src/service/tillexport.ts'
-import { doc, line } from './helpers.ts'
-import { fakeFiskaly, type FakeTse } from './fake-fiskaly.ts'
-import { newApp, unzip } from './service-helpers.ts'
+import { closingPdf, tillExport, tillOld } from '../src/service/tillexport.ts'
+import { DAY, oldExport, oldTill } from './old-till.ts'
+import { unzip } from './service-helpers.ts'
 
 /** Aufbau laut veröffentlichter index.xml zur DSFinV-K 2.4, hier unabhängig vom Programm notiert */
 const SPEC: Record<string, string> = {
@@ -39,26 +35,23 @@ SPEC['tse.csv'] += ' TSE_ZERTIFIKAT_III:A1000'
 const parse = (s: string): Record<string, string>[] => { const [h, ...l] = s.split('\r\n').slice(0, -1), split = (x: string) => [...x.matchAll(/("(?:[^"]|"")*"|[^;]*)(?:;|$)/g)].map((m) => m[1]).slice(0, h.split(';').length); return l.map((x) => Object.fromEntries(split(x).map((v, i) => [h.split(';')[i], v.startsWith('"') ? v.slice(1, -1).replaceAll('""', '"') : v]))) }
 const n = (v: string) => new Big((v || '0').replace(',', '.')), add = (l: Record<string, string>[], k: string) => l.reduce((s, r) => s.plus(n(r[k])), new Big(0))
 
-let fake: FakeTse, app: App, files: Record<string, string>, raw: Record<string, Uint8Array>
+// Die Belege stammen aus Version 0.8.0. Ausgegeben werden sie vom heutigen Programm.
+let app: App, files: Record<string, string>, raw: Record<string, Uint8Array>
 beforeAll(async () => {
-  fake = await fakeFiskaly(); app = newApp({ tseUrl: fake.url }); app.savePrefs({ modules: [...app.prefs().modules, 'till'], receiptPaper: 80, datev: { ...app.prefs().datev, consultant: '1001', client: '1' } }); await tillSetup(app, fake.key, fake.secret)
-  const { id: p } = app.saveProduct({ name: 'Apfelsaft "Bio"; 1 l', unit: 'C62', price: '1.86', gross: '1.99', taxCase: 'S7', deposit: '0.15', gtin: '4006381333931', group: 'Getränke' } as never)
-  await tillMove(app, { kind: 'bank_in', amount: '150' })
-  const a = await sell(app, { lines: [{ productId: p, name: '', qty: '3' }, { name: 'Tasse', qty: '1', gross: '9.99', taxCase: 'S19', discountPct: '10' }], pay: 'cash', given: '20' })
-  const b = await sell(app, { lines: [{ name: 'Lampe', qty: '1', gross: '49.90', taxCase: 'S19' }], pay: 'card' }); await sell(app, { lines: [{ name: 'Regal', qty: '1', gross: '89.00', taxCase: 'S19' }], pay: 'giro' })
-  await tillMove(app, { kind: 'expense', amount: '12.50', text: 'Blumen Meyer', rate: '7' }); const x = await tillMove(app, { kind: 'bank_out', amount: '40' }); await tillUndo(app, x); await tillStart(app); await tillClear(app, null)
-  await tillClose(app, { counted: '151', withdraw: '100' })
-  await saleCancel(app, a.id).catch(() => undefined); await saleReturn(app, b.id, [{ line: saleLines(app, b.id).lines[0].id, qty: '1' }], { restock: true, refund: true, how: 'card' })
-  const inv = await app.finalize(app.saveDraft(doc({ date: localToday(), dueDate: localToday(), lines: [line({ qty: '1', unitPrice: '50', taxCase: 'S19' })] }))); await tillSettle(app, inv, '59.50')
-  await tillStart(app); fake.mode = 'down'; await sell(app, { lines: [{ name: 'Kerze', qty: '2', gross: '2.50', taxCase: 'S19' }], pay: 'cash' }); fake.mode = 'ok'; await tillRetry(app)
-  await tillClose(app, {})
-  const out = await tillExport(app, localToday(), localToday(), true); expect(out).toMatchObject({ count: 2, tse: true })
+  app = oldTill(); const out = await tillExport(app, DAY, '2999-12-31'); expect(out.count).toBe(3)
   raw = unzip(out.zip); files = Object.fromEntries(Object.entries(raw).filter(([k]) => k.startsWith('DSFinV-K/')).map(([k, v]) => [k.slice(9), str(v)]))
-  if (process.env.NR_OUT) { mkdirSync(process.env.NR_OUT, { recursive: true }); for (const [k, v] of Object.entries(raw)) writeFileSync(`${process.env.NR_OUT}/${k.replaceAll('/', '_')}`, v); for (const d of [a.artifactId]) writeFileSync(`${process.env.NR_OUT}/bon.pdf`, app.artifact(d).bytes); writeFileSync(`${process.env.NR_OUT}/slip.pdf`, (await slipPdf(app, 6)).bytes) }
+  if (process.env.NR_OUT) { mkdirSync(process.env.NR_OUT, { recursive: true }); for (const [k, v] of Object.entries(raw)) writeFileSync(`${process.env.NR_OUT}/${k.replaceAll('/', '_')}`, v) }
 })
-afterAll(() => fake.stop())
 
-describe('Export der Kasse', () => {
+describe('Export der früheren Kasse', () => {
+  it('liefert für die alten Abschlüsse Zeile für Zeile dasselbe wie Version 0.8.0', () => {
+    const was = oldExport(); expect(Object.keys(files).sort()).toEqual(Object.keys(was).sort())
+    for (const [name, text] of Object.entries(was)) {
+      if (!name.endsWith('.csv')) { expect(files[name], name).toBe(text); continue }
+      // Dazu kommt nur der dritte Abschluss mit den Belegen, die beim Umstieg noch offen waren.
+      const [head, ...rows] = files[name].split('\r\n'), at = head.split(';').indexOf('Z_NR'); expect([head, ...rows.filter((r) => r.split(';')[at] !== '3')].join('\r\n'), name).toBe(text)
+    }
+  })
   it('liefert alle 20 Dateien mit den veröffentlichten Spalten und einer gültigen index.xml', () => {
     expect(Object.keys(files).sort()).toEqual([...Object.keys(SPEC), 'gdpdu-01-09-2004.dtd', 'index.xml'].sort())
     for (const [f, cols] of Object.entries(SPEC)) { const head = ['Z_KASSE_ID', 'Z_ERSTELLUNG', 'Z_NR', ...cols.split(' ').map((c) => c.split(':')[0])]; expect(files[f].split('\r\n')[0], f).toBe(head.join(';')); expect(files[f].charCodeAt(0), f).not.toBe(0xfeff) }
@@ -76,7 +69,7 @@ describe('Export der Kasse', () => {
   })
   it('geht über alle Dateien hinweg auf', () => {
     const t = Object.fromEntries(Object.keys(SPEC).map((f) => [f, parse(files[f])]))
-    expect(t['cashpointclosing.csv'].map((r) => [r.Z_NR, r.Z_START_ID, r.TAXONOMIE_VERSION, r.LAND])).toEqual([['1', '1', '2.4', 'DEU'], ['2', expect.any(String), '2.4', 'DEU']])
+    expect(t['cashpointclosing.csv'].map((r) => [r.Z_NR, r.Z_START_ID, r.TAXONOMIE_VERSION, r.LAND])).toEqual([['1', '1', '2.4', 'DEU'], ['2', '11', '2.4', 'DEU'], ['3', '16', '2.4', 'DEU']])
     const ids = t['transactions.csv'].map((r) => Number(r.BON_ID)); expect(ids).toEqual(ids.map((_, i) => i + 1))
     for (const z of t['cashpointclosing.csv']) {
       const mine = (f: string) => t[f].filter((r) => r.Z_NR === z.Z_NR), real = new Set(mine('transactions.csv').filter((r) => r.BON_TYP === 'Beleg').map((r) => r.BON_ID)), of = (f: string) => mine(f).filter((r) => real.has(r.BON_ID))
@@ -97,14 +90,15 @@ describe('Export der Kasse', () => {
     expect(t['references.csv'].find((r) => r.REF_TYP === 'ExterneRechnung')!.REF_BON_ID).toBeTruthy(); expect(t['transactions_tse.csv'].filter((r) => r.TSE_TA_FEHLER).length).toBe(1)
   })
   it('bucht nur die Bewegungen der Kasse in DATEV, ohne Erlöse doppelt zu zählen', () => {
-    const d = datevExport(app, localToday(), localToday(), false), z = unzip(d.zip), name = d.files.find((f) => f.includes('_Kasse_'))!, rows = new TextDecoder('windows-1252').decode(z[name]).split('\r\n').slice(2, -1).map((r) => r.split(';'))
+    const d = datevExport(app, DAY, DAY, false), z = unzip(d.zip), name = d.files.find((f) => f.includes('_Kasse_'))!, rows = new TextDecoder('windows-1252').decode(z[name]).split('\r\n').slice(2, -1).map((r) => r.split(';'))
     expect(d.cash).toBe(rows.length); expect(rows.every((r) => r[6] === '1000')).toBe(true); expect([...new Set(rows.map((r) => r[7]))].sort()).toEqual(['10000', '1360', '1590', '4900'])
     // Die Buchungen ergeben den Bestand der Kasse.
-    expect(rows.reduce((s, r) => s.plus(n(r[0]).times(r[1] === '"S"' ? 1 : -1)), new Big(0)).toFixed(2)).toBe(n(parse(files['cashpointclosing.csv'])[1].Z_SE_BARZAHLUNGEN).toFixed(2))
+    expect(rows.reduce((s, r) => s.plus(n(r[0]).times(r[1] === '"S"' ? 1 : -1)), new Big(0)).toFixed(2)).toBe(n(parse(files['cashpointclosing.csv'])[2].Z_SE_BARZAHLUNGEN).toFixed(2))
   })
-  it('legt Abschlüsse, TSE-Daten und Archiv bei und nennt die Angaben fürs Finanzamt', async () => {
-    expect(Object.keys(raw).filter((k) => /Tagesabschluesse\/.*\.pdf$|\.tar$/.test(k))).toHaveLength(3); expect(Object.keys(unzip(archiveExport(app, localToday(), localToday()).zip)).filter((k) => k.startsWith('Kasse/DSFinV-K/'))).toHaveLength(22)
-    expect((await closingPdf(app, 1)).name).toMatch(/^Tagesabschluss_0001_/); expect(str((await slipPdf(app, 1)).bytes.subarray(0, 5))).toBe('%PDF-')
-    expect(tillNotice(app)[0].rows.map((r) => r[0])).toEqual(['tn_tax', 'tn_place', 'tn_kind', 'tn_register', 'tn_start', 'tn_tse', 'tn_cert', 'tn_tsekind']); expect(app.db.verify().problems).toEqual([])
+  it('legt Abschlüsse und Archiv bei und nennt die Angaben fürs Finanzamt', async () => {
+    expect(Object.keys(raw).filter((k) => /Tagesabschluesse\/.*\.pdf$/.test(k))).toHaveLength(3); expect(Object.keys(raw).some((k) => k.endsWith('.tar'))).toBe(false); expect(Object.keys(unzip(archiveExport(app, DAY, DAY).zip)).filter((k) => k.startsWith('Kasse/DSFinV-K/'))).toHaveLength(22)
+    expect((await closingPdf(app, 1)).name).toMatch(/^Tagesabschluss_0001_/); const old = tillOld(app)!; expect(old.closings.map((z) => z.nr)).toEqual([3, 2, 1])
+    // Auch das Ende einer Kasse wird gemeldet. Es zählt der Tag des letzten Belegs.
+    expect(old.notices[0].rows.map((r) => r[0]).sort()).toEqual(['tn_cert', 'tn_end', 'tn_kind', 'tn_place', 'tn_register', 'tn_start', 'tn_tax', 'tn_tse', 'tn_tsekind']); expect(old.notices[0].rows.find((r) => r[0] === 'tn_end')![1]).toBe('29.12.2026'); expect(app.db.verify().problems).toEqual([])
   })
 })

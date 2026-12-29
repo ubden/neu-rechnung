@@ -23,8 +23,8 @@ export const database = onPg ? (path: string) => { const raw = new PgRaw((bridge
 export const dbFile = (app: App): string => { if (onPg) app.snapshot(app.db.path); else app.db.raw.exec('PRAGMA wal_checkpoint(TRUNCATE)'); return app.db.path }
 /** Nimmt als Eigentümer der Datenbank einen Schutz weg, um einen Eingriff von außen nachzustellen. Das Programm selbst kann das auf dem Server nicht. */
 export const tamper = (app: App, sql: string): void => { const raw = app.db.raw as unknown as { owner?: boolean }; if (onPg) raw.owner = true; try { app.db.raw.exec(sql) } finally { if (onPg) raw.owner = false } }
-export const newApp = (o: { dataDir?: string; setup?: boolean; tseUrl?: string; devices?: AppOptions['devices']; shops?: AppOptions['shops']; bankUrl?: string; elster?: AppOptions['elster']; fetch?: typeof fetch; actor?: AppOptions['actor'] } = {}) => {
-  const app = new App({ dataDir: o.dataDir ?? tempDir(), fontsDir: 'resources/fonts', secrets, validate: (b, n) => v.validate(b, n), tseUrl: o.tseUrl, devices: { lan: false, zvt: [], epson: [], ...o.devices }, shops: o.shops, bankUrl: o.bankUrl, elster: o.elster, actor: o.actor, fetch: o.fetch ?? local, database })
+export const newApp = (o: { dataDir?: string; setup?: boolean; devices?: AppOptions['devices']; shops?: AppOptions['shops']; bankUrl?: string; elster?: AppOptions['elster']; fetch?: typeof fetch; actor?: AppOptions['actor'] } = {}) => {
+  const app = new App({ dataDir: o.dataDir ?? tempDir(), fontsDir: 'resources/fonts', secrets, validate: (b, n) => v.validate(b, n), devices: { lan: false, zvt: [], ...o.devices }, shops: o.shops, bankUrl: o.bankUrl, elster: o.elster, actor: o.actor, fetch: o.fetch ?? local, database })
   if (o.setup !== false) app.saveCompany(company)
   return app
 }

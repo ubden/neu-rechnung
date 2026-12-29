@@ -14,21 +14,20 @@ import { Zvt, ZVT_PORTS } from '../devices/zvt.ts'
 import { roll, rollSlip } from '../pdf/roll.ts'
 import type { App } from './app.ts'
 import { putPayment } from './entries.ts'
-import { checkSale, returnAmount, saleCancel, saleDoc, saleResult, saleReturn, sellDoc } from './sale.ts'
-import { cancelable, tillReady, tillResume, tillSettle } from './till.ts'
+import { checkSale, returnAmount, saleDoc, saleLines, saleResult, saleReturn, sellDoc } from './sale.ts'
 import type { CardDevice, CardFound, CardInput, CardOp } from './types.ts'
 
 interface Device extends CardDevice { merchant?: string; reader?: string; /** Letzte bekannte Vorgangsnummer des Geräts */ trace?: string }
 interface Secret { key?: string; password?: string }
 type Task = { doc: DocData } | { docId: number; items?: { line: string; qty: string }[]; restock?: boolean }
 type State = 'open' | 'approved' | 'unknown' | 'paid' | 'booked' | 'failed'
-interface Row { id: number; kind: CardOp['kind']; provider: string; amount: string; state: State; task: string; sent: number; ref: string | null; result: string | null; reason: string | null; doc_id: number | null; till_receipt: number | null; created_at: string }
+interface Row { id: number; /** `cancel` gibt es nur bei Vorgängen der früheren Kasse */ kind: CardOp['kind'] | 'cancel'; provider: string; amount: string; state: State; task: string; sent: number; ref: string | null; result: string | null; reason: string | null; doc_id: number | null; created_at: string }
 /** Was gerade läuft. `busy` heißt: Gerät oder Buchung arbeitet noch. */
 interface Live { id: number; step: CardStep; stop: AbortController; busy: 'pay' | 'check' | 'book' | null; done: Promise<void> }
 
 // ---- Gerät ----
 const device = (app: App): Device | undefined => app.setting<Device>('card_device')
-export function cardDevice(app: App): CardDevice | null { const d = device(app); return d ? { provider: d.provider, name: d.name, host: d.host, port: d.port, tid: d.tid, slips: d.slips, close: d.close } : null }
+export function cardDevice(app: App): CardDevice | null { const d = device(app); return d ? { provider: d.provider, name: d.name, host: d.host, port: d.port, tid: d.tid, slips: d.slips } : null }
 async function secret(app: App): Promise<Secret> {
   const s = app.setting<string>('card_secret')
   if (!s) return {}
@@ -64,33 +63,32 @@ export async function cardConnect(app: App, x: { host: string; port: number; pas
   idle(app)
   const old = device(app), password = x.password?.replace(/\D/g, '') || undefined, r = await zvt(app, { host, port }, password).state()
   if (r.need === 'offline') throw new AppError('card_offline')
-  return keep(app, { provider: 'zvt', name: '', host, port, tid: r.tid, slips: old?.slips ?? false, close: old?.close ?? true }, password ? { password } : {})
+  return keep(app, { provider: 'zvt', name: '', host, port, tid: r.tid, slips: old?.slips ?? false }, password ? { password } : {})
 }
 export async function cardConnectSumUp(app: App, key: string, code: string): Promise<CardDevice> {
   idle(app)
   const k = key.trim() || (await secret(app).catch((): Secret => ({}))).key
   if (!k) throw new AppError('card_key')
   const a = await sumup(app, { key: k }).connect(code)
-  return keep(app, { provider: 'sumup', name: a.name ?? 'SumUp', merchant: a.merchant, reader: a.reader, slips: false, close: false }, { key: k })
+  return keep(app, { provider: 'sumup', name: a.name ?? 'SumUp', merchant: a.merchant, reader: a.reader, slips: false }, { key: k })
 }
-export function cardSet(app: App, x: { slips?: boolean; close?: boolean }): CardDevice { const d = device(app); if (!d) throw new AppError('card_setup'); app.db.tx(() => { app.setSetting('card_device', { ...d, ...x }); app.db.audit('update', 'card_device', null, x) }); return cardDevice(app)! }
+export function cardSet(app: App, x: { slips?: boolean }): CardDevice { const d = device(app); if (!d) throw new AppError('card_setup'); app.db.tx(() => { app.setSetting('card_device', { ...d, ...x }); app.db.audit('update', 'card_device', null, x) }); return cardDevice(app)! }
 export function cardOff(app: App): void { idle(app); app.db.tx(() => { app.db.run("DELETE FROM settings WHERE key IN ('card_device', 'card_secret')"); app.db.audit('disconnect', 'card_device', null) }) }
 /** Ist das Gerät bereit? */
 export const cardTest = async (app: App) => (await terminal(app)).state()
-/** Kassenschnitt am Gerät. Er darf den Tagesabschluss nie aufhalten und läuft deshalb für sich. */
-export async function cardClose(app: App, auto = false): Promise<boolean> {
-  const d = device(app)
-  if (d?.provider !== 'zvt' || (auto && !d.close) || cardPending(app)) return false
+/** Kassenschnitt am Gerät */
+export async function cardClose(app: App): Promise<boolean> {
+  if (device(app)?.provider !== 'zvt' || cardPending(app)) return false
   await (await terminal(app)).close?.(); return true
 }
 
 // ---- Ablage ----
-const COLS = 'id, kind, provider, amount, state, task, sent, ref, result, reason, doc_id, till_receipt, created_at'
+const COLS = 'id, kind, provider, amount, state, task, sent, ref, result, reason, doc_id, created_at'
 const row = (app: App, id: number): Row => { const r = app.db.get<Row & Record<string, never>>(`SELECT ${COLS} FROM card_ops WHERE id = ?`, id); if (!r) throw new AppError('not_found'); return r }
-function put(app: App, id: number, x: { state?: State; sent?: number; ref?: string; result?: CardReply; reason?: string | null; doc?: number; till?: number }): void {
+function put(app: App, id: number, x: { state?: State; sent?: number; ref?: string; result?: CardReply; reason?: string | null; doc?: number }): void {
   const end = x.state === 'booked' || x.state === 'failed'
   // Der Warenkorb steht danach im Beleg oder wurde nicht verkauft. In beiden Fällen braucht ihn hier niemand mehr.
-  app.db.run(`UPDATE card_ops SET state = coalesce(?, state), sent = coalesce(?, sent), ref = coalesce(?, ref), result = coalesce(?, result), reason = ?, doc_id = coalesce(?, doc_id), till_receipt = coalesce(?, till_receipt), updated_at = ?${end ? ", task = '{}'" : ''} WHERE id = ?`, x.state ?? null, x.sent ?? null, x.ref ?? null, x.result ? JSON.stringify(x.result) : null, x.reason ?? null, x.doc ?? null, x.till ?? null, new Date().toISOString(), id)
+  app.db.run(`UPDATE card_ops SET state = coalesce(?, state), sent = coalesce(?, sent), ref = coalesce(?, ref), result = coalesce(?, result), reason = ?, doc_id = coalesce(?, doc_id), updated_at = ?${end ? ", task = '{}'" : ''} WHERE id = ?`, x.state ?? null, x.sent ?? null, x.ref ?? null, x.result ? JSON.stringify(x.result) : null, x.reason ?? null, x.doc ?? null, new Date().toISOString(), id)
 }
 const live = new WeakMap<App, Live>()
 const running = (app: App, id: number): Live | undefined => { const l = live.get(app); return l?.id === id && l.busy ? l : undefined }
@@ -109,9 +107,9 @@ export function cardPending(app: App): CardOp | null {
 export function cardOp(app: App, id: number): CardOp {
   const r = row(app, id), l = running(app, id), c = r.result ? (JSON.parse(r.result) as CardReply) : undefined
   return {
-    id, kind: r.kind, amount: r.amount, step: l?.step ?? 'wait', reason: r.reason, docId: r.doc_id, nr: r.till_receipt, stop: l?.busy === 'pay' && !l.stop.signal.aborted && l.step !== 'remove' && r.state === 'open',
+    id, kind: r.kind === 'cancel' ? 'return' : r.kind, amount: r.amount, step: l?.step ?? 'wait', reason: r.reason, docId: r.doc_id, stop: l?.busy === 'pay' && !l.stop.signal.aborted && l.step !== 'remove' && r.state === 'open',
     state: r.state === 'booked' ? 'done' : r.state === 'failed' ? 'failed' : r.state === 'unknown' ? (l ? 'check' : 'ask') : r.state === 'paid' ? (l ? 'book' : 'stuck') : 'run',
-    card: c?.brand || c?.pan ? cardLabel(c) : '', sign: !!c?.sign?.length, slip: !!c?.slip?.length, sale: r.state === 'booked' && r.doc_id !== null && (r.kind === 'sale' || r.kind === 'return') ? saleResult(app, r.doc_id, true) : null,
+    card: c?.brand || c?.pan ? cardLabel(c) : '', sign: !!c?.sign?.length, slip: !!c?.slip?.length, sale: r.state === 'booked' && r.doc_id !== null && r.kind !== 'settle' ? saleResult(app, r.doc_id, true) : null,
   }
 }
 
@@ -134,9 +132,9 @@ function plan(app: App, x: CardInput): { task: Task; amount: string } {
     if (a.gt(dec(d.open))) throw new AppError('card_over')
     return { task: { docId: x.docId }, amount: m2(a) }
   }
-  const back = dec(x.kind === 'cancel' ? cancelable(app, x.docId).at : returnAmount(app, x.docId, x.items))
+  const back = dec(returnAmount(app, x.docId, x.items))
   if (back.lte(0)) throw new AppError('amount_zero')
-  return { task: x.kind === 'cancel' ? { docId: x.docId } : { docId: x.docId, items: x.items, restock: x.restock }, amount: m2(back.neg()) }
+  return { task: { docId: x.docId, items: x.items, restock: x.restock }, amount: m2(back.neg()) }
 }
 /** Schickt den Betrag ans Gerät und kommt gleich zurück. Wie es weitergeht, zeigt `cardOp`. */
 export async function cardStart(app: App, x: CardInput): Promise<CardOp> {
@@ -198,18 +196,14 @@ export function cardAnswer(app: App, id: number, ok: boolean): CardOp {
 }
 /** Schreibt den Beleg. Ein zweiter Versuch nach einem Absturz findet, was schon da ist. */
 async function book(app: App, id: number): Promise<void> {
-  const r = row(app, id), c = JSON.parse(r.result!) as CardReply, note: CardNote = { ...noteOf(c), op: id }, task = JSON.parse(r.task) as Task, done = (x: { doc?: number; till?: number }) => { put(app, id, { state: 'booked', ...x }); app.db.audit('card_booked', 'card_op', id, x) }
+  const r = row(app, id), c = JSON.parse(r.result!) as CardReply, note: CardNote = { ...noteOf(c), op: id }, task = JSON.parse(r.task) as Task, done = (doc: number) => { put(app, id, { state: 'booked', doc }); app.db.audit('card_booked', 'card_op', id, { doc }) }
   try {
-    if (tillReady(app)) await tillResume(app)
-    const doc = app.db.get<{ id: number }>("SELECT id FROM documents WHERE status = 'final' AND json_extract(data, '$.card.op') = ?", id), nr = app.db.get<{ id: number }>("SELECT id FROM till_receipts WHERE doc_id IS NULL AND json_extract(data, '$.card.op') = ?", id)
-    if (doc || nr) { app.db.tx(() => done({ doc: doc?.id ?? (task as { docId: number }).docId, till: nr?.id })); return }
+    const doc = app.db.get<{ id: number }>("SELECT id FROM documents WHERE status = 'final' AND json_extract(data, '$.card.op') = ?", id)
+    if (doc) { app.db.tx(() => done(doc.id)); return }
     if ('doc' in task) {
-      const day = task.doc.date, now = localToday(), s = await sellDoc(app, { ...task.doc, card: note, ...(day === now ? {} : { date: now, serviceDate: day, paidOn: day }) }, 'card'); app.db.tx(() => done({ doc: s.id }))
-    } else if (r.kind === 'settle') {
-      if (tillReady(app)) { const till = await tillSettle(app, task.docId, r.amount, note); app.db.tx(() => done({ doc: task.docId, till })) }
-      else app.db.tx(() => { putPayment(app, { docId: task.docId, date: localToday(), amount: r.amount, type: 'payment', note: cardLabel(note) }); done({ doc: task.docId }) })
-    } else if (r.kind === 'cancel') { const n = await saleCancel(app, task.docId, note); app.db.tx(() => done({ doc: n })) }
-    else { const s = await saleReturn(app, task.docId, task.items!, { restock: !!task.restock, refund: true, how: 'card' }, note); app.db.tx(() => done({ doc: s.id })) }
+      const day = task.doc.date, now = localToday(), s = await sellDoc(app, { ...task.doc, card: note, ...(day === now ? {} : { date: now, serviceDate: day, paidOn: day }) }, 'card'); app.db.tx(() => done(s.id))
+    } else if (r.kind === 'settle') app.db.tx(() => { putPayment(app, { docId: task.docId, date: localToday(), amount: r.amount, type: 'payment', note: cardLabel(note) }); done(task.docId) })
+    else { const s = await saleReturn(app, task.docId, task.items ?? saleLines(app, task.docId).lines.map((l) => ({ line: l.id, qty: l.qty })), { restock: task.restock ?? true, refund: true }, note); app.db.tx(() => done(s.id)) }
   } catch (e) { put(app, id, { reason: e instanceof AppError ? e.code : 'unexpected' }) }
 }
 /** Wartet, bis der laufende Vorgang steht. Nur für Tests und das Beenden des Programms. */

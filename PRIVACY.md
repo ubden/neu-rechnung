@@ -2,7 +2,7 @@
 
 **Deutsch** · [English](PRIVACY.en.md) · [Türkçe](PRIVACY.tr.md)
 
-Stand: 28. Dezember 2026, gültig für Neu-Rechnung ab Version 0.3.0. Weichen die Sprachfassungen voneinander ab, gilt die deutsche.
+Stand: 29. Dezember 2026, gültig für Neu-Rechnung ab Version 0.3.0. Weichen die Sprachfassungen voneinander ab, gilt die deutsche.
 
 ## Das Wichtigste
 
@@ -28,7 +28,7 @@ Schließen Sie einen Dienst an, zum Beispiel einen Cloud-Speicher, gelten dessen
 | Kontoumsätze, die Sie einlesen oder abrufen: Datum, Betrag, Name, IBAN, Verwendungszweck | Zahlungen den Rechnungen zuordnen |
 | Bestellungen aus Onlineshops: Name, Anschrift, E-Mail, Telefon, Artikel, Zahlungsart | Rechnungen dazu schreiben |
 | Arbeitszeiten: Person, Datum, Tätigkeit, Dauer | Mit Kunden abrechnen |
-| Kasse: Belege, Beträge, Signaturen der TSE | Gesetzliche Aufzeichnung von Bargeschäften |
+| Kasse, nur bis Version 0.8.0: Belege, Beträge, Signaturen der TSE. Neuere Versionen bewahren sie auf und schreiben keine neuen. | Gesetzliche Aufzeichnung und Aufbewahrung von Bargeschäften |
 | Kartenzahlungen: Betrag, Kartenart, Vorgangsnummer und die Kartennummer so gekürzt, wie das Kartengerät sie meldet | Zahlung der Rechnung zuordnen |
 | Verschickte E-Mails: Empfänger, Betreff, Zeit, Namen der Anhänge | Nachweis, was wann verschickt wurde |
 | Protokoll der Änderungen, ab Version 0.5.0 mit dem Stand von Firma, Kunden, Artikeln, Vorlagen und Einstellungen vor und nach jeder Änderung. Passwörter stehen nie darin. | Änderungen nachvollziehbar und Eingriffe in die Buchführung erkennbar machen |
@@ -52,7 +52,7 @@ Welche dieser Daten entstehen, hängt davon ab, welche Module Sie nutzen.
 - Passwörter und Schlüssel verschlüsselt das Betriebssystem. Sie gelten nur auf diesem Rechner.
 - **Die Datenbank selbst ist nicht verschlüsselt.** Wer Ihr Benutzerkonto am Rechner öffnen kann, kann sie lesen. Schalten Sie deshalb die Verschlüsselung des Laufwerks ein, zum Beispiel BitLocker, FileVault oder LUKS.
 - Verbindungen ins Internet sind immer verschlüsselt, das Zertifikat der Gegenseite wird geprüft.
-- Kartengeräte und Epson-TSEs in Ihrem eigenen Netz sprechen unverschlüsselt mit dem Programm. Vollständige Kartennummern oder die PIN einer Karte verlangt das Programm nie.
+- Kartengeräte in Ihrem eigenen Netz, bis Version 0.8.0 auch Epson-TSEs, sprechen unverschlüsselt mit dem Programm. Vollständige Kartennummern oder die PIN einer Karte verlangt das Programm nie.
 - Technische Fehlermeldungen stehen in der Datei `fehler.log` im selben Ordner. Sie wird nirgendwohin geschickt.
 - Die Datei `stand.json` daneben enthält nur Nummer, Prüfsumme und Zeitpunkt des letzten Protokolleintrags. Daran erkennt das Programm, ob eine ältere Datenbank eingesetzt wurde.
 
@@ -74,7 +74,7 @@ Nur, wenn Sie es einrichten oder auslösen:
 | **Rechnungen aus dem Postfach holen** | Das Programm meldet sich mit Ihren Zugangsdaten an und liest nur. Es lädt E-Mails mit PDF- oder XML-Anhang und behält davon die Rechnung, den Absender und die Kennung der Nachricht. | Einstellungen → E-Mail |
 | **Sicherung in der Cloud**, einmal am Tag | Ihre Daten, vorher auf Ihrem Rechner mit AES-256 verschlüsselt. Der Anbieter sieht nur Größe und Zeitpunkt. Den Schlüssel haben nur Sie. | Einstellungen → Sicherung |
 | **Sicherung in einen Ordner**, einmal am Tag | Eine **unverschlüsselte** Kopie in den Ordner, den Sie wählen. Liegt er in einem Netzwerk oder wird er abgeglichen, geht die Kopie dorthin mit. | Einstellungen → Sicherung |
-| **Cloud-TSE von fiskaly** | Kennung der Kasse, Beträge je Steuersatz, bar oder unbar, Beginn und Ende des Vorgangs. Keine Artikel und keine Kundennamen. | Einstellungen → Geräte |
+| **Cloud-TSE von fiskaly**, nur bis Version 0.8.0 | Kennung der Kasse, Beträge je Steuersatz, bar oder unbar, Beginn und Ende des Vorgangs. Keine Artikel und keine Kundennamen. | Einstellungen → Geräte |
 | **SumUp-Kartengerät** | Betrag und eine zufällige Kennung. Die Karte liest das Gerät und spricht dafür selbst mit SumUp. | Einstellungen → Geräte |
 | **Shopify, Gambio, xt:Commerce, modified, osCommerce** | Das Programm holt Bestellungen, solange es geöffnet ist, etwa alle 15 Minuten. Es ändert im Shop nichts. Bei xt:Commerce, modified und osCommerce liegt dafür eine Datei auf Ihrem Webspace, die Sie nach dem Trennen dort löschen. | Einstellungen → Onlineshops |
 | **Amazon** | Das Programm holt Bestellungen und Erstattungen. Ihre Rechnung lädt es als PDF mit Bestell- und Rechnungsnummer hoch, solange das eingeschaltet ist. | Einstellungen → Onlineshops |

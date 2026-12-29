@@ -134,7 +134,7 @@ describe('Schutz', () => {
   })
   it('kennt nur Aufrufe, die es gibt', async () => {
     for (const p of ['/api/__proto__', '/api/constructor', '/api/toString', '/auth/__proto__', '/auth/constructor', '/api/nichts']) expect((await s.owner.post(p, [])).status).toBe(404)
-    expect((await s.owner.post('/api/state', { no: 1 } as never)).status).toBe(400); expect(await code(s.owner.api('drawerOpen'))).toBe('desktop_only'); expect(await code(s.owner.api('showData'))).toBe('desktop_only')
+    expect((await s.owner.post('/api/state', { no: 1 } as never)).status).toBe(400); expect(await code(s.owner.api('cardFind'))).toBe('desktop_only'); expect(await code(s.owner.api('showData'))).toBe('desktop_only')
   })
   it('nennt bei einem Programmfehler nur eine Nummer', async () => {
     const r = await s.owner.post('/api/docSave', [{ kind: 5 }]); expect(r.error?.code).toBe('unexpected'); expect(r.error?.detail).toMatch(/^[0-9a-f]{6}$/); expect(s.logs.join('\n')).toContain(String(r.error!.detail)); expect(JSON.stringify(r)).not.toMatch(/src|\.ts|Error/)

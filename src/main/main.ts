@@ -4,7 +4,6 @@ import { dirname, extname, join, normalize, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, protocol, safeStorage, screen, session, shell, utilityProcess, type FileFilter, type MenuItemConstructorOptions } from 'electron'
 import { AppError } from '../core/errors.ts'
-import { printRaw } from '../devices/raw.ts'
 import { ericEnv, ericHost, type StartProc } from '../elster/eric.ts'
 import { toApiError, type Host } from '../service/api.ts'
 import { cloudAuto } from '../service/cloud.ts'
@@ -38,10 +37,8 @@ function locate(): Place {
   }
 }
 const folder = locate()
-// Nachgebaute TSE auf diesem Rechner, nur zum Testen. Ihre Belege tragen immer den Aufdruck „Testbeleg“.
-const tseUrl = /^http:\/\/127\.0\.0\.1:\d+$/.exec(arg('tse') ?? '')?.[0]
-// Nachgebaute Geräte auf diesem Rechner, nur zum Testen: --geraete=zvt:20007,epson:8009,sumup:5195
-const devices = arg('geraete') ? Object.fromEntries(arg('geraete')!.split(',').flatMap((x): [string, unknown][] => { const m = /^(zvt|epson|sumup):(\d{1,5})$/.exec(x); return m ? [[m[1], m[1] === 'sumup' ? `http://127.0.0.1:${m[2]}` : [Number(m[2])]]] : [] }).concat([['lan', false]])) as AppOptions['devices'] : undefined
+// Nachgebaute Kartengeräte auf diesem Rechner, nur zum Testen: --geraete=zvt:20007,sumup:5195
+const devices = arg('geraete') ? Object.fromEntries(arg('geraete')!.split(',').flatMap((x): [string, unknown][] => { const m = /^(zvt|sumup):(\d{1,5})$/.exec(x); return m ? [[m[1], m[1] === 'sumup' ? `http://127.0.0.1:${m[2]}` : [Number(m[2])]]] : [] }).concat([['lan', false]])) as AppOptions['devices'] : undefined
 // Nachgebaute Onlineshops auf diesem Rechner, nur zum Testen: --shops=shopify:5190,amazon:5191
 const shops = arg('shops') ? Object.fromEntries(arg('shops')!.split(',').flatMap((x) => { const m = /^(shopify|amazon):(\d{1,5})$/.exec(x); return m ? [[m[1], `http://127.0.0.1:${m[2]}`]] : [] })) as AppOptions['shops'] : undefined
 // Nachgebaute Bank auf diesem Rechner, nur zum Testen und nur mit eigenem Datenordner: --bank=5199
@@ -116,7 +113,6 @@ let printing: Promise<unknown> = Promise.resolve()
 const host: Host = {
   printers: async () => (await win!.webContents.getPrintersAsync()).map((p) => ({ name: p.name, label: p.displayName || p.name, isDefault: !!(p as { isDefault?: boolean }).isDefault })),
   print: (bytes, o) => { const job = printing.then(() => printPdf(bytes, o)); printing = job.catch(() => undefined); return job },
-  raw: (printer, bytes) => printRaw(printer, bytes),
   pickSave,
   saveFile: async (name, bytes) => { const p = await pickSave(name); if (p) writeFileSync(p, bytes); return p },
   pickOpen: async (kind) => { const r = await dialog.showOpenDialog(win!, { filters: filters(kind), properties: kind === 'invoice' ? ['openFile', 'multiSelections'] : ['openFile'] }); return r.canceled ? [] : r.filePaths },
@@ -256,7 +252,7 @@ else {
     try {
       mkdirSync(dataDir, { recursive: true })
       host.updates = updater = updates()
-      service = new Companies({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets, tseUrl, devices, shops, bankUrl, elster: ericHost(ericProc), fetch: (u, i) => session.fromPartition('cloud', { cache: false }).fetch(u, i) }, host)
+      service = new Companies({ dataDir, fontsDir: join(resources, 'fonts'), validate: (b, n) => validator.validate(b, n), secrets, devices, shops, bankUrl, elster: ericHost(ericProc), fetch: (u, i) => session.fromPartition('cloud', { cache: false }).fetch(u, i) }, host)
     } catch (e) {
       log(e)
       const newer = e instanceof AppError && e.code === 'db_newer'

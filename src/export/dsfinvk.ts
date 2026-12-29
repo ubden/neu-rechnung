@@ -4,8 +4,7 @@
  */
 import type { Company } from '../core/types.ts'
 import { dec } from '../core/calc.ts'
-import { DSFINVK, NO_VAT, PROCESS_TYPE, VAT_KEYS, type Bon, type BonTse, type TillSums } from '../core/till.ts'
-import type { TseInfo } from '../tse/tse.ts'
+import { DSFINVK, NO_VAT, PROCESS_TYPE, VAT_KEYS, type Bon, type BonTse, type TillSums, type TseInfo } from '../core/till.ts'
 import { KEYS, TABLES } from './dsfinvk-schema.ts'
 import { DTD, DTD_NAME, indexXml, type Column } from './gdpdu.ts'
 

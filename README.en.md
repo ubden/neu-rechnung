@@ -6,7 +6,7 @@
 
 [![Tests](https://github.com/ubden/neu-rechnung/actions/workflows/test.yml/badge.svg)](https://github.com/ubden/neu-rechnung/actions/workflows/test.yml) [![Version](https://img.shields.io/github/v/release/ubden/neu-rechnung?label=Version)](https://github.com/ubden/neu-rechnung/releases/latest) [![Licence](https://img.shields.io/badge/Licence-Apache--2.0-0b6e4f)](LICENSE) ![Windows, macOS, Linux](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-0b6e4f)
 
-**Write, validate, send and receive XRechnung and ZUGFeRD (Factur-X).** Quotes, payment reminders, bank matching, an income and expense overview (EÜR) and DATEV export are included; a cash register, stock and online shops are there if you want them. The app runs on your own computer: no account, no subscription, no invoice limit. Made for freelancers, small businesses, trades and shops in Germany.
+**Write, validate, send and receive XRechnung and ZUGFeRD (Factur-X).** Quotes, payment reminders, bank matching, an income and expense overview (EÜR) and DATEV export are included; quick sale, stock and online shops are there if you want them. The app runs on your own computer: no account, no subscription, no invoice limit. Made for freelancers, small businesses, trades and shops in Germany.
 
 ### [Download Neu-Rechnung for free](https://github.com/ubden/neu-rechnung/releases/latest)
 
@@ -24,9 +24,9 @@ Nothing to install, no sign-up, with a made-up company. What you enter stays in 
 
 - **Faulty e-invoices do not go out.** Every e-invoice runs through the official KoSIT rules before it is finalised. If it fails, the app tells you what is missing. 108 of 108 sample invoices also pass the [official validator](#validation).
 - **Your figures stay with you.** Invoices, customers and receipts are in one folder on your computer. No account, no telemetry. There is a cloud backup only if you switch it on, encrypted with your own key.
-- **Free, with no catch.** Every feature, as many invoices, customers and companies as you like. The source code is under Apache-2.0. Costs only arise with third parties, for example for the security device (TSE) of a cash register.
+- **Free, with no catch.** Every feature, as many invoices, customers and companies as you like. The source code is under Apache-2.0. Costs only arise with third parties, for example for a card terminal.
 - **As little typing as possible.** The app reads supplier, amount and date from PDFs and e-invoices, suggests the matching invoice for bank payments and remembers what comes back regularly.
-- **One app instead of many.** Quotes, invoices, reminders, expenses, bank, EÜR, stock, labels, time, site measurement, cash register and online shops. Switch off what you do not need and it disappears from the menu.
+- **One app instead of many.** Quotes, invoices, reminders, expenses, bank, EÜR, stock, labels, time, site measurement, cash book and online shops. Switch off what you do not need and it disappears from the menu.
 - **Double-click and go.** No Java, LibreOffice, Docker, database or administrator rights. Updates arrive by themselves.
 - **Together, if you like.** As your own [server](docs/server.md) (beta), Neu-Rechnung runs in the browser and on the phone, with users and roles. The data still stays with you.
 
@@ -38,7 +38,7 @@ As of 2026-12-29, based on what the vendors state on their own pages.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/en-vergleich-dunkel.png">
-  <img alt="Neu-Rechnung, Fakturama, Rechly Desktop, Lexware Office and sevdesk compared by price, open source, location of the data, e-invoices, reminders, online shops, cash register, bank, VAT and phone. Everything is also written out in the table below." src="docs/images/en-vergleich.png">
+  <img alt="Neu-Rechnung, Fakturama, Rechly Desktop, Lexware Office and sevdesk compared by price, open source, location of the data, e-invoices, reminders, online shops, cash book, bank, VAT and phone. Everything is also written out in the table below." src="docs/images/en-vergleich.png">
 </picture>
 
 <details>
@@ -54,7 +54,6 @@ As of 2026-12-29, based on what the vendors state on their own pages.
 | XRechnung and ZUGFeRD | yes | yes | yes | yes | yes |
 | Payment reminders | yes, three levels | yes | overview of overdue invoices, levels in the web version | yes | yes, with levels, from plan Buchhaltung |
 | Online shops | Shopify, Amazon, Gambio, xt:Commerce, modified, osCommerce ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce in testing | – | through extensions | through partner integrations |
-| Cash register with TSE | **Epson, fiskaly** ¹ | – | – | – | – |
 | Bank transactions | statement as a file, any number of accounts. Direct fetch (FinTS) with your own registration ¹ | – | – | online banking | online banking, from plan Buchhaltung |
 | Cash book (Kassenbuch) | yes | – | – | yes, from plan L | [yes](https://hilfe.sevdesk.de/de/articles/9360787-kassenbuch), from plan Buchhaltung |
 | Advance VAT return (Umsatzsteuer-Voranmeldung) | figures and a file to upload in Mein ELSTER. Direct filing with your own developer access ¹ | through partner software | – | yes, from plan L | yes, from plan Buchhaltung |
@@ -101,7 +100,7 @@ It covers standard, partial, prepayment, final, cancellation, correction, credit
 - **Statements**: drop a statement file from your online banking (CAMT, MT940, CSV or Excel). The app recognises the account from the file.
 - **Filing directly with ELSTER (beta)**, off until you need it: VAT returns, corrections, the permanent extension and the special prepayment go to the tax office from within the app. The official check runs first, and the transfer ticket and protocol are kept. You need your own developer access at ELSTER and the tax administration’s ERiC software. It does not come with the app, and your application may be declined. For most people the file remains the easier way.
 - **Bank connection (FinTS, beta)**, off until you need it: transactions come straight from your German bank at the push of a button or daily, approved in the banking app or with photoTAN or chipTAN. For this you apply once for a free registration number from the German banking industry committee; the app guides you through the steps. It only reads and cannot transfer money.
-- **Cash book**, off until you need it: for businesses that take cash now and then and write a receipt by hand. Balance, payments for invoices, expenses, bank deposits, counting and a monthly sheet as PDF. Entries can only be reversed with a counter-entry.
+- **Cash book**, off until you need it: for the cash in your business. Fetch money from the bank, buy things with it, enter receipts written by hand, take the rest back. Plus balance, counting and a monthly sheet as PDF. Entries can only be reversed with a counter-entry.
 - **Advance VAT return (Umsatzsteuer-Voranmeldung)**: the app works out the figures from invoices and expenses, names the deadline and creates the file to upload in Mein ELSTER. It shows the documents behind every figure. You submit it there yourself. The app suggests the matching invoice for payments, including early-payment discounts, part payments and collective transfers, and remembers recurring ones.
 - **Expenses**: drop a receipt as a photo, PDF or e-invoice. From PDFs and e-invoices the app reads supplier, amount, date and VAT; for photos there are usually three fields to fill in.
 - **Income and expense overview (EÜR)** in the order of the official Anlage EÜR form, with depreciation, 70 % business meals and mileage, as PDF and CSV for your tax adviser.
@@ -114,11 +113,11 @@ It covers standard, partial, prepayment, final, cancellation, correction, credit
 - **Site measurement (Aufmaß)**: measure a room once and the app works out walls, ceiling, floor and perimeter; it also understands calculations such as "3,20 x 2,50 - 0,8". Items and prices come from the quote or order. Bill the measured quantity, also as a progress or final invoice, with the measurement sheet attached.
 - **Labour costs for private customers** (section 35a EStG) appear on the invoice automatically once the share is known.
 
-### Shop and cash register
+### Shop
 
 - **Quick sale**: scan or tap products, then sell by card, GiroCode or on invoice. Print on A4 or on 80 and 58 mm receipt paper; returns take a few clicks.
-- **Card terminal and cash drawer**: connect them once under Settings, Devices. The amount goes to the terminal by itself and the document appears once the payment went through, also for returns, cancellations and open invoices. If the connection drops, the app asks the terminal whether the payment was made. The drawer opens for cash.
-- **Cash register**, off until you need it: tap the banknote and see the change. Every transaction is signed by a TSE, either the Epson USB stick or microSD card or the fiskaly cloud, and the receipt carries the QR code. Includes float, cash expenses, daily closing, the details for registering with the tax office, the DSFinV-K 2.4 export with the TSE data and a cash book for DATEV. See [Limits](#limits) for the requirements.
+- **Card terminal**: connect it once under Settings, Devices. The amount goes to the terminal by itself and the document appears once the payment went through, also for returns and open invoices. If the connection drops, the app asks the terminal whether the payment was made.
+- **No cash sales**: Neu-Rechnung is invoicing software, not a cash register. The reason is under [Limits](#limits).
 - **Stock**: sales and delivery notes reduce stock, and a supplier's e-invoice can add to it. Count with a hand scanner, get a warning when goods run low, export an inventory list with values.
 - **Labels**: price tags with barcode, unit price (Grundpreis) and deposit for common A4 sheets and label printers. The app continues on partly used sheets. Design your own labels with the mouse.
 
@@ -158,7 +157,7 @@ docker compose up -d
 
 **The server is beta.** It has not had an independent security review yet. Run it in your own network or behind a VPN, not openly on the internet.
 
-The cash register is not included, it exists only in the installed app. For everything else see the [server guide](docs/server.md) (in German).
+Card terminals only work in the installed app. For everything else see the [server guide](docs/server.md) (in German).
 
 ## Frequently asked questions
 
@@ -178,7 +177,7 @@ Yes. Writing, validating, printing and saving need no connection. Only e-mail, u
 For invoices, quotes, reminders, expenses, preparing the EÜR and the figures of the advance VAT return, yes. Bank transfers, payroll and an app from the app stores are not available here.
 
 **May I take cash?**
-Yes. If it happens only now and then, you write a receipt by hand and enter it in the app’s cash book. If you sell over the counter and let the app print the receipt, you need the cash register with a TSE. From 2028 an electronic cash register becomes [mandatory](https://www.haufe.de/steuern/gesetzgebung-politik/gesetz-zur-einfuehrung-einer-kassenpflicht_168_691756.html) for many businesses with a total turnover above 100,000 euros a year.
+Yes, but this app is not a cash register. If you are paid in cash now and then, write a receipt by hand and enter it in the cash book. If you sell for cash over the counter and want the receipt printed, you need a cash register with a certified security device (TSE) from another vendor. From 2028 an electronic cash register becomes [mandatory](https://www.haufe.de/steuern/gesetzgebung-politik/gesetz-zur-einfuehrung-einer-kassenpflicht_168_691756.html) for many businesses with a total turnover above 100,000 euros a year.
 
 **Is it suitable for small businesses under section 19 UStG?**
 Yes. Tick one box during setup and the app writes invoices without VAT and adds the required note.
@@ -203,7 +202,7 @@ The app runs the official KoSIT rules for XRechnung 3.0.2 (2026-08-31), the EN 1
 
 ## Data and privacy
 
-All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Windows). There is no telemetry, and the app connects only to your own mail server and, if you switch them on, to your own cloud storage, the TSE of the cash register, the card terminal, your bank, ELSTER and your online shops. Twice a day it asks GitHub for a new version; the request contains no identifier and none of your data, and you can switch it off. It searches your network for devices only when you click the button. The operating system encrypts mail passwords. Finalised documents are locked against changes, and a hash-chained log makes tampering detectable. If a new version converts the database, the old state stays in the folder `Vor dem Update` for 30 days. Backups are up to you: choose a folder under Settings and the app makes a daily copy, or set up the cloud backup there. It is encrypted with AES-256 before upload, and only your recovery file can open it.
+All data is in one folder on your computer (`%APPDATA%\Neu-Rechnung\Daten` on Windows). There is no telemetry, and the app connects only to your own mail server and, if you switch them on, to your own cloud storage, the card terminal, your bank, ELSTER and your online shops. Twice a day it asks GitHub for a new version; the request contains no identifier and none of your data, and you can switch it off. It searches your network for devices only when you click the button. The operating system encrypts mail passwords. Finalised documents are locked against changes, and a hash-chained log makes tampering detectable. If a new version converts the database, the old state stays in the folder `Vor dem Update` for 30 days. Backups are up to you: choose a folder under Settings and the app makes a daily copy, or set up the cloud backup there. It is encrypted with AES-256 before upload, and only your recovery file can open it.
 
 The [privacy notice](PRIVACY.en.md) explains in detail what is stored, when something leaves your computer and how to delete it.
 
@@ -212,13 +211,13 @@ The [privacy notice](PRIVACY.en.md) explains in detail what is stored, when some
 Please read these points before you rely on the app.
 
 - This is not tax advice, and the software is not GoBD-certified.
-- **So far the cash register, TSEs, card terminals and cash drawer have only been tested against simulations, not real devices or accounts.** Try them in a separate test company first, with a fiskaly test key or an Epson developer TSE, and have your tax adviser look at the setup and the export before you record real cash. The DSFinV-K export was checked against the published specification, not with the tax authority’s audit software. Records from 2029 on require a newer version.
+- **Card terminals have only been tested against simulations so far, not real devices.** Try yours in a separate test company first and compare the first payments with the terminal’s own daily closing.
 - **The online shop connections have only been tested against simulations, not real shops and accounts.** The file for xt:Commerce, modified and osCommerce did run on real PHP (5.6 to 8.4) with MySQL and MariaDB, but with tables we created ourselves. Start with a few orders and leave “Write invoices automatically” switched off at first.
 - **The bank connection (FinTS) has only been tested against a simulated bank, not a real one.** Compare the first transactions with your bank’s statement.
 - **The advance VAT return has not been tried with a real submission yet.** Without developer access of your own the app sends nothing; it creates a file that you upload, check and submit in Mein ELSTER. Direct filing has only been tested against a simulated ERiC. Switch on “Test only” there first, and compare every figure the first time. ERiC does not exist for Linux on ARM processors.
 - **The cash book does not replace a cash register.** It takes over what you have already recorded on paper and therefore prints no receipt itself. Ask your tax adviser whether it is enough for your business.
 - The DATEV export contains outgoing invoices, not self-billing or incoming ones. Do a test import with your tax adviser before you rely on it.
-- The installed app is for one person on one computer. For several people there is the [server](docs/server.md). **It is beta.** It is tested automatically, including with PostgreSQL. It has not had an independent security review yet and is not proven in daily work and on many phones. There is no cash register, card terminal or cash drawer on it.
+- The installed app is for one person on one computer. For several people there is the [server](docs/server.md). **It is beta.** It is tested automatically, including with PostgreSQL. It has not had an independent security review yet and is not proven in daily work and on many phones. Card terminals do not work there.
 - On macOS and Linux, every version is installed, started and checked with an e-invoice automatically. It has seen little everyday use there so far.
 
 <details>
@@ -228,10 +227,9 @@ Please read these points before you rely on the app.
 - The income and expense overview is not a tax return and does not replace a balance sheet. Line numbers follow the 2025 and 2026 forms. Private use of a company car, reserves and special depreciation are missing.
 - The bank connection works with German banks that offer FinTS with PIN and TAN. The app knows the address of some of them; for the others it is on the bank’s website. Credit cards, securities accounts and accounts in other currencies are not fetched. CSV files are recognised by their columns. This was tested with self-made samples, not with a real file from every bank.
 - The app does not read text on photos. Expenses are not part of the DATEV export yet.
-- Selling for cash and printing the receipt requires a certified security device (TSE) under [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html). The app supports the Epson TSE and the fiskaly cloud TSE; you sign the paid fiskaly contract yourself. The Epson USB stick goes into the computer and needs the Epson driver for Windows. Epson receipt printers with a network connection take the microSD version. Swissbit and Diebold Nixdorf TSEs do not work because their interfaces are not open.
-- One register per company. Tips, vouchers and several cashiers are missing.
+- Software may only record cash sales and print the receipt with a certified security device (TSE), as [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) requires. Quick sale therefore takes card, GiroCode and invoice, but no cash. Up to version 0.8.0 there was a cash register with a TSE. If you used it, you find its receipts, closings and the DSFinV-K export under “DATEV and archive”.
+- Tips and vouchers are missing in quick sale.
 - Card terminals must be on the network and offer the ZVT cash register interface, which your payment provider enables. The SumUp Solo works too. Terminals with only a serial or USB cable are not supported.
-- The cash drawer must be connected to the receipt printer. Drawers with their own USB port do not work.
 - Shopify requires your own app in the Dev Dashboard, the steps are shown in the app. It hands out orders of the last 60 days. A business customer’s VAT ID only comes along if it is stored in the customer record or the company location.
 - Automatic fetching from Amazon needs a Professional seller account and Amazon’s approval for names and addresses. Amazon decides on this itself and [requires](https://developer.amazonservices.com/policy-update-for-sp-api), among other things, an encrypted drive. If Amazon writes the invoices for you (VAT Calculation Service), do not use this module, or there will be two invoices.
 - For refunds Amazon only reports its own bookings. The app suggests the amount and you confirm it. Invoice corrections are not uploaded to Amazon.
@@ -254,6 +252,6 @@ Write to [support@ubden.com](mailto:support@ubden.com). Version and operating sy
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Licensed under [Apache-2.0](LICENSE). All third-party libraries are open source too. They are listed with their licences in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). If you redistribute the program, keep the [NOTICE](NOTICE) file.
 
-Amazon, DATEV, Epson, Fakturama, fiskaly, Gambio, Lexware, modified, osCommerce, PayPal, Rechly, sevdesk, Shopify, SumUp, xt:Commerce, ELSTER, ZUGFeRD and XRechnung are names of their respective owners. This project is not affiliated with them.
+Amazon, DATEV, Fakturama, Gambio, Lexware, modified, osCommerce, PayPal, Rechly, sevdesk, Shopify, SumUp, xt:Commerce, ELSTER, ZUGFeRD and XRechnung are names of their respective owners. This project is not affiliated with them.
 
 Powered by [Ubden®](https://www.ubden.com/)

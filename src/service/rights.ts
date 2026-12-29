@@ -61,8 +61,7 @@ export const NEEDS = {
   timeOpen: 'times', timePreview: 'times', timeBill: 'times+write', timeSheetSave: 'times', timeSheetPrint: 'times', timesExport: 'times',
   measures: 'measure+docs/measure', measureNew: 'measure+docs/measure', measure: 'measure+docs/measure', measureSave: 'measure+docs/measure', measureDelete: 'measure', measurePreview: 'measure+docs/measure', measureSheetSave: 'measure', measureSheetPrint: 'measure', measureBillInfo: 'write', measureBill: 'write',
 
-  tillState: 'desktop', tillRows: 'desktop', tillClosings: 'desktop', tillNotice: 'desktop', tillSetup: 'desktop', tillFind: 'desktop', tillEpson: 'desktop', tillPins: 'desktop', tillPinsDone: 'desktop', tillUnblock: 'desktop', tillPinsPrint: 'desktop', tillPinsSave: 'desktop', tillRetry: 'desktop', tillRetire: 'desktop',
-  tillStart: 'desktop', tillClear: 'desktop', tillMove: 'desktop', tillUndo: 'desktop', tillSettle: 'desktop', drawerOpen: 'desktop', tillClose: 'desktop', tillClosingSave: 'desktop', tillClosingPrint: 'desktop', tillSlipSave: 'desktop', tillSlipPrint: 'desktop', tillExport: 'desktop',
+  tillOld: 'export', tillClosingSave: 'export', tillClosingPrint: 'export', tillExport: 'export',
   cardDevice: 'desktop', cardFind: 'desktop', cardConnect: 'desktop', cardConnectSumUp: 'desktop', cardSet: 'desktop', cardOff: 'desktop', cardTest: 'desktop', cardClose: 'desktop', cardStart: 'desktop', cardOp: 'desktop', cardPending: 'desktop', cardStop: 'desktop', cardCheck: 'desktop', cardAnswer: 'desktop', cardSlipPrint: 'desktop',
 
   shops: 'shops', shopRows: 'shops', shopView: 'shops', shopProducts: 'shops+goods', shopConnect: 'settings', shopSet: 'settings', shopOff: 'settings', shopLinkFile: 'settings',
@@ -88,7 +87,7 @@ export function allowed(call: keyof Api, has: ReadonlySet<Right>): 'all' | 'own'
 /** Was eine Betriebsprüfung aufrufen darf, immer nur für ihre Jahre. Alles andere ist für sie gesperrt, auch neue Aufrufe. */
 export const AUDITS = [
   'contacts', 'products', 'docs', 'doc', 'artifactBytes', 'artifactSave', 'docPrint', 'dunnings', 'dunningBytes', 'dunningSave', 'entries', 'entry', 'entryFile', 'entryFileSave', 'entryWaiting', 'suppliers',
-  'incoming', 'incomingGet', 'incomingBytes', 'incomingSave', 'cash', 'cashSave', 'bank', 'profit', 'profitExport', 'vat', 'vatExport', 'elsterPdf', 'datevExport', 'archiveExport', 'records', 'verify', 'procedureBytes', 'procedureFile',
+  'incoming', 'incomingGet', 'incomingBytes', 'incomingSave', 'cash', 'cashSave', 'bank', 'profit', 'profitExport', 'vat', 'vatExport', 'elsterPdf', 'datevExport', 'archiveExport', 'tillOld', 'tillClosingSave', 'tillClosingPrint', 'tillExport', 'records', 'verify', 'procedureBytes', 'procedureFile',
 ] as const satisfies readonly (keyof Api)[]
 export type AuditCall = (typeof AUDITS)[number]
 /** Darf diese Person das aufrufen? Oberfläche und Server fragen hier dasselbe. */

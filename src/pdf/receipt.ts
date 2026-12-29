@@ -7,7 +7,7 @@ import { taxOf } from '../core/tax.ts'
 import { unitLabel } from '../core/units.ts'
 import { giroForDocument } from '../einvoice/girocode.ts'
 import { termsText } from '../einvoice/model.ts'
-import { eur, roll, rollCard, rollPays, rollTill } from './roll.ts'
+import { eur, roll, rollCard } from './roll.ts'
 
 const num = (v: string, min?: number, max?: number) => fmtNum(v, min, max).replace('-', '\u2212')
 
@@ -42,7 +42,7 @@ export async function renderReceipt(inp: { data: DocData; company: Company; numb
     for (const g of tot.groups) if (['S', 'Z'].includes(g.category)) pair(`${rates.length > 1 ? `${'ABCDE'[rates.indexOf(g.rate)]}: ` : ''}${gross ? 'enthaltene ' : ''}USt. ${g.rate} % auf ${eur(g.basis)}`, eur(g.tax), { size: fs - 0.5 })
     for (const n of new Set(d.lines.map((l) => (l.taxCase === 'E4' && d.exemptionText ? d.exemptionText : taxOf(l.taxCase).noteDe)).filter(Boolean))) { r.y += 2; line(n!, { size: fs - 0.5 }) }
     rule()
-    if (d.till?.pays.length) rollPays(r, d.till); else line(termsText(d, payable), { f: 'S' })
+    line(termsText(d, payable), { f: 'S' })
     if (d.card) rollCard(r, d.card)
     if (giro) {
       r.y += 6
@@ -50,7 +50,6 @@ export async function renderReceipt(inp: { data: DocData; company: Company; numb
       line(L('Mit der Banking-App scannen', 'Banka uygulamasıyla okutun'), { align: 'center' })
       line(formatIban(c.iban!), { align: 'center', size: fs - 0.5 })
     }
-    if (d.till) { if (giro) rule(6); rollTill(r, d.till) }
     if (d.closing) { r.y += 5; line(d.closing, { align: 'center' }) }
   })
 }

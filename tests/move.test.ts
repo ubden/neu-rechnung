@@ -43,6 +43,6 @@ it('zieht auf den Server und wieder zurück', async () => {
 })
 it('sperrt nach dem Umzug jeden Aufruf, der etwas erzeugt oder bezahlt', () => {
   const open = Object.keys(NEEDS).filter(still)
-  for (const k of ['docSave', 'docFinalize', 'docVoid', 'sell', 'paymentAdd', 'cardStart', 'drawerOpen', 'tillStart', 'tillSettle', 'mailSend', 'mailFetch', 'shopSync', 'cloudRun', 'cloudConnect', 'timeSave', 'entrySave', 'monthClose', 'numberSet', 'recurringRun', 'moveOut']) expect(open).not.toContain(k)
+  for (const k of ['docSave', 'docFinalize', 'docVoid', 'sell', 'paymentAdd', 'cardStart', 'mailSend', 'mailFetch', 'shopSync', 'cloudRun', 'cloudConnect', 'timeSave', 'entrySave', 'monthClose', 'numberSet', 'recurringRun', 'moveOut']) expect(open).not.toContain(k)
   for (const k of ['state', 'docs', 'doc', 'artifactBytes', 'archiveExport', 'datevExport', 'verify', 'backup', 'restore', 'moveBack', 'companySelect', 'cloud', 'vat', 'profit']) expect(open).toContain(k)
 })

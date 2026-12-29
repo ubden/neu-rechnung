@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { readBankFile } from '../src/bank/read.ts'
 import { bankOf } from '../src/core/accounts.ts'
@@ -12,10 +12,9 @@ import { previewDunning } from '../src/service/dunning.ts'
 import { getEntry, saveEntry, voidEntry } from '../src/service/entries.ts'
 import { archiveExport, datevExport } from '../src/service/exports.ts'
 import { saleQr } from '../src/service/sale.ts'
-import { tillSetup } from '../src/service/till.ts'
 import { camt, csvs, CUST, LANDLORD, mt940, OWN, SHOP, type T } from './bank-samples.ts'
-import { fakeFiskaly, type FakeTse } from './fake-fiskaly.ts'
 import { company, doc, line, partner } from './helpers.ts'
+import { oldReceipt } from './old-till.ts'
 import { newApp, older, tempDir, unzip, tamper } from './service-helpers.ts'
 
 const today = localToday(), day = (n: number) => addDays(today, n), enc = (s: string) => new TextEncoder().encode(s), dec = (b: Uint8Array) => new TextDecoder().decode(b)
@@ -141,7 +140,7 @@ describe('Kassenbuch', () => {
   })
   it('zählt nach und weist Differenzen offen aus', () => { const app = on(); cashStart(app, '100', today); expect(cashCount(app, '98.50')).toEqual({ diff: '-1.50' }); expect(cashCount(app, '98.50')).toEqual({ diff: '0.00' }); expect(cashState(app)).toMatchObject({ balance: '98.50', counted: today }) })
   it('erlaubt Privatentnahmen nur, wo es sie gibt', async () => {
-    const app = on(); cashStart(app, '100', today); expect(await code(() => cashMove(app, { kind: 'private_out', date: today, amount: '10' }))).toBe('till_private'); app.saveCompany({ ...app.company(), name: 'Malerei Yıldız', legalForm: '' }); cashMove(app, { kind: 'private_out', date: today, amount: '10' }); expect(cashState(app)).toMatchObject({ balance: '90.00', personal: true })
+    const app = on(); cashStart(app, '100', today); expect(await code(() => cashMove(app, { kind: 'private_out', date: today, amount: '10' }))).toBe('cash_private'); app.saveCompany({ ...app.company(), name: 'Malerei Yıldız', legalForm: '' }); cashMove(app, { kind: 'private_out', date: today, amount: '10' }); expect(cashState(app)).toMatchObject({ balance: '90.00', personal: true })
   })
   it('verbindet Bareinzahlungen im Kontoauszug mit dem Kassenbuch', async () => {
     const app = on(); cashStart(app, '500', day(-9)); cashMove(app, { kind: 'bank_out', date: day(-4), amount: '300' })
@@ -158,11 +157,9 @@ describe('Kassenbuch', () => {
   })
 })
 
-describe('Kassenbuch und Kasse mit TSE', () => {
-  let fake: FakeTse
-  beforeAll(async () => { fake = await fakeFiskaly() }); afterAll(() => fake.stop())
-  it('führt Bargeld nie doppelt', async () => {
-    const app = newApp({ tseUrl: fake.url }), id = await mk(app); app.savePrefs({ modules: [...app.prefs().modules, 'cashbook', 'till'] }); cashStart(app, '10', today); expect(app.state().cashbook).toBe(true)
-    await tillSetup(app, fake.key, fake.secret); expect(app.state().cashbook).toBe(false); expect(await code(() => cashPay(app, { docId: id, amount: '1', date: today, receipt: '1' }))).toBe('cash_till'); expect(cashState(app)).toMatchObject({ on: false, started: true, balance: '10.00' })
+describe('Kassenbuch nach der früheren Kasse', () => {
+  it('nimmt Bargeld an, sobald es eingeschaltet ist, auch neben alten Kassenbelegen', async () => {
+    const app = newApp(), id = await mk(app); app.savePrefs({ modules: [...app.prefs().modules, 'cashbook'] }); oldReceipt(app, { kind: 'bank_in', amount: '50.00', cash: true }); expect(app.state().cashbook).toBe(true)
+    cashStart(app, '10', today); cashPay(app, { docId: id, amount: '1', date: today, receipt: '1' }); expect(cashState(app)).toMatchObject({ on: true, started: true, balance: '11.00' })
   })
 })

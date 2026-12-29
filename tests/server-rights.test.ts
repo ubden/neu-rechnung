@@ -13,7 +13,7 @@ let s: Awaited<ReturnType<typeof ready>>
 const who = {} as Record<Exclude<RoleId, 'owner'>, Client & { id: string; login: string }>
 beforeAll(async () => {
   s = await ready()
-  await s.owner.api('prefsSave', { modules: ['quotes', 'expenses', 'vat', 'bank', 'cashbook', 'time', 'measure', 'stock', 'labels', 'recurring', 'quick_sale', 'shops', 'till'] })
+  await s.owner.api('prefsSave', { modules: ['quotes', 'expenses', 'vat', 'bank', 'cashbook', 'time', 'measure', 'stock', 'labels', 'recurring', 'quick_sale', 'shops'] })
   who.books = await s.join('Bert Buch', { role: 'books' }); who.office = await s.join('Olga Office', { role: 'office' }); who.staff = await s.join('Mia Mit', { role: 'staff' })
   who.advisor = await s.join('Stefan Steuer', { role: 'advisor' }); who.auditor = await s.join('Paul Prüfer', { role: 'auditor', years: [year - 1], until: next })
 }, 120_000)
@@ -25,7 +25,7 @@ describe('Tabelle der Rechte', () => {
   })
   it('hat für jeden Aufruf mit eigener Sicht eine eigene Fassung und für die Prüfung nur lesende', () => {
     const own = calls.filter((c) => typeof NEEDS[c] === 'string' && NEEDS[c].includes('/') ); for (const c of own) expect(allowed(c, new Set(['time'])) === 'own' ? Object.hasOwn(OWN, c) : true, c).toBe(true)
-    expect(Object.keys(AUDIT).filter((c) => /Save$|Delete$|Add$|Void$|Assign|Import|Create|Finalize/.test(c) && !/^(artifact|dunning|entryFile|incoming|cash)Save$/.test(c))).toEqual([])
+    expect(Object.keys(AUDIT).filter((c) => /Save$|Delete$|Add$|Void$|Assign|Import|Create|Finalize/.test(c) && !/^(artifact|dunning|entryFile|incoming|cash|tillClosing)Save$/.test(c))).toEqual([])
   })
   it('gibt niemandem ein Recht ohne die, auf denen es aufbaut', () => {
     for (const [r, l] of Object.entries(ROLES)) expect(complete(l), r).toEqual(RIGHTS.filter((x) => (l as readonly Right[]).includes(x)))
@@ -57,7 +57,6 @@ describe('Was jemand über die Firma erfährt', () => {
     expect(st.accounts).toEqual([]); expect(st.prefs.modules.sort()).toEqual(['measure', 'time']); expect(st.dataDir).toBe(''); expect(st.vat).toEqual({ shown: false, due: null })
   })
   it('kennt die letzte Anmeldung auch, wenn jemand über den Link kam', () => { for (const c of Object.values(who)) expect(s.staff.byLogin(c.login)?.lastAt).toBeTruthy() })
-  it('hält die Kasse auf dem Server aus', async () => { expect((await s.owner.api<AppState>('state')).prefs.modules).not.toContain('till') })
   it('lässt jede Person Sprache und Aussehen selbst wählen', async () => {
     await who.staff.api('prefsSave', { uiLanguage: 'tr', theme: 'dark' }); expect((await who.staff.api<AppState>('state')).prefs).toMatchObject({ uiLanguage: 'tr', theme: 'dark' }); expect((await s.owner.api<AppState>('state')).prefs).toMatchObject({ uiLanguage: 'de', theme: 'system' })
     const back = await who.staff.api<AppState['prefs']>('prefsSave', { uiLanguage: 'tr' }); expect([...back.modules].sort()).toEqual(['measure', 'time']); expect(back.backupDir).toBeUndefined(); expect(back.uiLanguage).toBe('tr')
@@ -118,7 +117,7 @@ describe('Was am Inhalt hängt', () => {
   it('bucht Zahlungen zu gewöhnlichen Rechnungen nur mit dem Recht dazu', async () => {
     const id = await s.owner.api<number>('docSave', doc({ date: `${year}-02-11`, serviceDate: `${year}-02-11`, dueDate: undefined })); await s.owner.api('docFinalize', id); const l = (await s.owner.api<{ lines: { id: string }[] }>('saleLines', id)).lines[0].id
     expect(await code(who.office.api('salePaid', id))).toBe('no_right'); expect(await code(who.office.api('saleReturn', id, [{ line: l, qty: '1' }], { restock: false, refund: true }))).toBe('no_right'); expect(await code(who.books.api('salePaid', id))).toBe('ok')
-    const sale = await who.office.api<{ id: number }>('sell', { lines: [{ name: 'Kabel', qty: '1', gross: '11.90', taxCase: 'S19' }], pay: 'transfer' } as never); expect(await code(who.office.api('salePaid', sale.id))).toBe('ok')
+    const sale = await who.office.api<{ id: number }>('sell', { lines: [{ name: 'Kabel', qty: '1', gross: '11.90', taxCase: 'S19' }], pay: 'giro' } as never); expect(await code(who.office.api('salePaid', sale.id))).toBe('ok')
   })
   it('bucht beim Prüfen des Eingangs nur mit dem Recht auf Ausgaben', async () => {
     const id = await s.owner.api<number>('docSave', doc({ eformat: 'xrechnung-cii', date: `${year}-02-12`, serviceDate: `${year}-02-12`, dueDate: undefined, partner: { ...partner, email: 'a@example.org', leitwegId: undefined } })); await s.owner.api('docFinalize', id)

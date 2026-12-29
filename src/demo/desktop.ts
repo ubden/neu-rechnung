@@ -3,7 +3,7 @@ export const DESKTOP_ONLY: ReadonlySet<string> = new Set([
   'mailTestSmtp', 'mailTestImap', 'mailSend', 'mailFetch',
   'shopConnect', 'shopLinkFile', 'shopSync', 'shopDeliver', 'shopSend',
   'cloudConnect', 'cloudRun', 'cloudRescue', 'cloudRelink', 'cloudOpen', 'cloudFind', 'cloudRestore',
-  'cardFind', 'cardConnect', 'cardConnectSumUp', 'cardTest', 'tillSetup', 'tillFind', 'tillEpson', 'drawerOpen',
+  'cardFind', 'cardConnect', 'cardConnectSumUp', 'cardTest',
   'backupDir', 'showData', 'fintsOn', 'fintsConnect', 'fintsFetch', 'elsterOn',
 ])
 /** Läuft im Hintergrund von selbst. Dafür erscheint kein Hinweis. */

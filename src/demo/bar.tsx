@@ -8,7 +8,7 @@ import { LEGAL, say, topic, type DemoText } from './texts.ts'
 
 const LATEST = `${RELEASES}/latest`, download = () => { window.open(LATEST, '_blank', 'noopener') }
 /** Seiten, auf denen man sonst Zugangsdaten einträgt */
-const CAREFUL = /^#\/(shops|settings\/(mail|shops|devices|backup)|till)/
+const CAREFUL = /^#\/(shops|settings\/(mail|shops|devices|backup))/
 /** Seiten mit einem Feld für Dateien und das Beispiel dafür */
 const SAMPLES: [RegExp, string, DemoText][] = [[/^#\/bank(\/bank)?$/, 'Kontoauszug.xml', 'sample_bank'], [/^#\/(inbox|check)$/, 'E-Rechnung.xml', 'sample_invoice']]
 

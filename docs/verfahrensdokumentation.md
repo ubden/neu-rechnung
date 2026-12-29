@@ -75,7 +75,7 @@ Mit Neu-Rechnung schreibt, prüft, versendet und empfängt das Unternehmen Rechn
 
 ### Kassenbuch
 
-[Nur ausfüllen, wenn das Modul „Kassenbuch“ eingeschaltet ist. Es ist kein Ersatz für eine Kasse, siehe Abschnitt 13.]
+[Nur ausfüllen, wenn das Modul „Kassenbuch“ eingeschaltet ist. Es ist kein Ersatz für eine Kasse, siehe Abschnitt 11.]
 
 1. Das Unternehmen nimmt nur [gelegentlich] Bargeld an. [Person] schreibt dafür eine Quittung von Hand mit fortlaufender Nummer und bewahrt den Durchschlag in [Ablage] auf. Diese Quittung ist die ursprüngliche Aufzeichnung.
 2. [Person] überträgt jede Quittung und jeden Beleg über eine Barausgabe [täglich] in das Kassenbuch des Programms, mit der Nummer der Quittung. Das Programm druckt selbst keine Quittung.
@@ -89,7 +89,7 @@ Mit Neu-Rechnung schreibt, prüft, versendet und empfängt das Unternehmen Rechn
 
 ## 7. Übergabe an die Buchführung
 
-Der Buchungsstapel für DATEV wird [monatlich] erzeugt und an [Kanzlei] übergeben. Er enthält Ausgangsrechnungen, bei eingeschalteter Kasse zusätzlich das Kassenbuch als eigenen Stapel. Gutschriften nach § 14 Abs. 2 UStG, Eingangsrechnungen und Ausgaben übergibt das Unternehmen [Weg]. Die Belege selbst gehen [als Archiv-ZIP / über DATEV Unternehmen online / anders] an die Kanzlei.
+Der Buchungsstapel für DATEV wird [monatlich] erzeugt und an [Kanzlei] übergeben. Er enthält Ausgangsrechnungen, bei eingeschaltetem Kassenbuch zusätzlich dessen Einträge als eigenen Stapel. Gutschriften nach § 14 Abs. 2 UStG, Eingangsrechnungen und Ausgaben übergibt das Unternehmen [Weg]. Die Belege selbst gehen [als Archiv-ZIP / über DATEV Unternehmen online / anders] an die Kanzlei.
 
 ## 8. Unveränderbarkeit
 
@@ -110,15 +110,15 @@ Der Buchungsstapel für DATEV wird [monatlich] erzeugt und an [Kanzlei] übergeb
 
 ## 10. Zugriff der Finanzverwaltung
 
-Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die Originaldateien (XML und PDF), alle Listen als CSV (Belege mit Positionen, Zahlungen, Ausgaben, Kassenbuch, Kontoumsätze, Umsatzsteuer, Lager, Arbeitszeiten, Aufmaße, Kunden, Artikel, Einstellungen), den Verlauf der Änderungen, die Monatsabschlüsse, das Protokoll und alle Fassungen der Verfahrensdokumentation. Die index.xml beschreibt die Listen nach dem Beschreibungsstandard für die Datenträgerüberlassung. Die Datei LIESMICH.txt erklärt, wie sich die Kette der Prüfsummen nachrechnen lässt. Für eine Prüfung der Kasse gibt es einen eigenen Export (Abschnitt 13).
+Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die Originaldateien (XML und PDF), alle Listen als CSV (Belege mit Positionen, Zahlungen, Ausgaben, Kassenbuch, Kontoumsätze, Umsatzsteuer, Lager, Arbeitszeiten, Aufmaße, Kunden, Artikel, Einstellungen), den Verlauf der Änderungen, die Monatsabschlüsse, das Protokoll und alle Fassungen der Verfahrensdokumentation. Die index.xml beschreibt die Listen nach dem Beschreibungsstandard für die Datenträgerüberlassung. Die Datei LIESMICH.txt erklärt, wie sich die Kette der Prüfsummen nachrechnen lässt. Für Belege aus der früheren Kasse gibt es einen eigenen Export (Abschnitt 13).
 
 ## 11. Schnellverkauf und Lager
 
 [Nur ausfüllen, wenn die Module „Schnellverkauf“ und „Lager“ eingeschaltet sind.]
 
 1. [Person] verkauft über den Schnellverkauf gegen Karte, GiroCode oder auf Rechnung. Jeder Verkauf wird sofort als Rechnung festgeschrieben, mit fortlaufender Nummer nach Abschnitt 3. Bis 250 Euro genügt eine Kleinbetragsrechnung (§ 33 UStDV), darüber verlangt das Programm einen Kunden mit Anschrift.
-2. [Ohne das Modul „Kasse mit Bargeld“:] Am Tresen nimmt das Unternehmen kein Bargeld mit diesem Programm an. [Mit Kassenbuch: siehe Abschnitt 5.] [Falls es Barverkäufe gibt: Kasse, Hersteller und technische Sicherheitseinrichtung nennen.] [Mit dem Modul: siehe Abschnitt 13.]
-3. Das Kartengerät ist nicht verbunden. [Person] tippt den Betrag ein und bestätigt die Zahlung erst, wenn das Gerät sie genehmigt hat. Den Tagesabschluss des Geräts vergleicht [Person] [täglich] mit der Summe unter „Verkäufe heute“.
+2. Am Tresen nimmt das Unternehmen kein Bargeld mit diesem Programm an. [Mit Kassenbuch: siehe Abschnitt 5.] [Falls es Barverkäufe gibt: Kasse, Hersteller und technische Sicherheitseinrichtung nennen.]
+3. [Ohne verbundenes Kartengerät:] [Person] tippt den Betrag ein und bestätigt die Zahlung erst, wenn das Gerät sie genehmigt hat. Den Tagesabschluss des Geräts vergleicht [Person] [täglich] mit der Summe unter „Verkäufe heute“. [Mit verbundenem Kartengerät, stattdessen: Das Kartengerät (Anbieter, Terminal-ID) ist mit dem Programm verbunden. Der Beleg entsteht erst, wenn das Gerät die Zahlung bestätigt. Bleibt der Ausgang nach einem Verbindungsabbruch offen, prüft [Person] Anzeige oder Kartenbeleg und entscheidet im Programm, das Protokoll hält das fest. Die Kartenumsätze werden [täglich] mit dem Tagesabschluss des Geräts abgeglichen.]
 4. Bei GiroCode bestätigt [Person] die Zahlung erst nach dem Blick auf das Konto. Zahlt der Kunde nicht, entsteht eine Stornorechnung.
 5. Eine Rückgabe erzeugt eine Erstattung (kaufmännische Gutschrift) mit Bezug auf den Verkauf. Kein Artikel lässt sich öfter zurücknehmen, als er verkauft wurde.
 6. Festgeschriebene Verkäufe, Rechnungen und Lieferscheine buchen den Bestand ab, jeden Artikel nur einmal. Lagerbuchungen lassen sich nicht ändern oder löschen, nur durch eine Gegenbuchung aufheben.
@@ -134,22 +134,15 @@ Für eine Prüfung stellt das Unternehmen das Archiv-ZIP bereit. Es enthält die
 4. Aufmaße nimmt [Person] [allein / gemeinsam mit dem Auftraggeber] auf. Das Programm berechnet Mengen aus den eingegebenen Maßen und druckt jeden Rechenweg auf das Aufmaßblatt. Ob kleine Öffnungen abgezogen werden, richtet sich nach [Vertrag, VOB/C].
 5. Stundennachweis und Aufmaßblatt werden beim Festschreiben als PDF mit der Rechnung gespeichert und sind danach unveränderbar. In eine XRechnung werden sie zusätzlich eingebettet. Das Aufmaß selbst bleibt änderbar, zum Beispiel für den nächsten Abschlag.
 
-## 13. Kasse mit Bargeld
+## 13. Frühere Kasse mit Bargeld
 
-[Nur ausfüllen, wenn das Modul „Kasse mit Bargeld“ eingeschaltet ist.]
+[Nur ausfüllen, wenn mit Version 0.8.0 oder älter bar kassiert wurde. Neuere Versionen haben keine Kasse.]
 
-1. Die Kasse mit der Seriennummer [Kasse → Finanzamt] steht in [Betriebsstätte]. Sie ist seit [Datum] in Betrieb und mit einer TSE verbunden [Cloud-TSE von fiskaly / TSE von Epson als USB-Stick / TSE von Epson im Bondrucker, Seriennummer und Zertifizierungs-ID, Kasse → Finanzamt]. [Der Vertrag liegt in Ablage.] [Bei der TSE von Epson: Das PIN-Blatt mit PUK und Admin-PIN liegt in Ablage, Zugriff haben Personen. Das Zertifikat gilt bis Datum.]
-2. [Person] hat die Kasse am [Datum] über Mein ELSTER beim Finanzamt gemeldet (§ 146a Abs. 4 AO, innerhalb eines Monats). Die Außerbetriebnahme wird ebenso gemeldet.
-3. Kassieren dürfen [Personen]. Mit dem ersten Artikel im Warenkorb beginnt der Vorgang bei der TSE, mit der Zahlung endet er. Auch abgebrochene Vorgänge werden aufgezeichnet. Bar- und Kartenzahlungen, Rückgaben, Stornos, Barausgaben, Einlagen und Entnahmen bekommen jeweils einen fortlaufenden Kassenbeleg.
-4. Jeder Kunde bekommt einen Beleg, auf Papier oder [mit seiner Zustimmung] elektronisch (§ 146a Abs. 2 AO).
-5. Kassenbelege lassen sich nicht ändern oder löschen. Zurückgenommen wird mit einem Gegenbeleg, der auf den ersten verweist.
-6. [Person] zählt das Bargeld [täglich] und schließt den Tag ab. Eine Differenz bucht das Programm als eigenen Beleg. [Zählprotokolle liegen in Ablage.] Einen vergessenen Tag schließt das Programm vor dem nächsten Vorgang ab, dann ohne Zählung.
-7. Fällt die TSE aus, wird weiter kassiert. Das Programm hält Beginn, Ende und Grund fest, die Belege tragen einen Hinweis. [Person] behebt die Ursache unverzüglich.
-8. Zum Prüfen stellt das Unternehmen den Export nach DSFinV-K (Version 2.4) mit den Daten der TSE bereit (Kasse → Finanzamt). [Person] erzeugt ihn zusätzlich [monatlich] und legt ihn in [Ablage] ab, weil die TSE ihre Daten beim Anbieter oder im Gerät hält. [Bei der TSE von Epson: Vor einem Austausch wird der Export mit den TSE-Daten erzeugt, die alte TSE wird aufbewahrt.]
-9. Eine Kasse mit Testzugang dient nur zum Üben. Ihre Belege tragen den Aufdruck „Testbeleg“ und gehören nicht in die Buchführung.
-10. Bücher und Aufzeichnungen werden zehn Jahre aufbewahrt, Buchungsbelege acht Jahre (§ 147 Abs. 3 AO).
-11. [Mit Kartengerät: Das Kartengerät (Anbieter, Terminal-ID) ist mit dem Programm verbunden. Der Beleg entsteht erst, wenn das Gerät die Zahlung bestätigt. Bleibt der Ausgang nach einem Verbindungsabbruch offen, prüft Person Anzeige oder Kartenbeleg und entscheidet im Programm, das Protokoll hält das fest. Die Kartenumsätze werden täglich mit dem Kassenschnitt des Geräts abgeglichen.]
-12. [Mit Kassenlade: Sie öffnet sich bei Bargeldvorgängen. Jedes Öffnen von Hand steht im Protokoll.]
+1. Bis zum [Datum] zeichnete das Programm Barverkäufe mit einer TSE auf [Cloud-TSE von fiskaly / TSE von Epson, Seriennummer und Zertifizierungs-ID]. Die Kasse mit der Seriennummer [DATEV und Archiv → Frühere Kasse] stand in [Betriebsstätte]. Seitdem erfasst das Programm keine Verkäufe gegen Bargeld mehr.
+2. [Person] hat die Außerbetriebnahme am [Datum] über Mein ELSTER beim Finanzamt gemeldet (§ 146a Abs. 4 AO, innerhalb eines Monats).
+3. Kassenbelege und Tagesabschlüsse bleiben im Programm gespeichert und lassen sich nicht ändern oder löschen. Belege, die beim Umstieg noch offen waren, hat das Programm mit einem letzten Tagesabschluss ohne Zählung abgeschlossen.
+4. Zum Prüfen stellt das Unternehmen den Export nach DSFinV-K (Version 2.4) bereit (DATEV und Archiv → Frühere Kasse). Die Daten der TSE hat [Person] am [Datum] gesichert. Sie liegen in [Ablage]. [Bei der TSE von Epson: Das Gerät und das PIN-Blatt werden mit aufbewahrt.]
+5. Bücher und Aufzeichnungen werden zehn Jahre aufbewahrt, Buchungsbelege acht Jahre (§ 147 Abs. 3 AO).
 
 ## 14. Onlineshops
 

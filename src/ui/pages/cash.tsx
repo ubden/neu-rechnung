@@ -10,16 +10,14 @@ import { useMay } from '../may.ts'
 import { isPhotoName, photo, type FileIn } from '../files.ts'
 import { useT, type Key } from '../i18n/index.ts'
 import type { Go } from '../app.tsx'
-import { ONLINE } from '../net.ts'
 
 const ICONS = { bank_out: Landmark, bank_in: PiggyBank, expense: Receipt, income: ArrowDownToLine, private_out: ArrowUpFromLine, private_in: ArrowDownToLine } as const
-/** Warum Bargeld einen eigenen Platz braucht, und die zwei Wege dorthin */
-export function CashChoice({ state, onBook, onTill }: { state: AppState; onBook?: () => void; onTill: () => void }) {
+/** Warum Bargeld einen eigenen Platz braucht, und das Kassenbuch dafür */
+export function CashChoice({ state }: { state: AppState }) {
   const { t } = useT(), may = useMay(), { busy, run } = useBusy(), on = state.prefs.modules
   if (!may('prefsSave')) return <p>{t('cb_ask_owner')}</p>
   return <div className="cash-choice"><p>{t('cb_rule')}</p>
-    <button type="button" className="choice" disabled={busy} onClick={() => void run(async () => { await api.prefsSave({ modules: toggled(on, 'cashbook', true) }); onBook?.() })}><b>{t('cb_way_book')}</b><small>{t('cb_way_book_h')}</small></button>
-    {!ONLINE && <button type="button" className="choice" disabled={busy} onClick={() => void run(async () => { await api.prefsSave({ modules: toggled(on, 'till', true) }); onTill() })}><b>{t('cb_way_till')}</b><small>{t('cb_way_till_h')}</small></button>}
+    <button type="button" className="choice" disabled={busy} onClick={() => void run(async () => { await api.prefsSave({ modules: toggled(on, 'cashbook', true) }) })}><b>{t('cb_way_book')}</b><small>{t('cb_way_book_h')}</small></button>
   </div>
 }
 /** Kassenbuch zu einer offenen Kasse */
@@ -30,7 +28,7 @@ export function CashView({ state, go }: { state: AppState; go: Go }) {
   const kinds: MoveKind[] = ['expense', 'income', 'bank_out', 'bank_in', ...(s.personal ? ['private_out' as const, 'private_in' as const] : [])], sum = (up: boolean) => m2(s.rows.filter((r) => r.kind !== 'opening' && dec(r.amount).gt(0) === up).reduce((a, r) => a.plus(r.amount), dec(0)).abs())
   const label = (m: string) => new Intl.DateTimeFormat(state.prefs.uiLanguage, { month: 'long', year: 'numeric' }).format(new Date(`${m}-15T12:00:00`))
   return <>
-    {!s.on && <div className="note"><span>{t(state.till === 'ready' ? 'cb_closed_till' : 'cb_closed')}</span></div>}
+    {!s.on && <div className="note"><span>{t('cb_closed')}</span></div>}
     <div className="toolbar">{s.on && <><Menu kind="primary" icon={Wallet} label={t('cb_book')} items={kinds.map((k) => ({ label: t(`tm_${k}`), icon: ICONS[k], call: 'cashMove' as const, onClick: () => setMove(k) }))} /><Button call="cashCount" icon={Calculator} onClick={() => setCount(true)}>{t('cb_count')}</Button></>}
       <Select className="auto" aria-label={t('cb_month')} value={s.month} onChange={setMonth} options={[...new Set([s.month, ...s.months])].map((m) => ({ value: m, label: label(m) }))} /><Button kind="ghost" icon={FileDown} onClick={() => void run(async () => { const p = await api.cashSave(s.month); if (p) toast.ok(t('file_saved', { p })) })}>{t('act_pdf')}</Button><span className="muted cash-sum">{t('cb_sums', { i: fmtEur(sum(true)), o: fmtEur(sum(false)) })}</span></div>
     <div className="table-wrap"><table className="table"><thead><tr><th>{t('ti_nr')}</th><th>{t('date')}</th><th>{t('ti_doc')}</th><th>{t('ti_what')}</th><th className="num">{t('amount')}</th><th className="num">{t('cb_balance')}</th><th /></tr></thead><tbody>

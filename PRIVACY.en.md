@@ -2,7 +2,7 @@
 
 [Deutsch](PRIVACY.md) · **English** · [Türkçe](PRIVACY.tr.md)
 
-As of 28 December 2026, valid for Neu-Rechnung from version 0.3.0. If the versions differ, the German one applies.
+As of 29 December 2026, valid for Neu-Rechnung from version 0.3.0. If the versions differ, the German one applies.
 
 ## In short
 
@@ -28,7 +28,7 @@ If you connect a service, such as cloud storage, its terms and privacy notice ap
 | Bank transactions you import or fetch: date, amount, name, IBAN, purpose | Matching payments to invoices |
 | Online shop orders: name, address, e-mail, phone, items, payment method | Writing the invoices |
 | Working times: person, date, activity, duration | Billing customers |
-| Cash register: receipts, amounts, TSE signatures | Records of cash sales required by law |
+| Cash register, only up to version 0.8.0: receipts, amounts, TSE signatures. Newer versions keep them and write no new ones. | Recording and keeping cash sales as required by law |
 | Card payments: amount, card type, transaction number, and the card number shortened as the terminal reports it | Matching the payment to the invoice |
 | Sent e-mails: recipients, subject, time, names of the attachments | Proof of what was sent and when |
 | Log of changes, from version 0.5.0 with the state of company, customers, products, templates and settings before and after each change. Passwords are never in it. | Making changes traceable and tampering with the books detectable |
@@ -52,7 +52,7 @@ Which of this data exists depends on the modules you use.
 - The operating system encrypts passwords and keys. They work on this computer only.
 - **The database itself is not encrypted.** Anyone who can open your user account can read it. Switch on disk encryption, for example BitLocker, FileVault or LUKS.
 - Connections to the internet are always encrypted, and the certificate of the other side is checked.
-- Card terminals and Epson TSEs in your own network talk to the app without encryption. The app never asks for full card numbers or card PINs.
+- Card terminals in your own network, and Epson TSEs up to version 0.8.0, talk to the app without encryption. The app never asks for full card numbers or card PINs.
 - Technical error messages are kept in the file `fehler.log` in the same folder. It is not sent anywhere.
 - The file `stand.json` next to it only contains the number, checksum and time of the last log entry. The app uses it to notice if an older database was put in place.
 
@@ -74,7 +74,7 @@ Only if you set it up or trigger it:
 | **Fetching invoices from your mailbox** | The app signs in with your credentials and only reads. It downloads e-mails with a PDF or XML attachment and keeps the invoice, the sender and the message ID. | Settings → E-mail |
 | **Cloud backup**, once a day | Your data, encrypted with AES-256 on your computer beforehand. The provider only sees size and time. Only you have the key. | Settings → Backup |
 | **Backup to a folder**, once a day | An **unencrypted** copy in the folder you choose. If that folder is on a network or synchronised, the copy goes there too. | Settings → Backup |
-| **fiskaly cloud TSE** | Identifier of the register, amounts per VAT rate, cash or non-cash, start and end of the transaction. No items and no customer names. | Settings → Devices |
+| **fiskaly cloud TSE**, only up to version 0.8.0 | Identifier of the register, amounts per VAT rate, cash or non-cash, start and end of the transaction. No items and no customer names. | Settings → Devices |
 | **SumUp card terminal** | Amount and a random identifier. The terminal reads the card and talks to SumUp itself. | Settings → Devices |
 | **Shopify, Gambio, xt:Commerce, modified, osCommerce** | The app fetches orders about every 15 minutes while it is open. It changes nothing in the shop. For xt:Commerce, modified and osCommerce this uses a file on your web space, which you delete there after disconnecting. | Settings → Online shops |
 | **Amazon** | The app fetches orders and refunds. It uploads your invoice as a PDF with order and invoice number, as long as this is switched on. | Settings → Online shops |

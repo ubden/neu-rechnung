@@ -96,7 +96,7 @@ saveMeasure(app, measure, { ...getMeasure(app, measure).data, date: ago(2), room
   { id: 'r2', name: 'Flur', l: '3,1+1,2', b: '1,30', h: '2,50', openings: [] }] })
 
 // ---- Kassenbuch und Umsatzsteuer ----
-app.savePrefs({ modules: MODULES.filter((m) => m !== 'till') })
+app.savePrefs({ modules: [...MODULES] })
 const cafeBill = docs.filter((d) => d.partner.startsWith('Hansen') && d.payStatus === 'overdue').at(-1)!
 cashStart(app, '150.00', ago(20)); cashMove(app, { kind: 'expense', date: ago(16), amount: '18.90', text: 'Baumarkt Süd, Dübel und Schrauben', receipt: 'B-3391', category: 'goods', rate: '19' }); cashPay(app, { docId: cafeBill.id, amount: '200.00', date: ago(8), receipt: 'Q-0014' })
 cashMove(app, { kind: 'expense', date: ago(5), amount: '9.50', text: 'Deutsche Post, Porto', receipt: '4471', category: 'office', rate: '0' }); cashMove(app, { kind: 'bank_out', date: ago(2), amount: '150.00' })

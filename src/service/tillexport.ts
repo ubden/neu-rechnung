@@ -1,20 +1,20 @@
-/** Ausgaben der Kasse: Tagesabschluss als PDF, Belege ohne Rechnung, DSFinV-K, Buchungen für DATEV und die Angaben für das Finanzamt. */
+/** Ausgaben zur Kasse früherer Versionen: Tagesabschluss als PDF, DSFinV-K, Buchungen für DATEV und die Angaben für das Finanzamt. */
 import type { Company } from '../core/types.ts'
-import { dec, localToday, m2 } from '../core/calc.ts'
+import { dec, m2 } from '../core/calc.ts'
 import { AppError } from '../core/errors.ts'
 import { fmtDate } from '../core/format.ts'
 import { clock, DSFINVK, VAT_KEYS, type BonKind, type GvType } from '../core/till.ts'
 import type { Booking } from '../export/datev.ts'
 import { dsfinvk, type ExportClosing } from '../export/dsfinvk.ts'
-import { eur, roll, rollCard, rollPays, rollTill } from '../pdf/roll.ts'
+import { eur } from '../pdf/roll.ts'
 import { GREY, L, R, sheet, type Col } from '../pdf/sheet.ts'
 import type { App } from './app.ts'
 import { TILL_ACCOUNTS, type AccountKey } from './defaults.ts'
-import { closing, closings, outages, receipt, receipts, slipMark, tillPins, tseExport, tseRows, type Closing } from './till.ts'
-import type { TillNotice } from './types.ts'
+import { closing, closings, outages, receipts, tillEnd, tseRows, type Closing } from './till.ts'
+import type { TillNotice, TillOld } from './types.ts'
 import { zip } from './zip.ts'
 
-export const KIND_DE: Record<BonKind, string> = { sale: 'Verkauf', cancel: 'Storno', return: 'Rückgabe', settle: 'Zahlung zu einer Rechnung', opening: 'Anfangsbestand', count: 'Kassendifferenz', bank_out: 'Zur Bank', bank_in: 'Einlage von der Bank', private_out: 'Privatentnahme', private_in: 'Privateinlage', expense: 'Barausgabe', income: 'Bareinnahme', undo: 'Gegenbeleg', abort: 'Abbruch' }
+const KIND_DE: Record<BonKind, string> = { sale: 'Verkauf', cancel: 'Storno', return: 'Rückgabe', settle: 'Zahlung zu einer Rechnung', opening: 'Anfangsbestand', count: 'Kassendifferenz', bank_out: 'Zur Bank', bank_in: 'Einlage von der Bank', private_out: 'Privatentnahme', private_in: 'Privateinlage', expense: 'Barausgabe', income: 'Bareinnahme', undo: 'Gegenbeleg', abort: 'Abbruch' }
 const GV_DE: Record<GvType, string> = { Umsatz: 'Umsatz', Pfand: 'Pfand', PfandRueckzahlung: 'Pfandrückzahlung', Forderungsentstehung: 'Verkauf auf Rechnung', Forderungsaufloesung: 'Rechnungen bar bezahlt', Anfangsbestand: 'Anfangsbestand', Privatentnahme: 'Privatentnahme', Privateinlage: 'Privateinlage', Geldtransit: 'Geldtransit (Bank)', Einzahlung: 'Bareinnahmen', Auszahlung: 'Barausgaben', DifferenzSollIst: 'Kassendifferenz' }
 
 /** Tagesabschluss (Z-Bon) mit allen Summen und jedem einzelnen Kassenbeleg */
@@ -48,62 +48,34 @@ export async function closingPdf(app: App, nr: number): Promise<{ name: string; 
   return { name: `Tagesabschluss_${String(nr).padStart(4, '0')}_${z.day}.pdf`, bytes }
 }
 
-/** Beleg über eine Barzahlung oder Geldbewegung ohne eigene Rechnung */
-export async function slipPdf(app: App, nr: number): Promise<{ name: string; bytes: Uint8Array }> {
-  const r = receipt(app, nr), m = slipMark(app, r), c = app.company(), b = r.bon, title = `${KIND_DE[b.kind]}${b.storno && r.ref ? ` zu Kassenbeleg ${r.ref}` : ''}`
-  const bytes = await roll({ paper: app.prefs().receiptPaper, title: `Kassenbeleg ${nr}`, author: c.name, fontsDir: app.opt.fontsDir }, (x) => {
-    x.head(c); x.rule(5); x.line(title, { f: 'B', size: x.fs + 1 }); x.y += 1; x.line(clock(b.end)); x.rule()
-    for (const l of b.lines) x.pair(l.text, eur(m2(l.vat.reduce((s, v) => s.plus(v.gross), dec(0)))), { f: 'S' })
-    for (const v of b.vat) if (dec(v.tax).abs().gt(0)) x.pair(`enthaltene USt. ${VAT_KEYS[v.key].rate} % auf ${eur(v.net)}`, eur(v.tax), { size: x.fs - 0.5 })
-    x.rule(); rollPays(x, m); if (b.card) rollCard(x, b.card); rollTill(x, m)
-  })
-  return { name: `Kassenbeleg_${nr}.pdf`, bytes }
-}
-
-/** PUK und PINs einer TSE auf Papier. Danach löscht das Programm sie. */
-export async function pinPdf(app: App): Promise<{ name: string; bytes: Uint8Array }> {
-  const p = await tillPins(app), c = app.company()
-  if (!p) throw new AppError('not_found')
-  const cols: Col[] = [{ t: '', x: L, w: 190 }, { t: '', x: L + 200, w: 300 }]
-  const bytes = await sheet({ title: 'PIN-Blatt zur TSE', author: c.name, footer: `${c.name}, PIN-Blatt zur TSE, Kasse ${p.register}`, fontsDir: app.opt.fontsDir }, (s) => {
-    s.y += s.text('PIN-Blatt zur TSE', L, { f: 'B', size: 17 }) + 4
-    s.y += s.text('Bitte sicher aufbewahren, am besten bei den Geschäftsunterlagen und nicht neben der Kasse. Neu-Rechnung speichert PUK und Admin-PIN danach nicht mehr.', L, { size: 10, color: GREY, width: 440 }) + 16
-    for (const [k, v] of [['Admin-PIN', p.admin], ['PUK', p.puk ?? ''], ['TimeAdmin-PIN', p.pin]].filter(([, v]) => v)) { s.rule(); s.y += 8; s.y += Math.max(s.text(k, L, { size: 11 }), s.text(v, L + 200, { f: 'B', size: 16 })) + 8 }
-    s.rule(); s.y += 18
-    for (const [k, v] of [['Kasse', p.register], ['Seriennummer der TSE', p.serial], ['BSI-Zertifizierung', p.certId], ['Ausgestellt am', fmtDate(localToday())]]) if (v) s.y += s.row(cols, [k, v]) + 5
-    s.y += 14; s.y += s.text('Wozu Sie das Blatt brauchen', L, { f: 'B', size: 11.5 }) + 5
-    for (const t of ['Admin-PIN: für den Export der TSE-Daten bei einer Prüfung oder Kassennachschau und wenn die TSE an einen anderen Computer oder Drucker umzieht.', 'PUK: wenn die Admin-PIN dreimal falsch eingegeben wurde. Auch der PUK hat nur drei Versuche, danach ist die TSE nicht mehr zu retten.', 'TimeAdmin-PIN: wenn Sie Neu-Rechnung auf einem anderen Computer mit dieser TSE weiterführen.']) s.y += s.text(t, L, { size: 9.5, width: 470 }) + 5
-  })
-  return { name: 'PIN-Blatt_TSE.pdf', bytes }
-}
-
 // ---- Finanzamt ----
 const forExport = (app: App, z: Closing): ExportClosing => ({ nr: z.nr, created: z.created, day: z.day, first: z.first, last: z.last, register: z.data.register, sw: z.data.sw, company: z.data.company, tses: z.data.tses, sums: z.data.sums, receipts: receipts(app, z.first, z.last) })
 export function dsfinvkFiles(app: App, from: string, to: string): { files: { name: string; data: string }[]; count: number } {
   const list = closings(app, from, to).reverse()
   return { count: list.length, files: list.length ? dsfinvk(list.map((z) => forExport(app, z)), (bon) => { const r = app.db.get<{ id: number }>('SELECT id FROM till_closings WHERE ? BETWEEN first_id AND last_id', bon); if (!r) return undefined; const z = closing(app, r.id); return { nr: z.nr, created: z.created, register: z.data.register } }) : [] }
 }
-/** Kassendaten für die Kassennachschau oder Betriebsprüfung: DSFinV-K, dazu auf Wunsch die Daten aus der TSE (TAR). */
-export async function tillExport(app: App, from: string, to: string, withTse: boolean, pin?: string): Promise<{ zip: Uint8Array; name: string; count: number; tse: boolean }> {
+/** Kassendaten für die Betriebsprüfung: DSFinV-K und die Tagesabschlüsse. Die Daten der TSE selbst liegen beim Anbieter oder im Gerät. */
+export async function tillExport(app: App, from: string, to: string): Promise<{ zip: Uint8Array; name: string; count: number }> {
   if (from > to) throw new AppError('period_order')
   const { files, count } = dsfinvkFiles(app, from, to)
   if (!count) throw new AppError('till_no_closing')
-  let tse = false, tar: Uint8Array | undefined
-  // Ohne Verbindung zur TSE soll der übrige Export nicht scheitern. Eine falsche PIN lässt sich dagegen gleich verbessern.
-  if (withTse) try { tar = await tseExport(app, pin); tse = true } catch (e) { if (!(e instanceof AppError) || ['tse_pin', 'tse_pin_left', 'tse_blocked', 'tse_need_pin'].includes(e.code)) throw e }
   const all: { name: string; data: Uint8Array | string }[] = files.map((f) => ({ name: `DSFinV-K/${f.name}`, data: f.data }))
   for (const z of closings(app, from, to)) { const p = await closingPdf(app, z.nr); all.push({ name: `Tagesabschluesse/${p.name}`, data: p.bytes }) }
-  if (tar) all.push({ name: `TSE/tse-export-${localToday()}.tar`, data: tar })
-  app.db.audit('export', 'till', null, { from, to, count, format: `DSFinV-K ${DSFINVK}`, tse })
-  return { zip: zip(all), name: `Kasse_${from}_${to}.zip`, count, tse }
+  app.db.audit('export', 'till', null, { from, to, count, format: `DSFinV-K ${DSFINVK}` })
+  return { zip: zip(all), name: `Kasse_${from}_${to}.zip`, count }
 }
-/** Angaben für die Mitteilung nach § 146a Abs. 4 AO über Mein ELSTER */
+/** Angaben für die Mitteilung nach § 146a Abs. 4 AO über Mein ELSTER. Auch das Ende einer Kasse wird gemeldet, es zählt der Tag der Stilllegung oder der letzte Beleg. */
 export function tillNotice(app: App): TillNotice[] {
-  const c: Company = app.company()
-  return tseRows(app).map((t) => ({
-    register: t.register, test: t.info.test, since: t.since.slice(0, 10), until: t.retired?.slice(0, 10) ?? null,
-    rows: [['tn_tax', c.taxNumber ?? ''], ['tn_place', `${c.name}, ${c.street}, ${c.zip} ${c.city}`], ['tn_kind', 'Computergestütztes Kassensystem'], ['tn_register', t.register], ['tn_start', fmtDate(t.since.slice(0, 10))], ['tn_tse', t.info.serial], ['tn_cert', t.info.certId], ['tn_tsekind', t.info.form === 'usb' ? 'USB-Stick' : t.info.form === 'sd' ? 'microSD-Karte' : 'Cloud-TSE'], ...(t.retired ? [['tn_end', fmtDate(t.retired.slice(0, 10))]] : [])].filter(([, v]) => v) as TillNotice['rows'],
+  const c: Company = app.company(), last = tillEnd(app)
+  return tseRows(app).map((t) => ({ ...t, end: t.retired?.slice(0, 10) ?? last })).map((t) => ({
+    register: t.register, test: t.info.test, since: t.since.slice(0, 10), until: t.end,
+    rows: [['tn_tax', c.taxNumber ?? ''], ['tn_place', `${c.name}, ${c.street}, ${c.zip} ${c.city}`], ['tn_kind', 'Computergestütztes Kassensystem'], ['tn_register', t.register], ['tn_start', fmtDate(t.since.slice(0, 10))], ['tn_tse', t.info.serial], ['tn_cert', t.info.certId], ['tn_tsekind', t.info.form === 'usb' ? 'USB-Stick' : t.info.form === 'sd' ? 'microSD-Karte' : 'Cloud-TSE'], ...(t.end ? [['tn_end', fmtDate(t.end)]] : [])].filter(([, v]) => v) as TillNotice['rows'],
   })).reverse()
+}
+/** Alles, was die Oberfläche zur früheren Kasse zeigt. Wer nie eine hatte, bekommt nichts. */
+export function tillOld(app: App): TillOld | null {
+  const notices = app.setting('company') ? tillNotice(app) : []
+  return notices.length ? { notices, closings: closings(app).map(({ data: _d, created: _c, ...x }) => x) } : null
 }
 
 // ---- DATEV ----

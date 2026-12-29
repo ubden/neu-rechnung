@@ -1,26 +1,18 @@
 import { useState } from 'react'
-import { Banknote, CreditCard, ExternalLink, PlugZap, Search, ShieldCheck, Smartphone, Unplug } from 'lucide-react'
-import type { AppState, CardFound, Prefs } from '../../service/types.ts'
+import { CreditCard, ExternalLink, PlugZap, Search, Smartphone, Unplug } from 'lucide-react'
+import type { AppState, CardFound } from '../../service/types.ts'
 import { api } from '../api.ts'
-import { Button, Field, fmtDate, Num, Segmented, Select, Switch, Text, useBusy, useLoad, useToast } from '../ui.tsx'
+import { Button, Field, Num, Segmented, Select, Switch, Text, useBusy, useLoad, useToast } from '../ui.tsx'
 import { useT } from '../i18n/index.ts'
-import type { Go } from '../app.tsx'
 
 const SUMUP_KEYS = 'https://me.sumup.com/settings/api-keys'
-/** Alles, was an der Kasse steht. Ein Gerät wird einmal verbunden, danach taucht es nur noch dort auf, wo es gebraucht wird. */
-export function DevicesTab({ state, go }: { state: AppState; go: Go }) {
-  const { t } = useT(), { data: printers } = useLoad(() => api.printers()), till = state.prefs.modules.includes('till')
+/** Alles, was am Tresen steht. Ein Gerät wird einmal verbunden, danach taucht es nur noch dort auf, wo es gebraucht wird. */
+export function DevicesTab({ state }: { state: AppState }) {
+  const { data: printers } = useLoad(() => api.printers())
   return <div>
     <CardSection state={state} />
-    <DrawerSection state={state} printers={printers ?? []} />
-    <section className="set"><header><h2>{t('dv_tse')}</h2><p>{t('dv_tse_h')}</p></header><div>{till ? <TseRow state={state} go={go} /> : <div className="actions"><span className="muted">{t('dv_need_till')}</span><Button small onClick={() => go({ page: 'settings', tab: 'modules' })}>{t('dv_modules')}</Button></div>}</div></section>
     <PrinterSection state={state} printers={printers ?? []} />
   </div>
-}
-function TseRow({ state, go }: { state: AppState; go: Go }) {
-  const { t } = useT(), { data: s } = useLoad(() => api.tillState())
-  if (state.till !== 'ready') return <div><Button icon={PlugZap} onClick={() => go({ page: 'till' })}>{t('dv_tse_go')}</Button></div>
-  return s && <><div className="device"><ShieldCheck size={20} aria-hidden /><div><b>{t(s.tse?.device ? 'dv_tse_device' : 'dv_tse_cloud')}</b><small className="muted">{t(s.outage ? 'ti_tse_down' : 'ti_tse_ok')}{s.tse?.until && `. ${t('ti_until', { d: fmtDate(s.tse.until) })}`}</small></div></div><div><Button onClick={() => go({ page: 'till', tab: 'finanzamt' })}>{t('dv_tse_manage')}</Button></div></>
 }
 
 function CardSection({ state }: { state: AppState }) {
@@ -32,7 +24,7 @@ function CardSection({ state }: { state: AppState }) {
     {state.card && d ? <>
       <div className="device"><CreditCard size={20} aria-hidden /><div><b>{d.provider === 'sumup' ? d.name : t('dv_card_zvt')}</b><small className="muted">{d.provider === 'zvt' ? [d.tid && t('dv_tid', { n: d.tid }), d.host].filter(Boolean).join(', ') : t('dv_net')}</small></div></div>
       <div className="actions"><Button icon={PlugZap} busy={busy} onClick={() => void run(async () => { const r = await api.cardTest(); if (r.need === 'ok') toast.ok(t('dv_card_ok')); else toast.fail(t(r.need === 'offline' ? 'e_card_offline' : 'cf_attention')) })}>{t('dv_test')}</Button><Button kind="ghost" icon={Unplug} disabled={busy} onClick={() => void run(() => api.cardOff())}>{t('dv_off')}</Button></div>
-      {d.provider === 'zvt' && <><Switch checked={d.slips} onChange={(slips) => void run(() => api.cardSet({ slips }))} label={t('dv_slips')} hint={t('dv_slips_h')} />{state.prefs.modules.includes('till') && <Switch checked={d.close} onChange={(close) => void run(() => api.cardSet({ close }))} label={t('dv_close')} hint={t('dv_close_h')} />}</>}
+      {d.provider === 'zvt' && <><Switch checked={d.slips} onChange={(slips) => void run(() => api.cardSet({ slips }))} label={t('dv_slips')} hint={t('dv_slips_h')} /></>}
     </> : how === 'sumup' ? <SumUpForm onClose={() => setHow(null)} />
       : <>
         <div className="actions"><Button kind="primary" icon={Search} busy={busy} onClick={() => void find()}>{t('dv_find')}</Button><Button icon={Smartphone} disabled={busy} onClick={() => setHow('sumup')}>{t('dv_sumup')}</Button>{busy && <span className="muted" role="status">{t('dv_finding')}</span>}</div>
@@ -56,19 +48,10 @@ function SumUpForm({ onClose }: { onClose: () => void }) {
 }
 
 type Printers = { name: string; label: string; isDefault: boolean }[]
-function DrawerSection({ state, printers }: { state: AppState; printers: Printers }) {
-  const { t } = useT(), toast = useToast(), { busy, run } = useBusy(), { drawer, printers: use, modules } = state.prefs, save = (x: Partial<Prefs['drawer']>) => void run(() => api.prefsSave({ drawer: { ...drawer, ...x } })), name = drawer.printer || use.receipts || ''
-  return <section className="set"><header><h2>{t('dv_drawer')}</h2><p>{t('dv_drawer_h')}</p></header><div>
-    {!modules.includes('till') ? <p className="muted">{t('dv_drawer_till')}</p> : <>
-      <Switch checked={drawer.on} onChange={(on) => save({ on })} label={t('dv_drawer_on')} hint={t('dv_drawer_on_h')} />
-      {drawer.on && <div className="grid" style={{ gridTemplateColumns: 'minmax(0,1fr) auto', alignItems: 'end' }}><Field label={t('dv_drawer_at')}>{(id) => <Select id={id} value={name} onChange={(printer) => save({ printer: printer || undefined })} options={[{ value: '', label: t('dv_choose') }, ...options(printers, name)]} />}</Field><Button icon={Banknote} busy={busy} disabled={!name} onClick={() => void run(async () => { await api.drawerOpen(); toast.ok(t('dv_opened')) })}>{t('dv_open')}</Button></div>}
-    </>}
-  </div></section>
-}
 /** Ein Drucker, der gerade nicht angeschlossen ist, bleibt trotzdem in der Auswahl. */
 const options = (l: Printers, name: string) => [...(name && !l.some((p) => p.name === name) ? [{ value: name, label: name }] : []), ...l.map((p) => ({ value: p.name, label: p.label }))]
 function PrinterSection({ state, printers }: { state: AppState; printers: Printers }) {
-  const { t } = useT(), { run } = useBusy(), p = state.prefs, on = p.modules, uses = [...(on.includes('quick_sale') || on.includes('till') ? ['receipts' as const] : []), ...(on.includes('labels') ? ['labels' as const] : []), 'documents' as const]
+  const { t } = useT(), { run } = useBusy(), p = state.prefs, on = p.modules, uses = [...(on.includes('quick_sale') ? ['receipts' as const] : []), ...(on.includes('labels') ? ['labels' as const] : []), 'documents' as const]
   return <section className="set"><header><h2>{t('dv_printers')}</h2><p>{t('dv_printers_h')}</p></header><div>
     <div className="grid g2">{uses.map((u) => <Field key={u} label={t(`dv_p_${u}`)}>{(id) => <Select id={id} value={p.printers[u] ?? ''} onChange={(v) => void run(() => api.prefsSave({ printers: { ...p.printers, [u]: v || undefined } }))} options={[{ value: '', label: t('dv_ask') }, ...options(printers, p.printers[u] ?? '')]} />}</Field>)}</div>
     {uses.includes('receipts') && <ReceiptPrefs state={state} />}

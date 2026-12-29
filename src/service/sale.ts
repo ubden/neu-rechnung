@@ -9,15 +9,13 @@ import { giroForDocument } from '../einvoice/girocode.ts'
 import { payeeOf } from './accounts.ts'
 import type { App } from './app.ts'
 import { putPayment } from './entries.ts'
-import { tillCancel, tillDraft, tillReady, tillReturn, tillSell } from './till.ts'
 import type { SaleDay, SaleLine, SaleLines, SaleResult } from './types.ts'
 
 const uid = () => Math.random().toString(36).slice(2, 10)
 export interface SaleInput {
   lines: SaleLine[]; contactId?: number | null; discountPct?: string
-  /** `cash` nur an der eingerichteten Kasse, siehe till.ts. `card`: das Kartengerät hat bestätigt, `giro`: Überweisung sofort, `invoice`: Überweisung mit Zahlungsziel. */
-  pay: 'cash' | 'card' | 'giro' | 'invoice'
-  /** Vom Kunden bar gegeben, für das Rückgeld auf dem Beleg */ given?: string | null
+  /** `card`: das Kartengerät hat bestätigt, `giro`: Überweisung sofort, `invoice`: Überweisung mit Zahlungsziel. Bargeld nimmt das Programm am Tresen nicht an, dafür brauchte es eine Kasse mit TSE (§ 146a AO). */
+  pay: 'card' | 'giro' | 'invoice'
 }
 /** Baut aus dem Warenkorb eine Rechnung mit Endpreisen. */
 export function saleDoc(app: App, x: SaleInput): DocData {
@@ -31,7 +29,7 @@ export function saleDoc(app: App, x: SaleInput): DocData {
     return p?.deposit && dec(p.deposit).gt(0) ? [row, { id: uid(), name: `Pfand ${p.name}`, qty, unit: 'C62', unitPrice: netOf(p.deposit, taxCase), gross: m2(dec(p.deposit)), taxCase }] : [row]
   })
   const { id: _id, eformat, note: _note, cc: _cc, ...partner } = contact ?? { id: 0, name: '', country: 'DE' } as Party & { id: number; eformat?: DocData['eformat']; note?: string; cc?: string }
-  const d: DocData = { ...base, partner, contactId: contact?.id, lines, prices: 'gross', sale: true, payment: x.pay === 'card' || x.pay === 'cash' ? x.pay : 'transfer', paidOn: x.pay === 'card' || x.pay === 'cash' ? today : undefined, dueDate: x.pay === 'invoice' ? addDays(today, prefs.paymentDays) : today, eformat: 'pdf' }
+  const d: DocData = { ...base, partner, contactId: contact?.id, lines, prices: 'gross', sale: true, payment: x.pay === 'card' ? 'card' : 'transfer', paidOn: x.pay === 'card' ? today : undefined, dueDate: x.pay === 'invoice' ? addDays(today, prefs.paymentDays) : today, eformat: 'pdf' }
   const small = dec(computeTotals(d).gross).lte(LEGAL.smallInvoiceLimit) && !lines.some((l) => ['RC13B', 'IC', 'RC_EU'].includes(l.taxCase))
   if (!small) { d.kind = 'invoice'; d.templateId = app.templateFor('invoice'); d.eformat = eformat ?? (partner.isPrivate ? 'pdf' : prefs.defaultEFormat) }
   // Ein Bon bleibt reines PDF. E-Rechnungen brauchen das A4-Blatt.
@@ -47,9 +45,9 @@ export function saleQr(app: App, id: number): { size: number; path: string } | n
   return { size: m.size, path }
 }
 const pdfOf = (app: App, id: number) => app.db.get<{ id: number }>("SELECT id FROM artifacts WHERE doc_id = ? AND role = 'pdf'", id)!.id
-export const saleResult = (app: App, id: number, paid: boolean): SaleResult => { const s = app.source(id); return { id, number: s.number, gross: computeTotals(s.data).gross, paid, artifactId: pdfOf(app, id), qr: paid ? null : saleQr(app, id), kind: s.data.kind, paper: s.data.paper ?? 'a4', email: s.data.partner.email ?? '', change: s.data.till?.change, outage: !!s.data.till?.outage } }
+export const saleResult = (app: App, id: number, paid: boolean): SaleResult => { const s = app.source(id); return { id, number: s.number, gross: computeTotals(s.data).gross, paid, artifactId: pdfOf(app, id), qr: paid ? null : saleQr(app, id), kind: s.data.kind, paper: s.data.paper ?? 'a4', email: s.data.partner.email ?? '' } }
 /** Verkauft den Warenkorb: Rechnung festschreiben und bei Karte die Zahlung gleich eintragen. */
-export const sell = async (app: App, x: SaleInput): Promise<SaleResult> => sellDoc(app, checkSale(saleDoc(app, x)), x.pay, x.given ?? undefined)
+export const sell = async (app: App, x: SaleInput): Promise<SaleResult> => sellDoc(app, checkSale(saleDoc(app, x)), x.pay)
 /** Was vor dem Bezahlen feststehen muss */
 export function checkSale(d: DocData): DocData {
   const total = dec(computeTotals(d).gross)
@@ -59,9 +57,8 @@ export function checkSale(d: DocData): DocData {
   if (d.kind !== 'small' && !d.partner.name) throw new AppError('sale_customer')
   return d
 }
-export async function sellDoc(app: App, d: DocData, pay: SaleInput['pay'], given?: string): Promise<SaleResult> {
-  if (tillReady(app)) return saleResult(app, await tillSell(app, d, pay === 'cash' || pay === 'card' ? pay : null, given), pay === 'cash' || pay === 'card')
-  if (pay === 'cash') throw new AppError('till_off')
+export async function sellDoc(app: App, d: DocData, pay: SaleInput['pay']): Promise<SaleResult> {
+  if (!['card', 'giro', 'invoice'].includes(pay)) throw new AppError('no_cash')
   const draft = app.saveDraft(d)
   let id: number
   // Ein Verkauf, der sich nicht festschreiben lässt, soll keinen Entwurf zurücklassen.
@@ -77,10 +74,9 @@ export function salePaid(app: App, id: number): SaleResult {
   return saleResult(app, id, true)
 }
 /** Der Kunde bezahlt doch nicht. Die Nummer ist vergeben, also gehört ein Storno dazu. */
-export async function saleCancel(app: App, id: number, card?: CardNote): Promise<number> {
+export async function saleCancel(app: App, id: number): Promise<number> {
   const doc = app.listDocs({ status: 'final' }).find((d) => d.id === id)
   if (!doc) throw new AppError('not_found')
-  if (app.tillDoc(id)) return tillCancel(app, id, card)
   if (dec(doc.gross).minus(dec(doc.open)).gt(0)) throw new AppError('sale_paid')
   const draft = app.createFollowUp(id, 'cancellation')
   try { return await app.finalize(draft) } catch (e) { app.deleteDraft(draft); throw e }
@@ -89,7 +85,7 @@ export async function saleCancel(app: App, id: number, card?: CardNote): Promise
 export function saleLines(app: App, id: number): SaleLines {
   const doc = app.getDoc(id), back = new Map<string, ReturnType<typeof dec>>()
   for (const l of doc.links) if (l.direction === 'to' && l.kind === 'credit_note') for (const x of app.source(l.id).data.lines) if (x.returns) back.set(x.returns, (back.get(x.returns) ?? dec(0)).plus(dec(x.qty)))
-  return { id, number: doc.number!, date: doc.date, paid: dec(doc.gross).minus(dec(doc.open)).gt(0), pay: doc.data.payment as SaleLines['pay'], till: app.tillDoc(id), lines: doc.data.lines.map((l, i) => ({ id: l.id, name: l.name, unit: l.unit, qty: plain(dec(l.qty).minus(back.get(l.id) ?? 0)), sold: l.qty, gross: doc.totals.lines[i].gross ?? doc.totals.lines[i].net })) }
+  return { id, number: doc.number!, date: doc.date, paid: dec(doc.gross).minus(dec(doc.open)).gt(0), pay: doc.data.payment as SaleLines['pay'], lines: doc.data.lines.map((l, i) => ({ id: l.id, name: l.name, unit: l.unit, qty: plain(dec(l.qty).minus(back.get(l.id) ?? 0)), sold: l.qty, gross: doc.totals.lines[i].gross ?? doc.totals.lines[i].net })) }
 }
 type Items = { line: string; qty: string }[]
 /** Gewählte Mengen, begrenzt auf das, was noch zurückkommen kann */
@@ -105,12 +101,11 @@ function pick(app: App, id: number, row: DocData, items: Items, restock: boolean
 }
 /** Was dabei an den Kunden zurückgeht. Offene Beträge verringern sich zuerst. */
 function owed(app: App, id: number, row: DocData): string { const now = app.listDocs({ status: 'final' }).find((d) => d.id === id)!, over = dec(computeTotals(row).gross).minus(dec(now.open).minus(dec(now.refund))); return over.gt(0) ? m2(over) : '0.00' }
-export const returnAmount = (app: App, id: number, items: Items): string => owed(app, id, pick(app, id, tillDraft(app, id), items, false))
+export function returnAmount(app: App, id: number, items: Items): string { const draft = app.createFollowUp(id, 'credit_note'), row = app.getDoc(draft).data; app.deleteDraft(draft); return owed(app, id, pick(app, id, row, items, false)) }
 /** Nimmt Ware zurück: Rechnungskorrektur über die gewählten Mengen und Erstattung auf dem Weg der Zahlung. */
-export async function saleReturn(app: App, id: number, items: Items, o: { restock: boolean; refund: boolean; /** Weg der Erstattung an der Kasse */ how?: 'cash' | 'card' | null }, card?: CardNote): Promise<SaleResult> {
+export async function saleReturn(app: App, id: number, items: Items, o: { restock: boolean; refund: boolean }, card?: CardNote): Promise<SaleResult> {
   wanted(app, id, items)
-  const till = app.tillDoc(id), draft = till ? 0 : app.createFollowUp(id, 'credit_note'), row = { ...pick(app, id, till ? tillDraft(app, id) : app.getDoc(draft).data, items, o.restock), ...(card ? { card } : {}) }
-  if (till) return saleResult(app, await tillReturn(app, id, row, o.refund ? o.how ?? 'cash' : null, owed(app, id, row)), true)
+  const draft = app.createFollowUp(id, 'credit_note'), row = { ...pick(app, id, app.getDoc(draft).data, items, o.restock), ...(card ? { card } : {}) }
   let done: number
   try { app.saveDraft(row, draft); done = await app.finalize(draft) } catch (e) { app.deleteDraft(draft); throw e }
   const back = app.listDocs({ status: 'final' }).find((d) => d.id === id)!

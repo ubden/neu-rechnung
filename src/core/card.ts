@@ -1,13 +1,10 @@
-/** Angaben zu einer Kartenzahlung, wie sie auf Belegen und in der Kasse stehen. */
-import type { BonPay } from './till.ts'
+/** Angaben zu einer Kartenzahlung, wie sie auf Belegen stehen. */
 import type { CardNote } from './types.ts'
 
 const NAMES: [RegExp, string][] = [[/giro|^ec$/i, 'girocard'], [/maestro/i, 'Maestro'], [/v.?pay/i, 'V PAY'], [/visa/i, 'Visa'], [/master/i, 'Mastercard'], [/amex|american/i, 'American Express'], [/diners/i, 'Diners Club'], [/jcb/i, 'JCB'], [/union|^cup$/i, 'UnionPay'], [/discover/i, 'Discover']]
 export const brandName = (b: string | undefined): string => (b ? NAMES.find(([r]) => r.test(b))?.[1] ?? b.trim().slice(0, 40) : 'Karte')
 /** Letzte Stellen der Karte, mehr geht niemanden etwas an */
 export const lastDigits = (pan: string | undefined): string => /(\d{3,4})\D*$/.exec(pan ?? '')?.[1] ?? ''
-/** Zahlungsart an der Kasse. Die Finanzverwaltung unterscheidet girocard und Kreditkarte, die TSE nur bar und unbar. */
-export const cardPay = (c?: CardNote): Omit<BonPay, 'amount'> => ({ type: 'Unbar', name: brandName(c?.brand), ...(c?.kind === 'giro' ? { card: 'ECKarte' } : c?.kind === 'credit' ? { card: 'Kreditkarte' } : {}) })
 /** Kurzform für Listen und Notizen: „girocard 1234“ */
 export const cardLabel = (c: CardNote): string => [brandName(c.brand), lastDigits(c.pan)].filter(Boolean).join(' ')
 /** Zeilen für den Beleg, wenn das Gerät selbst druckt oder seinen Beleg per E-Mail schickt */

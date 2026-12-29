@@ -31,7 +31,7 @@ type Tab = (typeof TABS)[number]
 export function SettingsPage({ state, go, tab: want }: { state: AppState; go: Go; tab?: string }) {
   const { t } = useT(), may = useMay(), tabs = TABS.filter((v) => (v === 'me' ? !!state.me : v === 'users' ? !!state.me?.rights.includes('users') : (v !== 'shops' || v === want || state.prefs.modules.includes('shops')) && (!BEHIND[v] || may(BEHIND[v])))), tab: Tab = tabs.find((v) => v === want) ?? (tabs.includes('company') ? 'company' : tabs[0]!)
   return <Page title={t('nav_settings')}><Segmented<Tab> label={t('nav_settings')} value={tab} onChange={(v) => go({ page: 'settings', tab: v })} options={tabs.map((v) => ({ value: v, label: t(`se_${v}` as Key) }))} />
-    {tab === 'me' ? <AccountTab /> : tab === 'users' ? <TeamTab /> : tab === 'company' ? <CompanyTab state={state} go={go} /> : tab === 'bank' ? <BankTab state={state} go={go} /> : tab === 'modules' ? <ModulesTab state={state} /> : tab === 'docs' ? <DocsTab state={state} /> : tab === 'mail' ? <MailTab /> : tab === 'devices' ? <DevicesTab state={state} go={go} /> : tab === 'shops' ? <ShopsTab state={state} go={go} /> : tab === 'look' ? <LookTab state={state} /> : tab === 'backup' ? <BackupTab state={state} /> : <AboutTab state={state} />}</Page>
+    {tab === 'me' ? <AccountTab /> : tab === 'users' ? <TeamTab /> : tab === 'company' ? <CompanyTab state={state} go={go} /> : tab === 'bank' ? <BankTab state={state} go={go} /> : tab === 'modules' ? <ModulesTab state={state} /> : tab === 'docs' ? <DocsTab state={state} /> : tab === 'mail' ? <MailTab /> : tab === 'devices' ? <DevicesTab state={state} /> : tab === 'shops' ? <ShopsTab state={state} go={go} /> : tab === 'look' ? <LookTab state={state} /> : tab === 'backup' ? <BackupTab state={state} /> : <AboutTab state={state} />}</Page>
 }
 function CompanyTab({ state, go }: { state: AppState; go: Go }) {
   const { t } = useT(), may = useMay(), toast = useToast(), { busy, run } = useBusy(), [c, set] = useState(state.company!), p = { c, set }
@@ -45,15 +45,13 @@ function CompanyTab({ state, go }: { state: AppState; go: Go }) {
 }
 /** Eigene Konten und der Umgang mit Bargeld */
 function BankTab({ state, go }: { state: AppState; go: Go }) {
-  const { t } = useT(), may = useMay(), { run } = useBusy(), on = state.prefs.modules, turn = (m: 'cashbook' | 'till', v: boolean) => run(() => api.prefsSave({ modules: toggled(on, m, v) }))
+  const { t } = useT(), may = useMay(), { run } = useBusy(), on = state.prefs.modules, book = on.includes('cashbook')
   return <>
     <section className="set"><header><h2>{t('ac_t')}</h2><p>{t('ac_b')}</p></header><div><AccountList state={state} /></div></section>
     {on.includes('bank') && may('fintsOn') && <BankSync state={state} />}
     <section className="set"><header><h2>{t('cb_t')}</h2><p>{t('cb_rule')}</p></header><div>
-      {state.till === 'ready' ? <div className="note good"><span>{t('cb_by_till')} <button type="button" className="link" onClick={() => go({ page: 'till' })}>{t('ac_open_till')}</button></span></div> : <>
-        <Switch checked={on.includes('cashbook')} onChange={(v) => void turn('cashbook', v)} label={t('cb_way_book')} hint={t('cb_way_book_h')} />
-        {!ONLINE && <Switch checked={on.includes('till')} onChange={(v) => void turn('till', v)} label={t('cb_way_till')} hint={t('cb_way_till_h')} />}
-        <div className="actions">{on.includes('cashbook') && <Button onClick={() => go({ page: 'bank', tab: 'cash' })}>{t('ac_open_book')}</Button>}{!ONLINE && on.includes('till') && <Button onClick={() => go({ page: 'till' })}>{t('cb_till_setup')}</Button>}</div></>}
+      <Switch checked={book} onChange={(v) => void run(() => api.prefsSave({ modules: toggled(on, 'cashbook', v) }))} label={t('cb_way_book')} hint={t('cb_way_book_h')} />
+      {book && <div className="actions"><Button onClick={() => go({ page: 'bank', tab: 'cash' })}>{t('ac_open_book')}</Button></div>}
       <p className="muted">{t('cb_2028')}</p></div></section>
   </>
 }
@@ -61,7 +59,7 @@ function ModulesTab({ state }: { state: AppState }) {
   const { t } = useT(), { run } = useBusy(), on = state.prefs.modules, save = (modules: Prefs['modules']) => void run(() => api.prefsSave({ modules }))
   return <section className="set"><header><h2>{t('se_modules')}</h2><p>{t('mo_h')}</p></header><div>
     <Field label={t('mo_trade')}>{() => <Segmented<Trade | ''> label={t('mo_trade')} value={tradeOf(on) ?? ''} onChange={(v) => v && save(tradeModules(v, on))} options={(Object.keys(TRADES) as Trade[]).map((v) => ({ value: v, label: t(`tr_${v}`) }))} />}</Field>
-    {MODULES.filter((m) => !ONLINE || m !== 'till').map((m) => <Switch key={m} checked={on.includes(m)} onChange={(v) => save(toggled(on, m, v))} label={t(`md_${m}`)} hint={t(`mdb_${m}`)} />)}
+    {MODULES.map((m) => <Switch key={m} checked={on.includes(m)} onChange={(v) => save(toggled(on, m, v))} label={t(`md_${m}`)} hint={t(`mdb_${m}`)} />)}
   </div></section>
 }
 const NAMES = ['{BELEGART}_{NUMMER}', '{NUMMER}_{KUNDE}', '{DATUM}_{NUMMER}_{KUNDE}', '{BELEGART}_{NUMMER}_{KUNDE}']

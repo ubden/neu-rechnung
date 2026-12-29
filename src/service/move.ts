@@ -11,7 +11,6 @@ export const moved = (app: App): Moved | null => app.setting<Moved>('moved') ?? 
 export async function moveOut(app: App, path: string): Promise<void> {
   if (moved(app)) throw new AppError('moved')
   if (cardPending(app)) throw new AppError('card_open')
-  if (app.db.get('SELECT 1 x FROM till_tse WHERE retired_at IS NULL LIMIT 1')) throw new AppError('server_till')
   app.db.tx(() => { app.setSetting('moved', { at: new Date().toISOString(), name: basename(path) } satisfies Moved); app.db.audit('move', 'database', null, { name: basename(path) }) })
   try { await app.backupSoon(path); Db.check(path) } catch (e) { moveBack(app); throw e }
 }

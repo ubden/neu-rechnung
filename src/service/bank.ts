@@ -13,7 +13,6 @@ import { accountFromFile, accounts, activeAccounts, byKey, knownAccount, mainId 
 import type { App } from './app.ts'
 import { isClosed } from './closing.ts'
 import { cashFromBank, cashOn, cashUnbank, isCashTx } from './cashbook.ts'
-import { tillReady } from './till.ts'
 import { again, dropPayment, entrySign, lately, learned, listEntries, livePays, putPayment, removeEntry, suppliers, writeEntry, type Pay } from './entries.ts'
 import type { BankChoices, BankCreate, BankImportResult, BankItem, BankRow, BankState, BankSuggestion, BankTarget, Supplier } from './types.ts'
 
@@ -151,7 +150,7 @@ function context(app: App): Ctx {
   for (const r of app.db.all<{ iban: string; partner: string }>("SELECT DISTINCT t.iban, d.partner FROM live_payments p JOIN bank_tx t ON t.id = p.bank_tx JOIN documents d ON d.id = p.doc_id WHERE t.iban <> ''")) { const s = ibans.get(r.iban); if (s) s.add(r.partner); else ibans.set(r.iban, new Set([r.partner])) }
   for (const c of app.listContacts()) if (c.iban) { const k = cleanIban(c.iban), s = ibans.get(k); if (s) s.add(c.name); else ibans.set(k, new Set([c.name])) }
   const c = app.company()
-  return { targets: targets(app), pays: handPays(app), past: suppliers(app), ibans, own: new Set(accounts(app).map((a) => a.iban ?? '').filter(Boolean)), small: c.smallBusiness, cash: cashOn(app) || tillReady(app) }
+  return { targets: targets(app), pays: handPays(app), past: suppliers(app), ibans, own: new Set(accounts(app).map((a) => a.iban ?? '').filter(Boolean)), small: c.smallBusiness, cash: cashOn(app) }
 }
 const item = (t: Target, amount: Big, rest?: 'skonto'): BankItem => ({ docId: t.docId, entryId: t.entryId, paymentId: t.paymentId, amount: m2(amount), rest, number: t.number, party: t.party, kind: t.kind, ...(rest || t.left.eq(amount) ? {} : { stays: m2(t.left.minus(amount).abs()) }) })
 /** Findet zwei oder drei offene Posten, die zusammen genau den Betrag ergeben. */

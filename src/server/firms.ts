@@ -24,11 +24,11 @@ export const webHost = (files: Files): Host => ({
   giveFile: (name, path) => { cur().out.push({ file: files.adopt(cur().session.hash, name, path), print: false }); return name },
   pickOpen: async () => cur().picked,
   pickDir: async () => null,
-  openExternal: async () => undefined, showFolder: async () => undefined, printers: async () => [], raw: async () => undefined,
+  openExternal: async () => undefined, showFolder: async () => undefined, printers: async () => [],
   print: async (bytes) => { cur().out.push({ file: files.put(cur().session.hash, 'Neu-Rechnung.pdf', bytes), print: true }); return true },
 })
 
-export type FirmOptions = Omit<AppOptions, 'dataDir' | 'tag' | 'actor' | 'user' | 'database' | 'backupDir' | 'without' | 'syncFolders' | 'heavy'>
+export type FirmOptions = Omit<AppOptions, 'dataDir' | 'tag' | 'actor' | 'user' | 'database' | 'backupDir' | 'syncFolders' | 'heavy'>
 /** Wo die Daten einer Firma liegen und wer lange Arbeiten daran erledigt */
 export interface FirmPlace { server?: AppOptions['server']; raw?(firm: string): Raw & { drop?(): void }; heavy?(firm: string, dataDir: string): Heavy | undefined }
 export class Firms {
@@ -45,7 +45,7 @@ export class Firms {
     // Was ein Absturz halb fertig liegen ließ, braucht niemand mehr.
     for (const d of [this.backups(id), join(this.dir(id), 'backups')]) if (existsSync(d)) for (const f of readdirSync(d)) if (f.endsWith('.tmp')) rmSync(join(d, f), { force: true })
     const { raw, heavy, server } = this.at, app = new App({
-      ...this.opt, dataDir: this.dir(id), tag: id, backupDir: this.backups(id), without: ['till'], syncFolders: () => [], heavy: heavy?.(id, this.dir(id)),
+      ...this.opt, dataDir: this.dir(id), tag: id, backupDir: this.backups(id), syncFolders: () => [], heavy: heavy?.(id, this.dir(id)),
       actor: () => { const u = context.getStore()?.user; return u ? `${u.name} (${u.login})` : 'Automatik' },
       user: () => { const u = context.getStore()?.user; return u ? { id: u.id, name: u.name } : null },
       server: server ?? { database: 'SQLite', split: false }, people: () => this.people(id),

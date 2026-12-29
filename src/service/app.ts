@@ -11,7 +11,7 @@ import { unitLabel } from '../core/units.ts'
 import { byCode, shelf } from '../core/goods.ts'
 import { cleanCode } from '../core/barcode.ts'
 import { obligation } from '../core/legal-rules.ts'
-import { MODULES, type ModuleId } from '../core/modules.ts'
+import { MODULES } from '../core/modules.ts'
 import { Db, sha256, type Raw } from '../db/db.ts'
 import { writeCii } from '../einvoice/cii.ts'
 import { toSemantic } from '../einvoice/model.ts'
@@ -37,7 +37,7 @@ import { elsterSettle } from './elster.ts'
 import { fintsFault } from './fints.ts'
 import { shopCount, shopDone, shopFault, shopHold } from './shops.ts'
 import { vatDue, vatShown } from './vat.ts'
-import { beforeCompany, beforePrefs, tillFlag, tillForget, tillReady } from './till.ts'
+import { tillFinish } from './till.ts'
 import { timer } from './times.ts'
 import { moved } from './move.ts'
 import { guardNotice, keepStand } from './watch.ts'
@@ -78,15 +78,11 @@ export interface AppOptions {
   server?: { database: 'PostgreSQL' | 'SQLite'; split: boolean }
   /** Fester Ordner für die tägliche Sicherung. Auf dem Server wählt ihn niemand aus. */
   backupDir?: string
-  /** Module, die es hier nicht gibt, etwa die Kasse auf dem Server */
-  without?: readonly ModuleId[]
   /** Andere Datenbank als die Datei im Datenordner, zum Beispiel PostgreSQL auf dem Server */
   database?(path: string): Raw
   validate(bytes: Uint8Array, name?: string): Promise<ValidationResult>
-  /** Nachgebaute TSE auf diesem Rechner, nur zum Entwickeln und Testen. Ihre Belege tragen immer den Aufdruck „Test“. */
-  tseUrl?: string
-  /** Nachgebaute Geräte auf diesem Rechner, nur zum Entwickeln und Testen: Anschlüsse von Kartengerät und Epson-Dienst, Adresse der SumUp-Schnittstelle. Das eigene Netz bleibt dabei unberührt. */
-  devices?: { zvt?: number[]; epson?: number[]; sumup?: string; lan?: false }
+  /** Nachgebaute Kartengeräte auf diesem Rechner, nur zum Entwickeln und Testen: Anschlüsse für ZVT, Adresse der SumUp-Schnittstelle. Das eigene Netz bleibt dabei unberührt. */
+  devices?: { zvt?: number[]; sumup?: string; lan?: false }
   /** Nachgebaute Shops auf diesem Rechner, nur zum Entwickeln und Testen */
   shops?: { shopify?: string; amazon?: string }
   /** Nachgebaute Bank auf diesem Rechner, nur zum Entwickeln und Testen. Sonst sind für den Kontoabruf nur verschlüsselte Adressen erlaubt. */
@@ -94,8 +90,6 @@ export interface AppOptions {
   /** ERiC, die Bibliothek der Steuerverwaltung, in einem eigenen Prozess. Fehlt in der Browser-Demo. */
   elster?: EricHost
 }
-/** Ergänzt einen Beleg beim Festschreiben. `patch` läuft vor dem Erzeugen der Dateien, `commit` in derselben Transaktion wie der Beleg. */
-export interface FinalHook { patch(number: string): Promise<Partial<DocData>>; commit(id: number, number: string): void }
 type Series = keyof Prefs['numberFormats']
 interface DocRow { id: number; status: 'draft' | 'final'; kind: DocKind; number: string | null; series: string; date: string; partner: string; net: string; tax: string; gross: string; due_date: string | null; data: string; report: string | null; rev: number; saved_by: string | null; ready: string | null }
 const enc = new TextEncoder()
@@ -116,10 +110,10 @@ export class App {
     // Updates kommen von selbst. Das Protokoll hält deshalb fest, ab wann welche Version im Einsatz war.
     const from = this.setting<string>('version') ?? null
     if (from !== VERSION && this.setting('company')) this.db.tx(() => { this.db.audit('version', 'program', null, { from, to: VERSION }); this.setSetting('version', VERSION) })
-    ensureAccounts(this); elsterSettle(this)
+    ensureAccounts(this); elsterSettle(this); tillFinish(this)
   }
   private open(file: string): Db { const db = new Db(file, this.opt.database?.(file)); if (this.opt.actor) db.actor = this.opt.actor; return db }
-  close(): void { tillForget(this); keepStand(this); this.db.raw.close() }
+  close(): void { keepStand(this); this.db.raw.close() }
 
   /** Reiht Vorgänge auf, die Nummern vergeben. So entsteht nie eine Lücke oder doppelte Nummer. */
   lock<T>(fn: () => Promise<T>): Promise<T> {
@@ -134,18 +128,17 @@ export class App {
   company(): Company { const c = this.setting<Company>('company'); if (!c) throw new AppError('no_company'); return c }
   prefs(): Prefs {
     const p = this.setting<Partial<Prefs>>('prefs') ?? {}
-    return { ...DEFAULT_PREFS, ...p, modules: MODULES.filter((m) => (p.modules ?? DEFAULT_PREFS.modules).includes(m) && !this.opt.without?.includes(m)), numberFormats: { ...DEFAULT_PREFS.numberFormats, ...p.numberFormats }, datev: { ...DEFAULT_PREFS.datev, ...p.datev } }
+    return { ...DEFAULT_PREFS, ...p, modules: MODULES.filter((m) => (p.modules ?? DEFAULT_PREFS.modules).includes(m)), numberFormats: { ...DEFAULT_PREFS.numberFormats, ...p.numberFormats }, datev: { ...DEFAULT_PREFS.datev, ...p.datev } }
   }
   state(): AppState {
     const company = this.setting<Company>('company') ?? null
     const n = (s: string) => Number(this.db.get<{ n: number }>(s)!.n), prefs = this.prefs()
-    return { moved: moved(this), ready: n("SELECT count(*) n FROM documents WHERE status = 'draft' AND ready IS NOT NULL"), setup: !!company, company, accounts: accounts(this), cashbook: cashOn(this), cloud: cloudNotice(this), guard: guardNotice(this), closed: closedUntil(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, shopOpen: company && prefs.modules.includes('shops') ? shopCount(this) : 0, shopFault: prefs.modules.includes('shops') ? shopFault(this) : null, shopHold: prefs.modules.includes('shops') ? shopHold(this) : null, bankFault: prefs.modules.includes('bank') ? fintsFault(this) : null, vat: { shown: !!company && vatShown(this), due: company ? vatDue(this) : null }, timer: timer(this), till: tillFlag(this), card: cardDevice(this)?.provider ?? null, companies: [] }
+    return { moved: moved(this), ready: n("SELECT count(*) n FROM documents WHERE status = 'draft' AND ready IS NOT NULL"), setup: !!company, company, accounts: accounts(this), cashbook: cashOn(this), cloud: cloudNotice(this), guard: guardNotice(this), closed: closedUntil(this), prefs, version: VERSION, dataDir: this.opt.dataDir, overdueCount: company ? this.listDocs({ status: 'final' }).filter((d) => d.payStatus === 'overdue').length : 0, incomingNew: n("SELECT count(*) n FROM incoming WHERE status = 'new'"), bankOpen: bankOpen(this), stockLow: prefs.modules.includes('stock') ? lowCount(this) : 0, shopOpen: company && prefs.modules.includes('shops') ? shopCount(this) : 0, shopFault: prefs.modules.includes('shops') ? shopFault(this) : null, shopHold: prefs.modules.includes('shops') ? shopHold(this) : null, bankFault: prefs.modules.includes('bank') ? fintsFault(this) : null, vat: { shown: !!company && vatShown(this), due: company ? vatDue(this) : null }, timer: timer(this), card: cardDevice(this)?.provider ?? null, companies: [] }
   }
   saveCompany(input: Company): Company {
     let c = input
     if (!c.name?.trim()) throw new AppError('required', 'name')
     const before = this.setting<Company>('company')
-    beforeCompany(this, before, c)
     this.db.tx(() => {
       c = syncCompany(this, before, c)
       this.setSetting('company', c)
@@ -159,7 +152,6 @@ export class App {
     const cur = this.prefs(), next = { ...cur, ...p }
     for (const [k, f] of Object.entries(next.numberFormats)) if (!validFormat(f)) throw new AppError('number_format', k)
     if (!validNamePattern(next.fileName)) throw new AppError('file_name')
-    beforePrefs(this, cur, next)
     this.db.tx(() => {
       this.setSetting('prefs', next)
       if (JSON.stringify(cur.numberFormats) !== JSON.stringify(next.numberFormats)) this.db.audit('update', 'number_formats', null, { from: cur.numberFormats, to: next.numberFormats })
@@ -316,7 +308,6 @@ export class App {
   }
   private row(id: number): DocRow { const r = this.db.get<DocRow & Record<string, never>>('SELECT * FROM documents WHERE id = ?', id); if (!r) throw new AppError('not_found'); return r }
   /** Entstand der Beleg an der Kasse? Dann gehören auch Storno und Rückgabe dorthin, solange sie in Betrieb ist. */
-  tillDoc(id: number): boolean { return tillReady(this) && !!this.db.get('SELECT 1 FROM till_receipts WHERE doc_id = ?', id) }
   source(id: number): SourceDoc { const r = this.row(id); if (r.status !== 'final') throw new AppError('not_final'); return { id, number: r.number!, date: r.date, data: JSON.parse(r.data) } }
   getDoc(id: number): DocDetail {
     const r = this.row(id), data = JSON.parse(r.data) as DocData, names = accountNames(this)
@@ -324,7 +315,7 @@ export class App {
     return {
       ...sum, rev: r.rev, data, totals: computeTotals(data), report: r.report ? (JSON.parse(r.report) as ValidationReport) : null,
       artifacts: this.db.all('SELECT id, role, name, mime, sha256, length(bytes) size FROM artifacts WHERE doc_id = ? ORDER BY id', id),
-      till: this.tillDoc(id), payments: this.db.all<DocDetail['payments'][number] & { account: string | null; tx: string | null }>('SELECT p.id, p.date, p.amount, p.type, p.note, p.id NOT IN (SELECT id FROM live_payments WHERE doc_id = p.doc_id) voided, p.bank_tx IS NOT NULL bank, p.cash, p.till_receipt till, p.cash_id cashNo, p.account, t.account tx FROM payments p LEFT JOIN bank_tx t ON t.id = p.bank_tx WHERE p.doc_id = ? AND p.undoes IS NULL ORDER BY p.date, p.id', id).map(({ tx, ...p }) => ({ ...p, account: names({ account: p.account, tx })?.label ?? null })),
+      payments: this.db.all<DocDetail['payments'][number] & { account: string | null; tx: string | null }>('SELECT p.id, p.date, p.amount, p.type, p.note, p.id NOT IN (SELECT id FROM live_payments WHERE doc_id = p.doc_id) voided, p.bank_tx IS NOT NULL bank, p.cash, p.till_receipt till, p.cash_id cashNo, p.account, t.account tx FROM payments p LEFT JOIN bank_tx t ON t.id = p.bank_tx WHERE p.doc_id = ? AND p.undoes IS NULL ORDER BY p.date, p.id', id).map(({ tx, ...p }) => ({ ...p, account: names({ account: p.account, tx })?.label ?? null })),
       links: [
         ...this.db.all<{ id: number; number: string; kind: DocKind }>('SELECT d.id, d.number, d.kind FROM doc_links l JOIN documents d ON d.id = l.ref_id WHERE l.doc_id = ?', id).map((x) => ({ ...x, direction: 'from' as const })),
         ...this.db.all<{ id: number; number: string; kind: DocKind }>('SELECT d.id, d.number, d.kind FROM doc_links l JOIN documents d ON d.id = l.doc_id WHERE l.ref_id = ?', id).map((x) => ({ ...x, direction: 'to' as const })),
@@ -424,23 +415,17 @@ export class App {
   }
 
   /** Schreibt einen Entwurf unveränderbar fest: prüfen, erzeugen, validieren, Nummer vergeben, protokollieren. */
-  finalize(id: number, hook?: FinalHook): Promise<number> {
+  finalize(id: number): Promise<number> {
     return this.lock(async () => {
       const row = this.row(id)
       if (row.status !== 'draft') throw new AppError('locked')
-      let d = JSON.parse(row.data) as DocData
-      const c = payee(this, d), series = DOC_TYPES[d.kind].series
+      const d = JSON.parse(row.data) as DocData, c = payee(this, d), series = DOC_TYPES[d.kind].series
       const errors = this.check(d).issues.filter((i: FieldIssue) => i.severity === 'error')
       if (errors.length) throw new AppError('check_failed', errors)
-      // Bargeld und Korrekturen von Kassenbelegen gehen nur über die Kasse, sonst fehlte dort die Gegenbuchung.
-      if (!hook && (d.payment === 'cash' || (d.preceding ?? []).some((p) => p.id !== undefined && this.tillDoc(p.id)))) throw new AppError('till_only')
+      // Einen Beleg über sofort bezahltes Bargeld schreibt das Programm nicht, dafür brauchte es eine TSE (§ 146a AO). Wer eine Rechnung bar bezahlt bekommt, trägt das ins Kassenbuch ein.
+      if (d.payment === 'cash') throw new AppError('no_cash')
       const num = this.peekNumber(series, d.date), sheets = await worksheets(this, id, d, c, num.number)
-      if (hook) {
-        // Eine Signatur der TSE lässt sich nicht zurücknehmen. Deshalb muss vorher feststehen, dass der Beleg gelingt.
-        if (d.eformat !== 'pdf') await this.build(d, c, num.number, sheets)
-        d = { ...d, ...(await hook.patch(num.number)) }
-      }
-      const { files, report } = await this.build(d, c, num.number, sheets), data = hook ? JSON.stringify(d) : row.data
+      const { files, report } = await this.build(d, c, num.number, sheets)
       const { logo: _logo, ...snapshot } = c
       const now = new Date().toISOString(), t = computeTotals(d)
       this.db.tx(() => {
@@ -449,20 +434,18 @@ export class App {
         for (const f of files) this.db.run('INSERT INTO artifacts (doc_id, role, name, mime, sha256, bytes, created_at) VALUES (?,?,?,?,?,?,?)', id, f.role, f.name, f.mime, sha256(f.bytes), f.bytes, now)
         const refs = new Set([...(d.preceding ?? []).map((r) => r.id), ...(d.sourceIds ?? [])].filter((x): x is number => x !== undefined && !!this.db.get("SELECT 1 FROM documents WHERE id = ? AND status = 'final'", x)))
         for (const ref of refs) this.db.run('INSERT INTO doc_links (doc_id, ref_id, kind) VALUES (?,?,?)', id, ref, d.kind)
-        this.db.run("UPDATE documents SET status = 'final', data = ?, number = ?, net = ?, tax = ?, gross = ?, company = ?, report = ?, finalized_at = ? WHERE id = ?", data, num.number, t.net, t.tax, t.gross, JSON.stringify(snapshot), report ? JSON.stringify(report) : null, now, id)
+        this.db.run("UPDATE documents SET status = 'final', data = ?, number = ?, net = ?, tax = ?, gross = ?, company = ?, report = ?, finalized_at = ? WHERE id = ?", row.data, num.number, t.net, t.tax, t.gross, JSON.stringify(snapshot), report ? JSON.stringify(report) : null, now, id)
         moveForDoc(this, id, d); shopDone(this, id, d)
         this.db.audit('finalize', 'document', id, { number: num.number, kind: d.kind, gross: t.gross, hash: this.db.docHash(id) })
-        hook?.commit(id, num.number)
       })
       return id
     })
   }
 
   /** Legt einen Folgebeleg als Entwurf an. `more` sind weitere Quellen (Abschläge oder Lieferscheine), `pick` die gewählten Wahlpositionen eines Angebots. */
-  createFollowUp(id: number, kind: DocKind | 'copy', more: number[] = [], pick: string[] = [], till = false): number {
+  createFollowUp(id: number, kind: DocKind | 'copy', more: number[] = [], pick: string[] = []): number {
     const row = this.row(id), src: SourceDoc = row.status === 'final' ? this.source(id) : { id, number: '', date: row.date, data: JSON.parse(row.data) }
     if (kind !== 'copy' && row.status !== 'final') throw new AppError('not_final')
-    if (kind !== 'copy' && !till && this.tillDoc(id)) throw new AppError('till_only')
     const next = kind === 'copy' ? undefined : DOC_TYPES[kind], before = DOC_TYPES[row.kind], others = more.map((x) => this.source(x))
     if (row.status === 'final' && kind !== 'copy' && this.db.get('SELECT 1 FROM doc_voids WHERE doc_id = ?', id)) throw new AppError('doc_void')
     if (kind !== 'copy') for (const s of [src, ...others]) {
@@ -581,8 +564,6 @@ export class App {
   /** Ersetzt die Datenbank und behält den bisherigen Stand als Sicherheitskopie. */
   restore(source: string): string {
     Db.check(source)
-    // Ohne Kassenmodul liefe eine angemeldete Kasse unbemerkt weiter. Sie muss vorher am Rechner abgeschlossen und stillgelegt sein.
-    if (this.opt.without?.includes('till') && Db.liveTill(source)) throw new AppError('server_till')
     const file = this.db.path, dir = join(this.opt.dataDir, 'backups'), was = this.db.head()
     mkdirSync(dir, { recursive: true })
     const safety = join(dir, `vor-wiederherstellung-${new Date().toISOString().replace(/[:.]/g, '-')}.nrbackup`)
@@ -591,7 +572,7 @@ export class App {
     const put = (from: string) => { if (this.db.raw.load) { rows = this.db.raw.load(from); this.db.raw.close() } else { this.db.raw.close(); for (const s of ['-wal', '-shm']) rmSync(file + s, { force: true }); copyFileSync(from, file) } this.db = this.open(file) }
     try { put(source); const now = this.db.head(); this.db.run("DELETE FROM settings WHERE key IN ('guard', 'check', 'moved')"); this.db.audit('restore', 'database', null, { source: basename(source), was, now, ...(rows === undefined ? {} : { rows }) }) }
     catch (e) { put(safety); throw e }
-    keepStand(this, true)
+    tillFinish(this); keepStand(this, true)
     return safety
   }
 }

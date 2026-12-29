@@ -65,7 +65,7 @@ const inYears = (c: Scope, day: string | null | undefined): boolean => !!day && 
 const only = (c: Scope, ok: boolean): void => { if (!ok) throw new AppError('not_found') }
 const dated = (c: Scope, sql: string, id: number): void => only(c, inYears(c, c.app.db.get<{ d: string }>(sql, id)?.d))
 const ofDoc = "SELECT date d FROM documents WHERE status = 'final' AND id = ?", ofPaper = 'SELECT d.date d FROM artifacts a JOIN documents d ON d.id = a.doc_id WHERE a.id = ?', ofEntry = 'SELECT date d FROM live_entries WHERE id = ?'
-const ofReceipt = 'SELECT e.date d FROM entry_files f JOIN entries e ON e.id = f.entry_id WHERE f.id = ?', ofMail = 'SELECT coalesce(date, substr(received_at, 1, 10)) d FROM incoming WHERE id = ?', ofDunning = 'SELECT date d FROM dunnings WHERE id = ?'
+const ofReceipt = 'SELECT e.date d FROM entry_files f JOIN entries e ON e.id = f.entry_id WHERE f.id = ?', ofMail = 'SELECT coalesce(date, substr(received_at, 1, 10)) d FROM incoming WHERE id = ?', ofDunning = 'SELECT date d FROM dunnings WHERE id = ?', ofClosing = 'SELECT day d FROM till_closings WHERE id = ?'
 const span = (c: Scope, from: string, to: string): void => { const a = Number(from.slice(0, 4)), b = Number(to.slice(0, 4)); only(c, a >= 1990 && b <= 2100 && a <= b); for (let y = a; y <= b; y++) only(c, !!c.me.years?.includes(y)) }
 const month = (c: Scope, m: string | null | undefined): string => { if (m) { only(c, /^\d{4}-(0[1-9]|1[0-2])$/.test(m) && inYears(c, m)); return m } return `${Math.max(...(c.me.years ?? [0]))}-12` }
 export const AUDIT: { [K in AuditCall]: Fn<K> } = {
@@ -93,6 +93,8 @@ export const AUDIT: { [K in AuditCall]: Fn<K> } = {
   elsterPdf: (c, id) => { only(c, !!c.me.years?.includes(Number(c.app.db.get<{ period: string }>('SELECT period FROM elster_ops WHERE id = ?', id)?.period.slice(0, 4)))); return c.api.elsterPdf(id) },
   vatExport: (c, p, as) => { only(c, isPeriod(p) && !!c.me.years?.includes(Number(p.slice(0, 4)))); return c.api.vatExport(p, as) },
   datevExport: (c, from, to, docs) => { span(c, from, to); return c.api.datevExport(from, to, docs) }, archiveExport: (c, from, to) => { span(c, from, to); return c.api.archiveExport(from, to) },
+  tillOld: (c) => { const o = c.api.tillOld(), l = o?.closings.filter((x) => inYears(c, x.day)) ?? []; return o && l.length ? { ...o, closings: l } : null }, tillExport: (c, from, to) => { span(c, from, to); return c.api.tillExport(from, to) },
+  tillClosingSave: (c, nr) => { dated(c, ofClosing, nr); return c.api.tillClosingSave(nr) }, tillClosingPrint: (c, nr, printer) => { dated(c, ofClosing, nr); return c.api.tillClosingPrint(nr, printer) },
   records: (c) => { const r = c.api.records(); return { ...r, open: r.open.filter((m) => inYears(c, m)) } }, verify: ({ api }) => api.verify(), procedureBytes: ({ api }, id) => api.procedureBytes(id), procedureFile: ({ api }, id) => api.procedureFile(id),
 }
 
@@ -112,7 +114,7 @@ type State = ReturnType<Api['state']>
 /** Ein Modul zeigt sich, wer mit mindestens einem dieser Rechte darin etwas zu sehen hat. */
 const SHOWS: Record<ModuleId, readonly Right[]> = {
   quotes: ['docs'], orders: ['docs'], recurring: ['docs'], progress: ['docs'], self_billing: ['docs'], bank: ['books', 'pay'], cashbook: ['books', 'pay'], expenses: ['books'], vat: ['books'],
-  stock: ['goods', 'books'], labels: ['goods'], quick_sale: ['final'], time: ['time', 'times'], measure: ['measure'], shops: ['shops'], till: [],
+  stock: ['goods', 'books'], labels: ['goods'], quick_sale: ['final'], time: ['time', 'times'], measure: ['measure'], shops: ['shops'],
 }
 const shows = (m: ModuleId, me: Me) => SHOWS[m].some((r) => me.rights.includes(r)) && !(me.years && SHOWS[m].every((r) => !ROLES.auditor.includes(r as never)))
 /** Einstellungen, wie diese Person sie sieht: die der Firma, darüber die eigenen */
@@ -130,7 +132,7 @@ export function stateFor(s: State, me: Me, prefs: Partial<Prefs>): State {
     company: c && !full ? { name: c.name, country: c.country, smallBusiness: c.smallBusiness, turnoverAbove800k: false, logo: c.logo } : c,
     accounts: can('docs') ? s.accounts : [], ready: can('final') && !audit ? s.ready : 0, overdueCount: full && !audit ? s.overdueCount : 0, incomingNew: can('inbox') ? s.incomingNew : 0, bankOpen: can('pay') ? s.bankOpen : 0, stockLow: can('goods') ? s.stockLow : 0,
     ...(can('shops') ? {} : { shopOpen: 0, shopFault: null, shopHold: null }), ...(can('pay') ? {} : { bankFault: null }), vat: { shown: s.vat.shown && can('books'), due: can('close') ? s.vat.due : null },
-    ...(can('backup') ? {} : { cloud: null }), ...(can('settings') ? {} : { guard: null }), timer: can('time') && s.timer ? (can('times') ? s.timer : bare(s.timer)) : null, till: null, card: null,
+    ...(can('backup') ? {} : { cloud: null }), ...(can('settings') ? {} : { guard: null }), timer: can('time') && s.timer ? (can('times') ? s.timer : bare(s.timer)) : null, card: null,
   }
 }
 

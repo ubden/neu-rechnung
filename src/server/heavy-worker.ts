@@ -13,7 +13,7 @@ import type { HeavyJob } from './heavy.ts'
 const { dataDir, fontsDir, url, schema, target, job } = workerData as HeavyJob
 const bridge = url ? new Bridge(url, { readOnly: true }) : undefined
 const none = () => Promise.reject(new Error('read only'))
-const app = new App({ readOnly: true, dataDir, fontsDir, secrets: { encrypt: none, decrypt: none }, validate: none, without: ['till'], database: (path) => (bridge ? new PgRaw(bridge, schema!, true) : new DatabaseSync(path, { readOnly: true }) as Raw) })
+const app = new App({ readOnly: true, dataDir, fontsDir, secrets: { encrypt: none, decrypt: none }, validate: none, database: (path) => (bridge ? new PgRaw(bridge, schema!, true) : new DatabaseSync(path, { readOnly: true }) as Raw) })
 /** Schreibt gleich in die Datei. So bleibt der Speicher klein, egal wie viele Belege es sind. */
 function pack(files: Entry[]): void { const f = openSync(target, 'w', 0o600); try { writeZip(files, (b) => { for (let at = 0; at < b.length;) at += writeSync(f, b, at) }) } finally { closeSync(f) } }
 function still<T>(run: () => T): T { app.db.raw.exec('BEGIN'); try { return run() } finally { app.db.raw.exec('ROLLBACK') } }

@@ -123,7 +123,7 @@ export interface DocData {
   reason?: string
   intro?: string
   closing?: string
-  /** `cash` entsteht nur an der eingerichteten Kasse: Wer Barzahlungen erfasst, braucht eine TSE (§ 146a AO, AEAO zu § 146a Nr. 1.2). */
+  /** `cash` steht nur noch auf Belegen der früheren Kasse. Neue schreibt das Programm nicht: Wer Barverkäufe erfasst, braucht eine TSE (§ 146a AO, AEAO zu § 146a Nr. 1.2). */
   payment: 'transfer' | 'direct_debit' | 'card' | 'cash'
   /** Eigenes Konto, auf das der Kunde zahlen soll. Ohne Angabe das Standardkonto. */
   accountId?: string

@@ -1,5 +1,31 @@
 # Änderungen / Yenilikler / Changes
 
+## 0.9.0 (in Arbeit)
+
+**Deutsch**
+
+- **Kein Barverkauf mehr am Tresen:** Die Kasse mit Bargeld, die TSE von Epson und fiskaly und die Kassenlade gibt es nicht mehr. Für Kassen gelten in Deutschland strenge Vorschriften (§ 146a AO). Neu-Rechnung ist ein Rechnungsprogramm und bleibt es.
+- **Schnellverkauf** nimmt weiterhin Karte, GiroCode und Rechnung an, auch mit verbundenem Kartengerät.
+- **Das Kassenbuch bleibt:** Geld von der Bank holen, Ausgaben bar bezahlen, handgeschriebene Quittungen eintragen. Es geht jetzt auch in Firmen, die früher die Kasse benutzt haben.
+- **Haben Sie die Kasse benutzt?** Machen Sie vor dem Update mit Version 0.8.0 den Tagesabschluss, sichern Sie unter Kasse → Finanzamt den Export mit den Daten der TSE und legen Sie die Kasse dort still. Danach melden Sie sie über Mein ELSTER ab.
+- **Alte Kassenbelege bleiben erhalten:** Belege, Tagesabschlüsse und der Export nach DSFinV-K stehen unter „DATEV und Archiv“. Was beim Update noch offen war, bekommt von selbst einen letzten Tagesabschluss.
+
+**Türkçe**
+
+- **Tezgâhta nakit satış kalktı:** Nakit kasa, Epson ve fiskaly TSE’si ve para çekmecesi artık yok. Almanya’da kasalar için sıkı kurallar geçerli (§ 146a AO). Neu-Rechnung bir fatura programıdır, öyle de kalacak.
+- **Hızlı satış** kart, GiroCode ve faturayla devam ediyor, bağlı kart cihazıyla da.
+- **Kasa defteri duruyor:** Bankadan para çekme, nakit gider ödeme, elle yazılan makbuzları işleme. Artık daha önce kasayı kullanan firmalarda da çalışıyor.
+- **Kasayı kullandınız mı?** Güncellemeden önce 0.8.0 sürümünde gün sonunu alın, Kasa → Vergi dairesi altında TSE verileriyle dışa aktarmayı kaydedin ve kasayı orada kapatın. Sonra kaydını Mein ELSTER üzerinden sildirin.
+- **Eski kasa fişleri duruyor:** Fişler, gün sonları ve DSFinV-K dışa aktarması “DATEV ve arşiv” sayfasında. Güncelleme sırasında açık kalan fişler kendiliğinden son bir gün sonuyla kapanır.
+
+**English**
+
+- **No more cash sales at the counter:** The cash register, the Epson and fiskaly TSE and the cash drawer are gone. Strict rules apply to cash registers in Germany (§ 146a AO). Neu-Rechnung is invoicing software and stays that way.
+- **Quick sale** still takes card, GiroCode and invoice, also with a connected card terminal.
+- **The cash book stays:** fetch money from the bank, pay expenses in cash, enter receipts written by hand. It now also works in companies that used the cash register before.
+- **Did you use the cash register?** Before updating, do the daily closing in version 0.8.0, save the export with the TSE data under Cash register → Tax office and retire the register there. Then report it as out of use through Mein ELSTER.
+- **Old receipts are kept:** receipts, daily closings and the DSFinV-K export are under “DATEV and archive”. Receipts still open at the update get one last daily closing by themselves.
+
 ## 0.8.0 (2026-12-29)
 
 **Deutsch**

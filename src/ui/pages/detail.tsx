@@ -16,15 +16,14 @@ import { AccountSelect, liveAccounts } from '../accounts.tsx'
 import { CashChoice } from './cash.tsx'
 import { Internal } from './internal.tsx'
 import { Report } from './report.tsx'
-import { ReturnDialog, useCancel } from './sale.tsx'
+import { ReturnDialog } from './sale.tsx'
 import { CardDialog } from '../card.tsx'
-import { SlipDialog } from './till.tsx'
 import { SendDialog } from './send.tsx'
 
 export function Detail({ d, state, go }: { d: DocDetail; state: AppState; go: Go }) {
   const { t, locale } = useT(), may = useMay(), toast = useToast(), { busy, run } = useBusy(), [dlg, setDlg] = useState<null | 'send' | 'pay' | 'refund' | 'report' | 'repeat' | 'return' | { pick: DocKind } | 'bundle'>(null)
   const pdf = d.artifacts.find((a) => a.role === 'pdf')!, xml = d.artifacts.find((a) => a.role === 'xml'), sheets = d.artifacts.filter((a) => a.role === 'sheet'), [shown, setShown] = useState(pdf.id), { data: file } = useLoad(() => api.artifactBytes(shown), [shown])
-  const use = d.data.paper ? 'receipts' : 'documents', printer = usePrint(state.prefs.printers[use]), undo = useCancel(state, (id) => go({ page: 'doc', id }))
+  const use = d.data.paper ? 'receipts' : 'documents', printer = usePrint(state.prefs.printers[use])
   const inv = DOC_TYPES[d.kind].isInvoice, live = ['open', 'overdue', 'partial', 'paid'].includes(d.payStatus) && !['cancellation', 'credit_note'].includes(d.kind), owed = ['open', 'overdue', 'partial'].includes(d.payStatus)
   const { data: others } = useLoad(() => (d.kind === 'delivery' && may('docDeliveries') ? api.docDeliveries(d.id) : Promise.resolve([])), [d.id]), choices = d.kind === 'quote' && d.data.lines.some((l) => l.optional)
   const follow = (k: DocKind | 'copy', more?: number[], pick?: string[]) => void run(async () => go({ page: 'doc', id: await api.docFollowUp(d.id, k, more, pick) }))
@@ -48,8 +47,7 @@ export function Detail({ d, state, go }: { d: DocDetail; state: AppState; go: Go
         <div className="actions"><Button small icon={Printer} busy={printer.busy} onClick={() => void printer.print((name) => api.docPrint(pdf.id, use, name))}>{t('act_print')}</Button><Button small icon={FileDown} onClick={() => saveFile(pdf.id)}>{t('act_pdf')}</Button>{xml && <Button small icon={FileCode2} onClick={() => saveFile(xml.id)}>{t('act_xml')}</Button>}
           <Menu small label={t('more')} items={[
             ...(live && d.data.sale ? [{ label: t('sa_return'), call: 'saleReturn' as const, icon: Undo2, onClick: () => setDlg('return') }] : []),
-            ...(live && d.till ? [{ label: t('act_cancel'), call: 'saleCancel' as const, icon: Ban, onClick: () => void run(() => undo.go(d.id)) }] : []),
-            ...(live && !d.till ? [{ label: t('act_cancel'), call: 'docFollowUp' as const, icon: Ban, onClick: () => follow('cancellation') }, { label: t('act_correct'), call: 'docFollowUp' as const, icon: PencilLine, onClick: () => follow('correction') }, { label: t('act_credit'), call: 'docFollowUp' as const, icon: Undo2, onClick: () => follow('credit_note') }] : []),
+            ...(live ? [{ label: t('act_cancel'), call: 'docFollowUp' as const, icon: Ban, onClick: () => follow('cancellation') }, { label: t('act_correct'), call: 'docFollowUp' as const, icon: PencilLine, onClick: () => follow('correction') }, { label: t('act_credit'), call: 'docFollowUp' as const, icon: Undo2, onClick: () => follow('credit_note') }] : []),
             // Ist aus dem Angebot schon etwas entstanden, bleiben weitere Belege möglich, drängen sich aber nicht mehr auf.
             ...(again ? [...(canOrder ? [{ label: t('act_to_order'), call: 'docFollowUp' as const, icon: ClipboardCheck, onClick: () => start('order') }] : []), { label: t('act_to_invoice'), call: 'docFollowUp' as const, icon: FileCheck2, onClick: () => start('invoice') }] : []),
             ...(canDeliver && d.kind === 'quote' ? [{ label: t('act_to_delivery'), call: 'docFollowUp' as const, icon: Truck, onClick: () => start('delivery') }] : []),
@@ -72,7 +70,7 @@ export function Detail({ d, state, go }: { d: DocDetail; state: AppState; go: Go
     </aside>
     {dlg && typeof dlg === 'object' && <PickDialog d={d} busy={busy} onClose={() => setDlg(null)} onGo={(pick) => follow(dlg.pick, undefined, pick)} />}
     {dlg === 'bundle' && <BundleDialog d={d} others={others ?? []} busy={busy} onClose={() => setDlg(null)} onGo={(more) => follow('invoice', more)} />}
-    {printer.dialog}{undo.dialog}{dlg === 'return' && <ReturnDialog id={d.id} state={state} onClose={() => setDlg(null)} onDone={(r) => go({ page: 'doc', id: r.id })} />}
+    {printer.dialog}{dlg === 'return' && <ReturnDialog id={d.id} state={state} onClose={() => setDlg(null)} onDone={(r) => go({ page: 'doc', id: r.id })} />}
     {dlg === 'send' && <SendDialog refTo={{ docId: d.id }} onClose={() => setDlg(null)} go={go} />}
     {dlg === 'pay' && <PayDialog state={state} d={d} onClose={() => setDlg(null)} />}{dlg === 'refund' && <PayDialog refund state={state} d={{ ...d, open: d.refund }} onClose={() => setDlg(null)} />}
     {dlg === 'repeat' && <RepeatDialog d={d} onClose={() => setDlg(null)} onDone={() => go({ page: 'recurring' })} />}
@@ -93,20 +91,18 @@ function BundleDialog({ d, others, busy, onClose, onGo }: { d: DocDetail; others
 }
 /** Mit `refund` ist es Geld, das zurückgeht: Der Betrag steht ohne Minus da und wird negativ gebucht. */
 export function PayDialog({ d, state, refund, onClose }: { state: AppState; d: { id: number; open: string; number: string | null }; refund?: boolean; onClose: () => void }) {
-  const { t } = useT(), { busy, run } = useBusy(), [x, set] = useState({ date: localToday(), amount: d.open, type: 'payment' as 'payment' | 'skonto' | 'writeoff', note: '' }), [how, setHow] = useState<'bank' | 'cash' | 'card'>('bank'), [device, setDevice] = useState(false), [slip, setSlip] = useState<number | null>(null), pay = x.type === 'payment', till = state.till === 'ready' && pay, term = !!state.card && pay && !refund, bar = till && how === 'cash', card = term && how === 'card'
-  // Ohne TSE gehört Bargeld ins Kassenbuch. Ist beides noch aus, erklärt der Dialog kurz die zwei Wege.
-  const toast = useToast(), book = pay && how === 'cash' && !till, choose = book && !state.cashbook, live = liveAccounts(state), { data: own } = useLoad(() => api.docAccount(d.id), [d.id]), [on, setOn] = useState<string>(), { data: cash } = useLoad(() => (state.cashbook ? api.cash() : Promise.resolve(null)), [state.cashbook]), [no, setNo] = useState<string>(), [start, setStart] = useState(''), receipt = no ?? cash?.receipt ?? '', signed = refund ? m2(dec(x.amount).abs().neg()) : x.amount
-  if (device) return <CardDialog input={{ kind: 'settle', docId: d.id, amount: x.amount }} state={state} onDone={(o) => { setDevice(false); if (o.nr) setSlip(o.nr); else onClose() }} onClose={() => setDevice(false)} />
-  if (slip !== null) return <SlipDialog nr={slip} state={state} onClose={onClose} />
+  const { t } = useT(), { busy, run } = useBusy(), [x, set] = useState({ date: localToday(), amount: d.open, type: 'payment' as 'payment' | 'skonto' | 'writeoff', note: '' }), [how, setHow] = useState<'bank' | 'cash' | 'card'>('bank'), [device, setDevice] = useState(false), pay = x.type === 'payment', term = !!state.card && pay && !refund, card = term && how === 'card'
+  // Bargeld gehört ins Kassenbuch. Ist es noch aus, erklärt der Dialog kurz, wofür es da ist.
+  const toast = useToast(), book = pay && how === 'cash', choose = book && !state.cashbook, live = liveAccounts(state), { data: own } = useLoad(() => api.docAccount(d.id), [d.id]), [on, setOn] = useState<string>(), { data: cash } = useLoad(() => (state.cashbook ? api.cash() : Promise.resolve(null)), [state.cashbook]), [no, setNo] = useState<string>(), [start, setStart] = useState(''), receipt = no ?? cash?.receipt ?? '', signed = refund ? m2(dec(x.amount).abs().neg()) : x.amount
+  if (device) return <CardDialog input={{ kind: 'settle', docId: d.id, amount: x.amount }} state={state} onDone={onClose} onClose={() => setDevice(false)} />
   return <Modal title={`${t(refund ? 'rf_do' : 'act_pay')}, ${d.number}`} onClose={onClose} footer={<><Button onClick={onClose}>{t('cancel')}</Button>{!choose && <Button kind="primary" busy={busy} disabled={book && (!receipt.trim() || !dec(x.amount).gt(0))} onClick={() => card ? setDevice(true) : void run(async () => {
-      if (bar) { setSlip(await api.tillSettle(d.id, signed)); return }
       if (book) { if (cash && !cash.started) await api.cashStart(start || '0', x.date); await api.cashPay({ docId: d.id, amount: signed, date: x.date, receipt }); toast.ok(t('ti_booked')) }
       else await api.paymentAdd({ docId: d.id, ...x, amount: signed, note: x.note || undefined, account: pay ? on ?? own ?? undefined : undefined })
       onClose()
     })}>{t(card ? 'pay_card_go' : 'save')}</Button>}</>}>
     {!refund && <Segmented label={t('ed_payment')} value={x.type} onChange={(type) => set({ ...x, type })} options={(['payment', 'skonto', 'writeoff'] as const).map((v) => ({ value: v, label: t(`pt_${v}` as Key) }))} />}
     {pay && <Segmented label={t('ti_way')} value={card ? 'card' : how === 'cash' ? 'cash' : 'bank'} onChange={setHow} options={[{ value: 'bank' as const, label: t('ti_way_bank') }, { value: 'cash' as const, label: t('sa_cash') }, ...(term ? [{ value: 'card' as const, label: t('sa_card') }] : [])]} />}
-    {choose ? <CashChoice state={state} onTill={() => { onClose(); location.hash = '#/till' }} /> : <div className="grid g2">{pay && how === 'bank' && live.length > 1 && <Field label={t(refund ? 'ac_paid_from' : 'ac_paid_to')} className="span2">{(id) => <AccountSelect id={id} state={state} value={on ?? own ?? live[0]?.id ?? ''} onChange={setOn} />}</Field>}<Field label={t('amount')} hint={x.amount !== d.open ? <button type="button" className="link" onClick={() => set({ ...x, amount: d.open })}>{t('pay_full')}: {fmtEur(d.open)}</button> : undefined}>{(id) => <Num id={id} min={2} max={2} value={x.amount} onChange={(amount) => set({ ...x, amount })} />}</Field>{!bar && !card && <><Field label={t('date')}>{(id) => <DateInput id={id} value={x.date} onChange={(date) => set({ ...x, date })} />}</Field>{book ? <Field label={t('cb_receipt')} className={cash && !cash.started ? undefined : 'span2'} hint={t(refund ? 'cb_receipt_back' : 'cb_receipt_h')}>{(id) => <Text id={id} value={receipt} onChange={setNo} />}</Field> : <Field label={t('note')} optional className="span2">{(id) => <Text id={id} value={x.note} onChange={(note) => set({ ...x, note })} />}</Field>}
+    {choose ? <CashChoice state={state} /> : <div className="grid g2">{pay && how === 'bank' && live.length > 1 && <Field label={t(refund ? 'ac_paid_from' : 'ac_paid_to')} className="span2">{(id) => <AccountSelect id={id} state={state} value={on ?? own ?? live[0]?.id ?? ''} onChange={setOn} />}</Field>}<Field label={t('amount')} hint={x.amount !== d.open ? <button type="button" className="link" onClick={() => set({ ...x, amount: d.open })}>{t('pay_full')}: {fmtEur(d.open)}</button> : undefined}>{(id) => <Num id={id} min={2} max={2} value={x.amount} onChange={(amount) => set({ ...x, amount })} />}</Field>{!card && <><Field label={t('date')}>{(id) => <DateInput id={id} value={x.date} onChange={(date) => set({ ...x, date })} />}</Field>{book ? <Field label={t('cb_receipt')} className={cash && !cash.started ? undefined : 'span2'} hint={t(refund ? 'cb_receipt_back' : 'cb_receipt_h')}>{(id) => <Text id={id} value={receipt} onChange={setNo} />}</Field> : <Field label={t('note')} optional className="span2">{(id) => <Text id={id} value={x.note} onChange={(note) => set({ ...x, note })} />}</Field>}
       {book && cash && !cash.started && <Field label={t('cb_start_a')} hint={t('cb_start_once')}>{(id) => <Num id={id} min={2} max={2} value={start} onChange={setStart} />}</Field>}</>}</div>}
     {!!state.closed && x.date !== '' && x.date.slice(0, 7) <= state.closed && <div className="note"><span>{t('mc_late')}</span></div>}
     {pay && how === 'cash' && !choose && dec(x.amount).gte(10000) && <div className="note warn"><span>{t('cb_big')}</span></div>}
@@ -114,7 +110,7 @@ export function PayDialog({ d, state, refund, onClose }: { state: AppState; d: {
 }
 export function RepeatDialog({ d, onClose, onDone }: { d: DocDetail; onClose: () => void; onDone: () => void }) {
   const { t } = useT(), { busy, run } = useBusy(), [x, set] = useState({ name: `${d.partner}, ${d.data.lines[0]?.name ?? ''}`.slice(0, 80), interval: 'monthly' as 'monthly' | 'quarterly' | 'halfyearly' | 'yearly', next_date: addDays(localToday(), 30), end_date: '' })
-  return <Modal title={t('act_recurring')} onClose={onClose} footer={<><Button onClick={onClose}>{t('cancel')}</Button><Button kind="primary" busy={busy} onClick={() => void run(async () => { await api.recurringSave({ ...x, end_date: x.end_date || null, active: 1, data: { ...d.data, preceding: undefined, sourceIds: undefined } }); onDone() })}>{t('save')}</Button></>}>
+  return <Modal title={t('act_recurring')} onClose={onClose} footer={<><Button onClick={onClose}>{t('cancel')}</Button><Button kind="primary" busy={busy} onClick={() => void run(async () => { await api.recurringSave({ ...x, end_date: x.end_date || null, active: 1, data: { ...d.data, preceding: undefined, sourceIds: undefined, till: undefined, card: undefined } }); onDone() })}>{t('save')}</Button></>}>
     <div className="grid g2"><Field label={t('name')} className="span2">{(id) => <Text id={id} value={x.name} onChange={(name) => set({ ...x, name })} />}</Field><Field label={t('rec_interval')}>{(id) => <Select id={id} value={x.interval} onChange={(interval) => set({ ...x, interval })} options={(['monthly', 'quarterly', 'halfyearly', 'yearly'] as const).map((v) => ({ value: v, label: t(`ri_${v}` as Key) }))} />}</Field><Field label={t('rec_next')}>{(id) => <DateInput id={id} value={x.next_date} onChange={(next_date) => set({ ...x, next_date })} />}</Field><Field label={t('rec_end')} optional>{(id) => <DateInput id={id} value={x.end_date} onChange={(end_date) => set({ ...x, end_date })} />}</Field></div>
     <p className="muted">{t('rec_empty_b').split('. ').slice(1).join('. ')}</p>
   </Modal>

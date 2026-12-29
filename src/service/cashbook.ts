@@ -11,13 +11,12 @@ import { cashPdf } from '../pdf/cashbook.ts'
 import type { App } from './app.ts'
 import type { AccountKey } from './defaults.ts'
 import { cancelEntry, dropPayment, putPayment, writeEntry } from './entries.ts'
-import { tillReady } from './till.ts'
 import type { CashInput, CashKind, CashRow, CashState } from './types.ts'
 
 /**
  * Kassenbuch zu einer offenen Kasse, also einer Geldkassette ohne elektronische Aufzeichnung.
  * Es übernimmt, was vorher auf Papier festgehalten wurde (Quittung, Kassenbericht), wie es Nr. 1.5.3 des AEAO zu § 146a AO für Buchhaltungsprogramme beschreibt.
- * Deshalb verlangt jede Zahlung zu einer Rechnung die Nummer der Quittung, und das Programm druckt hier selbst keine. Wer am Tresen verkauft, braucht die Kasse mit TSE (till.ts).
+ * Deshalb verlangt jede Zahlung zu einer Rechnung die Nummer der Quittung, und das Programm druckt hier selbst keine. Eine Kasse für den Verkauf am Tresen ist das nicht.
  */
 interface Raw { id: number; date: string; kind: CashKind; amount: string; text: string; receipt: string; doc_id: number | null; entry_id: number | null; ref_id: number | null; bank_tx: number | null; bank_made: number; created_at: string }
 const ISO = /^\d{4}-\d{2}-\d{2}$/
@@ -25,14 +24,13 @@ const TEXT: Record<Exclude<CashKind, 'settle' | 'expense' | 'income' | 'count'>,
 const OUT = new Set<CashKind>(['bank_out', 'private_out', 'expense'])
 const all = (app: App): Raw[] => app.db.all<Raw>('SELECT * FROM cash_book ORDER BY date, id')
 const sum = (l: Pick<Raw, 'amount'>[]): Big => l.reduce((s, r) => s.plus(r.amount), dec(0))
-/** Kassenbuch eingeschaltet und zuständig. Ist die Kasse mit TSE eingerichtet, läuft alles Bargeld dort. */
-export const cashOn = (app: App): boolean => app.prefs().modules.includes('cashbook') && !tillReady(app)
+export const cashOn = (app: App): boolean => app.prefs().modules.includes('cashbook')
 
 /** Schreibt eine Zeile. Zeilen sind sofort fest, Fehler werden mit einer Gegenbuchung aufgehoben. Nur in einer Transaktion aufrufen. */
 function add(app: App, x: { date: string; kind: CashKind; amount: Big; text: string; receipt?: string; docId?: number; entryId?: number; ref?: number; tx?: number; made?: boolean }): number {
   if (!ISO.test(x.date)) throw new AppError('required', 'date')
   if (x.date > localToday()) throw new AppError('cash_future')
-  if (!x.ref && x.kind !== 'opening' && !cashOn(app)) throw new AppError(tillReady(app) ? 'cash_till' : 'cash_off')
+  if (!x.ref && x.kind !== 'opening' && !cashOn(app)) throw new AppError('cash_off')
   let rows = all(app)
   if (!rows.length && x.kind !== 'opening') { add(app, { date: x.date, kind: 'opening', amount: dec(0), text: TEXT.opening }); rows = all(app) }
   if (rows.length && x.date < rows[0].date) throw new AppError('cash_before', fmtDate(rows[0].date))
@@ -74,7 +72,7 @@ export function cashPay(app: App, x: { docId: number; amount: string; date: stri
 export function cashMove(app: App, x: CashInput): number {
   const a = r2(dec(x.amount)), c = app.company(), text = x.text?.trim() ?? '', kind: MoveKind = x.kind
   if (a.lte(0)) throw new AppError('amount_zero')
-  if (kind.startsWith('private') && corporate(c)) throw new AppError('till_private')
+  if (kind.startsWith('private') && corporate(c)) throw new AppError('cash_private')
   if (kind !== 'expense' && kind !== 'income') return app.db.tx(() => add(app, { date: x.date, kind, amount: OUT.has(kind) ? a.neg() : a, text: text || TEXT[kind], receipt: x.receipt }))
   if (!text) throw new AppError('required', 'supplier')
   const rate = c.smallBusiness ? '0' : x.rate ?? '19', guess = guessCategory(text, kind === 'income')
@@ -144,7 +142,7 @@ export async function cashSheet(app: App, month: string): Promise<{ name: string
 export const cashRows = (app: App, from: string, to: string): (string | number | null)[][] => { let b = dec(0); return all(app).flatMap((r) => { b = b.plus(r.amount); return r.date < from || r.date > to ? [] : [[r.id, r.date, r.receipt, r.text, dec(r.amount).gt(0) ? r.amount : '', dec(r.amount).lt(0) ? m2(dec(r.amount).neg()) : '', m2(b), r.ref_id, r.created_at]] }) }
 
 const BOOK: Record<Exclude<CashKind, 'opening' | 'settle'>, AccountKey> = { bank_out: 'TRANSIT', bank_in: 'TRANSIT', private_out: 'PRIV_OUT', private_in: 'PRIV_IN', expense: 'CASH_OTHER', income: 'CASH_OTHER', count: 'CASH_DIFF' }
-/** Kassenbuch als Buchungssätze, genau wie bei der Kasse mit TSE: Die Erlöse stehen schon bei den Rechnungen. */
+/** Kassenbuch als Buchungssätze. Die Erlöse stehen schon bei den Rechnungen und werden hier nicht wiederholt. */
 export function cashBookBookings(app: App, from: string, to: string, account: (k: AccountKey) => string, debtorOf: (no?: string) => string): Booking[] {
   return all(app).filter((r) => r.date >= from && r.date <= to && r.kind !== 'opening' && !dec(r.amount).eq(0)).map((r): Booking => {
     const src = r.kind === 'settle' && r.doc_id !== null ? app.source(r.doc_id) : undefined

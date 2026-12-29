@@ -1,9 +1,9 @@
 import type { DocKind } from './types.ts'
 
 /** Zuschaltbare Teile des Programms. Abschalten blendet nur aus, vorhandene Belege bleiben erhalten und erreichbar. */
-export const MODULES = ['quotes', 'orders', 'recurring', 'progress', 'self_billing', 'bank', 'expenses', 'vat', 'stock', 'labels', 'quick_sale', 'time', 'measure', 'shops', 'cashbook', 'till'] as const
-/** Bleibt aus, bis es jemand ausdrücklich einschaltet. Eine Kasse mit Bargeld bringt Pflichten mit sich (TSE, Kassenmeldung), auch ein Kassenbuch muss man täglich führen, Onlineshops brauchen einen Zugang. */
-export const OPT_IN: readonly ModuleId[] = ['shops', 'cashbook', 'till']
+export const MODULES = ['quotes', 'orders', 'recurring', 'progress', 'self_billing', 'bank', 'expenses', 'vat', 'stock', 'labels', 'quick_sale', 'time', 'measure', 'shops', 'cashbook'] as const
+/** Bleibt aus, bis es jemand ausdrücklich einschaltet. Ein Kassenbuch muss man täglich führen, Onlineshops brauchen einen Zugang. */
+export const OPT_IN: readonly ModuleId[] = ['shops', 'cashbook']
 export const USUAL: readonly ModuleId[] = MODULES.filter((m) => !OPT_IN.includes(m))
 export type ModuleId = (typeof MODULES)[number]
 
@@ -25,5 +25,5 @@ export type Trade = keyof typeof TRADES
 export const tradeOf = (all: readonly ModuleId[]): Trade | undefined => { const on = all.filter((m) => !OPT_IN.includes(m)); return (Object.keys(TRADES) as Trade[]).find((k) => TRADES[k].length === on.length && TRADES[k].every((m) => on.includes(m))) }
 /** Module einer Branche. Was nur ausdrücklich eingeschaltet wird, bleibt dabei, wie es ist. */
 export const tradeModules = (t: Trade, now: readonly ModuleId[]): ModuleId[] => MODULES.filter((m) => (OPT_IN.includes(m) ? now : TRADES[t]).includes(m))
-/** Schaltet ein Modul um. Die Kasse braucht den Verkaufsbildschirm. */
-export const toggled = (now: readonly ModuleId[], m: ModuleId, on: boolean): ModuleId[] => MODULES.filter((x) => (x === m ? on : now.includes(x) || (on && m === 'till' && x === 'quick_sale')) && !(x === 'till' && m === 'quick_sale' && !on))
+/** Schaltet ein Modul um */
+export const toggled = (now: readonly ModuleId[], m: ModuleId, on: boolean): ModuleId[] => MODULES.filter((x) => (x === m ? on : now.includes(x)))

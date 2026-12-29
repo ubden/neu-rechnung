@@ -469,8 +469,6 @@ export class Db {
     let db: DatabaseSync | undefined
     try { db = new DatabaseSync(path, { readOnly: true }); const has = db.prepare('SELECT 1 FROM audit WHERE id = ? AND hash = ?'); return marks.every((m) => has.get(m.id, m.hash)) ? (db.prepare('SELECT id, hash, at FROM audit ORDER BY id DESC LIMIT 1').get() as Head | undefined) : undefined } catch { return undefined } finally { db?.close() }
   }
-  /** Steht in der Sicherung eine Kasse, die noch in Betrieb ist? */
-  static liveTill(path: string): boolean { const db = new DatabaseSync(path, { readOnly: true }); try { return !!db.prepare('SELECT 1 FROM till_tse WHERE retired_at IS NULL LIMIT 1').get() } catch { return false } finally { db.close() } }
   static check(path: string): void {
     let db: DatabaseSync | undefined
     try {

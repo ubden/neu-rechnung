@@ -6,7 +6,7 @@
 
 [![Tests](https://github.com/ubden/neu-rechnung/actions/workflows/test.yml/badge.svg)](https://github.com/ubden/neu-rechnung/actions/workflows/test.yml) [![Sürüm](https://img.shields.io/github/v/release/ubden/neu-rechnung?label=S%C3%BCr%C3%BCm)](https://github.com/ubden/neu-rechnung/releases/latest) [![Lisans](https://img.shields.io/badge/Lisans-Apache--2.0-0b6e4f)](LICENSE) ![Windows, macOS, Linux](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-0b6e4f)
 
-**XRechnung ve ZUGFeRD kesin, doğrulayın, gönderin ve alın.** Teklif, ödeme ihtarı (Mahnung), banka eşleştirme, gelir gider özeti (EÜR) ve DATEV dışa aktarma da içinde; isterseniz kasa, stok ve online mağaza da. Program kendi bilgisayarınızda çalışır: hesap yok, abonelik yok, fatura sınırı yok. Almanya'da çalışan serbest meslek sahipleri, küçük işletmeler (Kleinunternehmer), ustalar ve esnaf için yapıldı.
+**XRechnung ve ZUGFeRD kesin, doğrulayın, gönderin ve alın.** Teklif, ödeme ihtarı (Mahnung), banka eşleştirme, gelir gider özeti (EÜR) ve DATEV dışa aktarma da içinde; isterseniz hızlı satış, stok ve online mağaza da. Program kendi bilgisayarınızda çalışır: hesap yok, abonelik yok, fatura sınırı yok. Almanya'da çalışan serbest meslek sahipleri, küçük işletmeler (Kleinunternehmer), ustalar ve esnaf için yapıldı.
 
 ### [Neu-Rechnung'u ücretsiz indirin](https://github.com/ubden/neu-rechnung/releases/latest)
 
@@ -24,9 +24,9 @@ Kurulum ve kayıt yok, uydurma bir firmayla açılır. Girdikleriniz tarayıcıd
 
 - **Hatalı e-fatura dışarı çıkmaz.** Her e-fatura kesilmeden önce KoSIT'in resmi kurallarından geçer. Geçmezse program neyin eksik olduğunu söyler. 108 örnek faturanın 108'i [resmi doğrulayıcıdan](#doğrulama-nasıl-çalışır) da geçti.
 - **Rakamlarınız sizde kalır.** Faturalar, müşteriler ve fişler kendi bilgisayarınızda bir klasörde durur. Hesap açmazsınız, kullanım verisi toplanmaz. Bulut yedeği yalnızca siz açarsanız çalışır ve kendi anahtarınızla şifrelenir.
-- **Gerçekten ücretsiz.** Bütün özellikler açık; istediğiniz kadar fatura, müşteri ve firma. Kaynak kodu Apache-2.0 lisanslı. Ücret ancak üçüncü taraflarda doğar, örneğin kasanın TSE'si için.
+- **Gerçekten ücretsiz.** Bütün özellikler açık; istediğiniz kadar fatura, müşteri ve firma. Kaynak kodu Apache-2.0 lisanslı. Ücret ancak üçüncü taraflarda doğar, örneğin kart cihazı için.
 - **Mümkün olduğunca az yazarsınız.** Satıcıyı, tutarı ve tarihi program PDF'ten ve e-faturadan okur. Banka hareketine uygun faturayı önerir. Tekrar edenleri aklında tutar.
-- **Birçok program yerine tek program.** Teklif, fatura, ihtar, gider, banka, EÜR, stok, etiket, çalışma süresi, metraj, kasa ve online mağaza. İhtiyaç duymadığınızı kapatırsınız, menüden kaybolur.
+- **Birçok program yerine tek program.** Teklif, fatura, ihtar, gider, banka, EÜR, stok, etiket, çalışma süresi, metraj, kasa defteri ve online mağaza. İhtiyaç duymadığınızı kapatırsınız, menüden kaybolur.
 - **Çift tıklayın, hazır.** Java, LibreOffice, Docker, veritabanı ya da yönetici yetkisi gerekmez. Güncellemeler kendiliğinden gelir.
 - **İsterseniz birlikte çalışırsınız.** Kendi [sunucunuzda](docs/server.md) (beta) Neu-Rechnung tarayıcıda ve telefonda, kullanıcılar ve rollerle çalışır. Veriler yine sizde kalır.
 
@@ -38,7 +38,7 @@ Kurulum ve kayıt yok, uydurma bir firmayla açılır. Girdikleriniz tarayıcıd
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/tr-vergleich-dunkel.png">
-  <img alt="Neu-Rechnung, Fakturama, Rechly Desktop, Lexware Office ve sevdesk karşılaştırması: fiyat, açık kaynak, verilerin yeri, e-fatura, ihtar, online mağazalar, kasa, banka, KDV ve telefon. Bütün bilgiler aşağıdaki tabloda metin olarak da var." src="docs/images/tr-vergleich.png">
+  <img alt="Neu-Rechnung, Fakturama, Rechly Desktop, Lexware Office ve sevdesk karşılaştırması: fiyat, açık kaynak, verilerin yeri, e-fatura, ihtar, online mağazalar, kasa defteri, banka, KDV ve telefon. Bütün bilgiler aşağıdaki tabloda metin olarak da var." src="docs/images/tr-vergleich.png">
 </picture>
 
 <details>
@@ -54,7 +54,6 @@ Kurulum ve kayıt yok, uydurma bir firmayla açılır. Girdikleriniz tarayıcıd
 | XRechnung ve ZUGFeRD | var | var | var | var | var |
 | Ödeme ihtarı (Mahnung) | var, üç aşamalı | var | geciken faturalar listesi, aşamalı ihtar web sürümünde | var | var, aşamalı, Buchhaltung paketinden itibaren |
 | Online mağazalar | Shopify, Amazon, Gambio, xt:Commerce, modified, osCommerce ¹ | xt:Commerce, modified, Gambio, osCommerce, WooCommerce deneme aşamasında | – | eklentilerle | iş ortaklarının entegrasyonlarıyla |
-| TSE'li kasa | **Epson, fiskaly** ¹ | – | – | – | – |
 | Banka hareketleri | dosya olarak hesap özeti, sınırsız hesap. Kendi kaydınızla doğrudan alma (FinTS) ¹ | – | – | internet bankacılığı bağlantısı | internet bankacılığı bağlantısı, Buchhaltung paketinden itibaren |
 | Kasa defteri (Kassenbuch) | var | – | – | var, L paketinden itibaren | [var](https://hilfe.sevdesk.de/de/articles/9360787-kassenbuch), Buchhaltung paketinden itibaren |
 | KDV ön beyanı (Umsatzsteuer-Voranmeldung) | rakamlar ve Mein ELSTER’e yüklenecek dosya. Kendi geliştirici erişiminizle doğrudan gönderim ¹ | ortak yazılım üzerinden | – | var, L paketinden itibaren | var, Buchhaltung paketinden itibaren |
@@ -100,7 +99,7 @@ Görsellerdeki bütün firma ve kişiler uydurmadır.
 - **Hesap özetleri:** internet bankacılığından indirdiğiniz özeti (CAMT, MT940, CSV veya Excel) pencereye sürükleyin. Hangi hesaba ait olduğunu program dosyadan anlar.
 - **ELSTER’e doğrudan gönderim (beta)** (siz açana kadar kapalıdır): Ön beyan, düzeltme, sürekli ek süre (Dauerfristverlängerung) ve özel ön ödeme programın içinden vergi dairesine gider. Önce resmi denetim çalışır; aktarım numarası ve protokol saklanır. Bunun için ELSTER’de kendi geliştirici erişiminiz ve vergi idaresinin ERiC yazılımı gerekir. ERiC programla birlikte gelmez, başvurunuz da reddedilebilir. Çoğu kişi için dosya yükleme daha kolay yoldur.
 - **Hesap sorgulama (FinTS, beta)** (siz açana kadar kapalıdır): Hareketler tek düğmeyle veya her gün doğrudan Alman bankanızdan gelir; onay banka uygulamasında, photoTAN veya chipTAN ile. Bunun için bir kez Alman bankalar birliğinden ücretsiz kayıt numarası alırsınız, program adımları gösterir. Yalnızca okur, para gönderemez.
-- **Kasa defteri** (siz açana kadar kapalıdır): ara sıra nakit alan ve elle makbuz yazan işletmeler için. Bakiye, faturaya nakit ödeme, gider, bankaya yatırma, sayım ve aylık PDF. Kayıtlar yalnızca ters kayıtla geri alınır.
+- **Kasa defteri** (siz açana kadar kapalıdır): işletmedeki nakit para için. Bankadan para çekersiniz, onunla alışveriş yaparsınız, elle yazdığınız makbuzları işlersiniz, kalanı bankaya yatırırsınız. Bakiye, sayım ve aylık PDF de içindedir. Kayıtlar yalnızca ters kayıtla geri alınır.
 - **KDV ön beyanı:** Program rakamları fatura ve giderlerden hesaplar, son günü söyler ve Mein ELSTER’e yüklenecek dosyayı hazırlar. Her rakamın arkasındaki belgeleri gösterir. Beyanı orada siz gönderirsiniz. Program ödemelere uygun faturayı önerir; Skonto, kısmi ödeme ve toplu havaleyi de tanır, tekrar edenleri öğrenir.
 - **Giderler:** fişi fotoğraf, PDF veya e-fatura olarak bırakın. PDF ve e-faturadan satıcıyı, tutarı, tarihi ve KDV'yi program okur; fotoğrafta genellikle üç alan doldurursunuz.
 - **Gelir ve gider özeti (EÜR):** Anlage EÜR formunun satırlarına göre; amortisman, %70 temsil yemeği ve kilometre gideri dahil. Mali müşavir için PDF ve CSV olarak alınır.
@@ -113,11 +112,11 @@ Görsellerdeki bütün firma ve kişiler uydurmadır.
 - **Metraj (Aufmaß):** odayı bir kez ölçün; duvar, tavan, zemin ve çevreyi program hesaplar. “3,20 x 2,50 - 0,8” gibi hesapları da anlar. Kalemler ve fiyatlar tekliften veya siparişten gelir. Fatura ölçülen miktara göre, hakediş veya kesin hesap olarak da kesilir ve metraj sayfası eklenir.
 - **Özel müşteriler için işçilik tutarı** (§ 35a EStG): payı biliniyorsa program faturaya kendisi yazar.
 
-### Dükkân ve kasa
+### Dükkân
 
 - **Hızlı satış:** ürünü okutun veya dokunun, kartla, GiroCode ile ya da faturayla satın. Belge A4 veya 80 ve 58 mm fiş olarak basılır, iade birkaç tıkla biter.
-- **Kart cihazı ve para çekmecesi:** Ayarlar, Cihazlar altında bir kez bağlanır. Tutar kart cihazına kendiliğinden gider, ödeme geçince belge hazırdır; iade, iptal ve açık faturalarda da böyledir. Bağlantı koparsa program ödemenin geçip geçmediğini cihaza sorar. Çekmece nakitte kendiliğinden açılır.
-- **Nakit kasa** (siz açana kadar kapalıdır): banknota dokunun, para üstü ekranda. Her işlem bir TSE ile imzalanır: Epson’un USB belleği ya da microSD kartı veya fiskaly’nin bulut TSE’si. Fişte QR kod bulunur. Bozuk para, nakit gider, gün sonu, vergi dairesine bildirim bilgileri, TSE verileriyle DSFinV-K 2.4 dışa aktarması ve DATEV için kasa defteri de içindedir. Koşullar [Sınırlar](#sınırlar) bölümünde.
+- **Kart cihazı:** Ayarlar, Cihazlar altında bir kez bağlanır. Tutar kart cihazına kendiliğinden gider, ödeme geçince belge hazırdır; iadelerde ve açık faturalarda da böyledir. Bağlantı koparsa program ödemenin geçip geçmediğini cihaza sorar.
+- **Nakit satış yok:** Neu-Rechnung bir fatura programıdır, yazarkasa değildir. Nedeni [Sınırlar](#sınırlar) bölümünde.
 - **Stok:** satış ve irsaliye stoktan düşer, tedarikçinin e-faturası isterseniz stoğa ekler. El okuyucusuyla sayım, azalan ürün uyarısı ve değeriyle birlikte envanter listesi vardır.
 - **Etiketler:** barkodlu, birim fiyatlı (Grundpreis) ve depozitolu fiyat etiketleri; yaygın A4 kâğıtları ve etiket yazıcıları hazır gelir. Yarım kalan kâğıtta program boş yerden devam eder. Kendi tasarımınızı fareyle yaparsınız.
 
@@ -163,7 +162,7 @@ docker compose up -d
 
 **Sunucu beta aşamasındadır.** Bağımsız bir güvenlik incelemesi henüz yapılmadı. Onu kendi ağınızda veya bir VPN arkasında çalıştırın, internete açık bırakmayın.
 
-Nakit kasa sunucuda yoktur, yalnızca bilgisayara kurulan programdadır. Ayrıntılar [sunucu kılavuzunda](docs/server.md) (Almanca).
+Kart cihazı yalnızca bilgisayara kurulan programda çalışır. Ayrıntılar [sunucu kılavuzunda](docs/server.md) (Almanca).
 
 ## Sık sorulan sorular
 
@@ -183,7 +182,7 @@ Evet. Fatura yazmak, doğrulamak, yazdırmak ve kaydetmek için bağlantı gerek
 Fatura, teklif, ihtar, gider, EÜR hazırlığı ve KDV ön beyanının rakamları için evet. Havale, maaş bordrosu ve mağazalardan indirilen telefon uygulaması burada yoktur.
 
 **Nakit ödeme alabilir miyim?**
-Evet. Ara sıra alıyorsanız elle makbuz yazar, programdaki kasa defterine işlersiniz. Tezgâhta satış yapıp fişi programa yazdırıyorsanız TSE’li kasa gerekir. 2028’den itibaren yıllık toplam cirosu 100.000 avroyu aşan birçok işletme için elektronik kasa [zorunlu oluyor](https://www.haufe.de/steuern/gesetzgebung-politik/gesetz-zur-einfuehrung-einer-kassenpflicht_168_691756.html).
+Evet, ama bu program yazarkasa değildir. Ara sıra nakit alıyorsanız elle makbuz yazar, kasa defterine işlersiniz. Tezgâhta nakit satıp fiş yazdırmak istiyorsanız başka bir sağlayıcıdan TSE’li bir kasa gerekir. 2028’den itibaren yıllık toplam cirosu 100.000 avroyu aşan birçok işletme için elektronik kasa [zorunlu oluyor](https://www.haufe.de/steuern/gesetzgebung-politik/gesetz-zur-einfuehrung-einer-kassenpflicht_168_691756.html).
 
 **§ 19 UStG'ye göre Kleinunternehmer'e uygun mu?**
 Evet. Kurulumda bir kutuyu işaretlemeniz yeter; program faturayı KDV'siz keser ve yasanın istediği notu ekler.
@@ -235,7 +234,7 @@ Her şey kendi bilgisayarınızda tek klasörde durur:
 | macOS | `~/Library/Application Support/Neu-Rechnung/Daten` |
 | Linux | `~/.config/Neu-Rechnung/Daten` |
 
-- Kullanım verisi toplanmaz. Program yalnızca kendi posta sunucunuza ve, siz açarsanız, kendi bulut deponuza, kasanın TSE’sine, kart cihazına, bankanıza, ELSTER’e ve online mağazalarınıza bağlanır. Buna günde iki kez GitHub’a sorulan yeni sürüm sorusu eklenir. Bu sorguda kimliğiniz veya verileriniz bulunmaz, isterseniz kapatırsınız. Ağınızda cihaz aramasını yalnızca siz düğmeye basınca yapar.
+- Kullanım verisi toplanmaz. Program yalnızca kendi posta sunucunuza ve, siz açarsanız, kendi bulut deponuza, kart cihazına, bankanıza, ELSTER’e ve online mağazalarınıza bağlanır. Buna günde iki kez GitHub’a sorulan yeni sürüm sorusu eklenir. Bu sorguda kimliğiniz veya verileriniz bulunmaz, isterseniz kapatırsınız. Ağınızda cihaz aramasını yalnızca siz düğmeye basınca yapar.
 - E-posta parolalarını işletim sistemi şifreler. Yalnızca o bilgisayarda geçerlidirler, başka bilgisayara geçince yeniden girilmeleri gerekir.
 - Kesilen belgeler, ödemeler ve gelen dosyalar değiştirmeye ve silmeye karşı kilitlidir. Zincirleme kayıt, veritabanına yapılan müdahaleyi belli eder. Program bunu haftada bir yeniden hesaplar ve eski bir veritabanı konulduğunda uyarır.
 - **Yedek almak sizin sorumluluğunuzdadır.** Ayarlar → Yedekleme bölümünde ikinci bir diskte klasör seçin, her gün otomatik kopya alınır. İsterseniz aynı yerden buluta yedeklemeyi kurun: veriler yüklenmeden önce AES-256 ile şifrelenir, anahtar sizde kalır. Kurtarma dosyası olmadan yedeği kimse açamaz, bu yüzden onu bilgisayardan ayrı bir yerde saklayın.
@@ -248,13 +247,13 @@ Neyin saklandığı, verilerin bilgisayardan ne zaman çıktığı ve nasıl sil
 Programa güvenmeden önce bu maddeleri okuyun.
 
 - Program vergi danışmanlığı yerine geçmez ve GoBD sertifikası yoktur. Yasal durum 25.12.2026 tarihine göre işlendi. İş akışınızı bir Steuerberater'e kontrol ettirin.
-- **Kasa, TSE’ler, kart cihazları ve para çekmecesi şimdiye kadar yalnızca taklitlerle denendi, gerçek cihaz ya da erişimle değil.** Önce ayrı bir deneme firmasında, fiskaly’de test anahtarıyla ya da Epson’un geliştirici TSE’siyle deneyin, gerçek nakit işlemeden önce kurulumu ve dışa aktarmayı mali müşavirinize gösterin. DSFinV-K dosyaları yayımlanmış tanıma göre kontrol edildi, vergi idaresinin denetim yazılımıyla değil. 2029’dan itibaren tutulan kayıtlar için daha yeni bir sürüm zorunludur.
+- **Kart cihazları şimdiye kadar yalnızca taklitlerle denendi, gerçek cihazla değil.** Kendinizinkini önce ayrı bir deneme firmasında deneyin, ilk ödemeleri cihazın gün sonu raporuyla karşılaştırın.
 - **Online mağaza bağlantıları şimdiye kadar yalnızca taklitlerle denendi, gerçek mağaza ve hesapla değil.** xt:Commerce, modified ve osCommerce dosyası gerçek PHP (5.6–8.4) ile MySQL ve MariaDB üzerinde çalıştırıldı, ama tablolar bizim hazırladığımız tablolardı. Az sayıda siparişle başlayın ve “Faturaları kendiliğinden kes” seçeneğini önce kapalı bırakın.
 - **Hesap sorgulama (FinTS) şimdiye kadar yalnızca taklit bir bankayla denendi, gerçek bir bankayla değil.** İlk hareketleri bankanızın hesap özetiyle karşılaştırın.
 - **KDV ön beyanı gerçek bir gönderimle henüz denenmedi.** Kendi geliştirici erişiminiz yoksa program hiçbir şey göndermez; Mein ELSTER’e yükleyeceğiniz dosyayı hazırlar, orada kontrol edip siz gönderirsiniz. Doğrudan gönderim şimdiye kadar yalnızca taklit bir ERiC ile sınandı. Orada önce “Yalnızca dene” seçeneğini açın ve ilk seferde her rakamı karşılaştırın. ARM işlemcili Linux bilgisayarlar için ERiC yoktur.
 - **Kasa defteri yazarkasanın yerini tutmaz.** Kâğıtta zaten yazdığınız kaydı devralır, bu yüzden kendisi makbuz yazdırmaz. İşletmenize yetip yetmediğini mali müşavirinize sorun.
 - DATEV dosyası, yayımlanmış biçim tanımına (EXTF 700) göre üretilir. Kestiğiniz faturaları içerir; § 14 Abs. 2 UStG Gutschrift belgeleri ve gelen faturalar içinde yoktur. İlk gerçek kullanımdan önce mali müşavirinizle deneme aktarımı yapın.
-- Kurulan program tek kişi ve tek bilgisayar içindir. Birden çok kişi için [sunucu](docs/server.md) vardır. **Sunucu beta aşamasındadır.** PostgreSQL dahil kendiliğinden sınanır. Bağımsız bir güvenlik incelemesi henüz yapılmadı, günlük işte ve çeşitli telefonlarda da denenmedi. Kasa, kart cihazı ve para çekmecesi orada yoktur.
+- Kurulan program tek kişi ve tek bilgisayar içindir. Birden çok kişi için [sunucu](docs/server.md) vardır. **Sunucu beta aşamasındadır.** PostgreSQL dahil kendiliğinden sınanır. Bağımsız bir güvenlik incelemesi henüz yapılmadı, günlük işte ve çeşitli telefonlarda da denenmedi. Kart cihazı orada çalışmaz.
 - Her sürüm macOS ve Linux’ta otomatik olarak kurulur, açılır ve bir e-faturayla denenir. Günlük kullanımda ise oralarda henüz az denendi.
 
 <details>
@@ -264,16 +263,15 @@ Programa güvenmeden önce bu maddeleri okuyun.
 - Gelir ve gider özeti vergi beyannamesi değildir, bilançonun yerini de tutmaz. Satır numaraları 2025 ve 2026 formlarına göredir. Şirket aracının özel kullanımı, karşılıklar ve özel amortismanlar yoktur.
 - Hesap sorgulama, PIN ve TAN ile FinTS sunan Alman bankalarıyla çalışır. Bazılarının adresini program bilir, diğerlerininki bankanın sitesinde yazar. Kredi kartı, menkul kıymet ve döviz hesapları alınmaz. CSV dosyalarını program sütunlarından tanır; bu, hazırladığımız örneklerle sınandı, her bankanın gerçek dosyasıyla değil.
 - Fotoğraftaki yazıyı program okumaz. Giderler henüz DATEV dosyasında yoktur.
-- Programla nakit satış yapıp fiş yazdırmak yalnızca sertifikalı bir güvenlik modülüyle (TSE) yapılabilir, [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) bunu şart koşar. Program iki yolu destekler: Epson TSE ve fiskaly’nin bulut TSE’si. fiskaly ile ücretli sözleşmeyi siz yaparsınız. Epson’un USB belleği bilgisayara takılır ve Epson’un Windows sürücüsünü ister. Ağ bağlantılı Epson fiş yazıcılarında microSD sürümü çalışır. Swissbit ve Diebold Nixdorf TSE’leri, arabirimleri açık olmadığı için çalışmaz.
+- Bir program nakit satışı ancak sertifikalı bir güvenlik modülüyle (TSE) kaydedip fişini yazdırabilir, [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html) bunu şart koşar. Bu yüzden hızlı satış kart, GiroCode ve fatura kabul eder, nakit kabul etmez. 0.8.0 sürümüne kadar TSE’li bir kasa vardı. Onu kullandıysanız fişleri, gün sonlarını ve DSFinV-K dışa aktarmasını “DATEV ve arşiv” sayfasında bulursunuz.
 - Kart cihazı ağa bağlı olmalı ve kasalar için ZVT arabirimini sunmalıdır, bunu ödeme kuruluşunuz açar. SumUp Solo da çalışır. Yalnızca seri ya da USB kablosu olan cihazlar desteklenmez.
-- Para çekmecesi fiş yazıcısına bağlı olmalıdır. Kendi USB bağlantısı olan çekmeceler çalışmaz.
 - Shopify, Dev Dashboard’da kendi uygulamanızı ister, adımlar programda yazılıdır. Son 60 günün siparişlerini verir. İş müşterisinin vergi numarası (USt-IdNr.) yalnızca müşteri kaydında ya da firma konumunda yazılıysa gelir.
 - Amazon’dan otomatik alma için “Profesyonel” satıcı hesabı ve ad ile adresler için Amazon’un onayı gerekir. Kararı Amazon verir ve başka koşulların yanında şifreli disk [ister](https://developer.amazonservices.com/policy-update-for-sp-api). Faturaları sizin yerinize Amazon kesiyorsa (KDV hesaplama hizmeti) bu modülü kullanmayın, yoksa iki fatura oluşur.
 - İadelerde Amazon yalnızca kendi kayıtlarını bildirir. Program tutarı önerir, siz onaylarsınız. İade faturaları Amazon’a yüklenmez.
 - Gambio için Gambio yönetiminden bir API-Token gerekir. xt:Commerce, modified ve osCommerce için mağazada HTTPS olmalı ve mağazanın dosyalarına erişebilmelisiniz. Bu mağazalar iadeleri ayrı bildirmez: sipariş küçülürse program iade faturası önerir. Nakit veya elden teslim siparişleri yalnızca gösterir.
 - Mağaza ödemeleri ve kesintileri banka hesabıyla eşleştirilmez, mağazalara stok bildirilmez. Siparişler, program o firmayla açıkken alınır.
 - Yurt dışındaki depolardan giden mal (örneğin Amazon’un Polonya’dan gönderdiği) yalnızca incelemeniz için gösterilir. OSS bildirimini siz yaparsınız.
-- Her firmanın bir kasası vardır. Bahşiş, hediye çeki ve birden çok kasiyer yoktur.
+- Hızlı satışta bahşiş ve hediye çeki yoktur.
 - Etiket ve fişlerin ölçüsü PDF üzerinde sınandı, her etiket ve fiş yazıcısında değil. Önce tek etiket basın. Eski fiyat ve son 30 günün en düşük fiyatı (§ 11 PAngV), programda kayıtlı fiyatlara dayanır.
 - Çalışma süreleri müşteriye fatura kesmek içindir, çalışanlar için yasal mesai kaydının yerini tutmaz.
 - Metraj odaları dikdörtgen kabul eder. Eğimli ve farklı şekiller hesap olarak yazılır. Küçük pencere ve kapıların düşülmemesi kuralı (VOB/C) yalnızca VOB kararlaştırıldıysa geçerlidir ve mesleğe göre değişir. Hazır ayar hepsini düşer.
@@ -294,6 +292,6 @@ Hata ve istekleri [Issue](../../issues) olarak yazın; gerçek fatura veya müş
 
 [Apache-2.0](LICENSE). Kullanılan üçüncü taraf kitaplıkların hepsi de açık kaynaktır. Lisanslarıyla birlikte [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) dosyasında yazar. Programı dağıtanlar [NOTICE](NOTICE) dosyasını korur.
 
-Amazon, DATEV, Epson, Fakturama, fiskaly, Gambio, Lexware, modified, osCommerce, PayPal, Rechly, sevdesk, Shopify, SumUp, xt:Commerce, ELSTER, ZUGFeRD ve XRechnung adları kendi sahiplerine aittir. Bu projenin onlarla bağlantısı yoktur.
+Amazon, DATEV, Fakturama, Gambio, Lexware, modified, osCommerce, PayPal, Rechly, sevdesk, Shopify, SumUp, xt:Commerce, ELSTER, ZUGFeRD ve XRechnung adları kendi sahiplerine aittir. Bu projenin onlarla bağlantısı yoktur.
 
 Powered by [Ubden®](https://www.ubden.com/)

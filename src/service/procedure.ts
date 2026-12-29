@@ -17,13 +17,12 @@ import { procedurePdf } from '../pdf/procedure.ts'
 import { FILE_SHOPS, SHOPS, SHOP_NAMES, type ShopId } from '../shops/order.ts'
 import { accounts, mainId } from './accounts.ts'
 import { VERSION, type App } from './app.ts'
-import { cardDevice } from './cards.ts'
 import { elsterUsed } from './elster.ts'
 import { fintsState } from './fints.ts'
 import { systemName } from './legal.ts'
 import { mailSettings } from './mailer.ts'
 import { formatNumber } from './numbering.ts'
-import { tseRows } from './till.ts'
+import { tillEnd, tseRows } from './till.ts'
 import { isRole, type Right, type RoleId } from './rights.ts'
 import type { Person, ProcedureAnswers, ProcedureArea, ProcedureState, ShopLink } from './types.ts'
 import { ruleOf, vatShown } from './vat.ts'
@@ -41,7 +40,7 @@ export interface ProcedureFacts {
   backup: { dir: string | null; cloud: string | null }
   vat: VatRule | null
   datev: string | null
-  till: { register: string; serial: string; provider: string; form: string | null; certId: string; until: string | null; test: boolean; card: string | null; drawer: boolean } | null
+  /** Kasse früherer Versionen, deren Aufzeichnungen noch aufbewahrt werden */ till: { registers: string[]; end: string } | null
   shops: { shop: ShopId; name: string; auto: boolean; send: boolean }[]
   oss: boolean
   /** Banken, deren Umsätze das Programm selbst holt. Fehlt, wenn es keine gibt. */
@@ -62,7 +61,7 @@ const OS: Record<string, string> = { win32: 'Windows', darwin: 'macOS', linux: '
 
 export function procedureFacts(app: App): ProcedureFacts {
   const c = app.company(), p = app.prefs(), mail = mailSettings(app), cloud = app.setting<{ provider: string; endpoint?: string }>('cloud'), on = (m: ModuleId) => p.modules.includes(m)
-  const preset = cloud && CLOUD_PRESETS.find((x) => x.id === cloud.provider), tse = on('till') ? tseRows(app).filter((t) => !t.retired).at(-1) : undefined, main = mainId(app), bank = on('bank') ? fintsState(app) : undefined
+  const preset = cloud && CLOUD_PRESETS.find((x) => x.id === cloud.provider), end = tillEnd(app), main = mainId(app), bank = on('bank') ? fintsState(app) : undefined
   return {
     company: { name: c.name, street: c.street, zip: c.zip, city: c.city, taxNumber: c.taxNumber, vatId: c.vatId, smallBusiness: !!c.smallBusiness },
     place: { dir: app.opt.dataDir, os: OS[process.platform] ?? process.platform, ...(app.opt.server ? { server: app.opt.server.database, split: app.opt.server.split } : {}) },
@@ -74,7 +73,7 @@ export function procedureFacts(app: App): ProcedureFacts {
     backup: { dir: app.autoDir() ?? null, cloud: cloud ? preset?.label ?? SYNC_LABELS[cloud.provider.replace(/-\d+$/, '')] ?? (cloud.endpoint ? new URL(cloud.endpoint).hostname : cloud.provider) : null },
     vat: vatShown(app) ? ruleOf(app.setting('vat'), Number(localToday().slice(0, 4))) : null,
     datev: p.datev.consultant || p.datev.client ? p.datev.chart : null,
-    till: tse ? { register: tse.register, serial: tse.info.serial, provider: tse.provider, form: tse.info.form ?? null, certId: tse.info.certId, until: tse.info.until ?? null, test: tse.info.test, card: cardDevice(app)?.name ?? null, drawer: p.drawer.on } : null,
+    till: end ? { registers: [...new Set(tseRows(app).map((t) => t.register))], end } : null,
     shops: on('shops') ? SHOPS.flatMap((shop) => { const l = app.setting<ShopLink>(`shop_${shop}`); return l ? [{ shop, name: l.name, auto: !!l.auto, send: !!l.send }] : [] }) : [],
     oss: p.oss,
     ...(bank?.ready && bank.links.length ? { fetch: bank.links.map((l) => ({ bank: l.bank, daily: l.saved })) } : {}),
@@ -85,7 +84,7 @@ export const factsDiffer = (a: ProcedureFacts, b: ProcedureFacts): ProcedureArea
 
 const MODULE_DE: Record<ModuleId, string> = {
   quotes: 'Angebote', orders: 'Aufträge und Lieferscheine', recurring: 'wiederkehrende Rechnungen', progress: 'Abschlags- und Schlussrechnungen', self_billing: 'Gutschriften nach § 14 Abs. 2 UStG', bank: 'Bank', expenses: 'Ausgaben und Gewinn', vat: 'Umsatzsteuer',
-  stock: 'Lager', labels: 'Etiketten', quick_sale: 'Schnellverkauf', time: 'Zeiten', measure: 'Aufmaß', shops: 'Onlineshops', cashbook: 'Kassenbuch', till: 'Kasse mit Bargeld',
+  stock: 'Lager', labels: 'Etiketten', quick_sale: 'Schnellverkauf', time: 'Zeiten', measure: 'Aufmaß', shops: 'Onlineshops', cashbook: 'Kassenbuch',
 }
 const ROLE_DE: Record<RoleId, [string, string]> = {
   owner: ['Inhaber', 'darf alles, auch Einstellungen, Benutzer und Sicherungen'], books: ['Buchhaltung', 'schreibt und bucht alles, exportiert und schließt Monate ab, ändert aber keine Einstellungen'],
@@ -108,7 +107,7 @@ function roleLines(people: Person[]): string[] {
 /** Der Text aus Einrichtung und Antworten. Er sagt nur, was das Programm wirklich tut oder der Nutzer angegeben hat. */
 export function procedureText(f: ProcedureFacts, a: ProcedureAnswers, version: string, system: string): ProcedureSection[] {
   const on = (m: ModuleId) => f.modules.includes(m), out: ProcedureSection[] = [], add = (title: string, ...text: (string | false | null | undefined | '')[]) => { out.push({ title, text: text.filter((x): x is string => !!x) }) }
-  const small = f.company.smallBusiness, cash = on('cashbook') && !f.till, often = a.rhythm === 'day' ? 'täglich' : 'mindestens einmal in der Woche', used = f.accounts.filter((x) => !x.off), guard = a.guard.filter((g) => g === 'disk' || !f.place.server), srv = f.place.server, box = srv ? 'Server' : 'Rechner'
+  const small = f.company.smallBusiness, cash = on('cashbook'), often = a.rhythm === 'day' ? 'täglich' : 'mindestens einmal in der Woche', used = f.accounts.filter((x) => !x.off), guard = a.guard.filter((g) => g === 'disk' || !f.place.server), srv = f.place.server, box = srv ? 'Server' : 'Rechner'
 
   add('Umfang und Zuständigkeit',
     `${f.company.name} schreibt, empfängt, prüft und verwahrt mit Neu-Rechnung Rechnungen und die Aufzeichnungen dazu. Dieses Dokument beschreibt den Ablauf und gilt bis zur nächsten Fassung.`,
@@ -119,7 +118,7 @@ export function procedureText(f: ProcedureFacts, a: ProcedureAnswers, version: s
     srv ? `Das Programm läuft auf einem Server, den das Unternehmen selbst betreibt oder betreiben lässt (${system}). Gearbeitet wird im Browser. Diese Fassung beschreibt Neu-Rechnung ${version}.` : `Das Programm läuft auf einem Rechner des Unternehmens (${system}) und braucht keinen Server. Diese Fassung beschreibt Neu-Rechnung ${version}.`,
     srv === 'PostgreSQL' ? `Alle Daten liegen in einer PostgreSQL-Datenbank, Sicherungen und Schlüssel im Datenordner des Servers. Jede weitere Firma im Programm hat einen eigenen Bereich in der Datenbank, ein eigenes Protokoll und eigene Sicherungen.` : `Alle Daten liegen in einer SQLite-Datenbank im Ordner ${f.place.dir}. Jede weitere Firma im Programm hat eine eigene Datenbank, ein eigenes Protokoll und eigene Sicherungen.`,
     guard.length ? `Der ${box} ist geschützt durch ${list([...(guard.includes('password') ? ['ein Benutzerkonto mit Kennwort'] : []), ...(guard.includes('disk') ? ['eine verschlüsselte Festplatte'] : [])])}.` : `Zum Schutz des ${box}s enthält diese Fassung keine Angaben.`,
-    'Kennwörter und Schlüssel zu E-Mail, Shops, Kasse und Sicherung speichert das Programm nur verschlüsselt. '
+    'Kennwörter und Schlüssel zu E-Mail, Bank, Shops, Kartengerät und Sicherung speichert das Programm nur verschlüsselt. '
       + (srv ? 'Der Schlüssel dazu liegt in einer eigenen Datei im Datenordner des Servers, nicht in der Datenbank.' : 'Den Schlüssel dazu verwahrt das Betriebssystem.'),
     'Das Programm ist quelloffen. Quelltext, Anleitung und Änderungen jeder Version stehen unter https://github.com/ubden/neu-rechnung.')
   if (f.people) add('Benutzer und Rechte',
@@ -163,13 +162,13 @@ export function procedureText(f: ProcedureFacts, a: ProcedureAnswers, version: s
       : 'Das Programm erzeugt eine Datei für Mein ELSTER. Dort wird sie geprüft und gesendet. Das Übertragungsprotokoll wird aufbewahrt und der Zeitraum im Programm als abgegeben markiert.',
     'Ändert sich später ein Beleg aus einem abgegebenen Zeitraum, weist das Programm darauf hin. Dann wird eine berichtigte Voranmeldung abgegeben.')
   if (cash) add('Kassenbuch',
-    'Das Unternehmen nimmt nur gelegentlich Bargeld an und führt eine offene Ladenkasse. Für jede Einnahme gibt es eine Quittung von Hand mit fortlaufender Nummer. Sie ist die ursprüngliche Aufzeichnung und wird aufbewahrt.',
+    'Das Unternehmen führt eine offene Ladenkasse ohne elektronische Aufzeichnung, für Auslagen und gelegentliche Einnahmen in bar. Für jede Einnahme gibt es eine Quittung von Hand mit fortlaufender Nummer, für jede Ausgabe einen Beleg. Beides ist die ursprüngliche Aufzeichnung und wird aufbewahrt.',
     'Einnahmen und Ausgaben in bar werden am selben Tag in das Kassenbuch des Programms übertragen, mit der Nummer der Quittung. Das Programm druckt selbst keine Quittung.',
     'Der Bestand kann nicht unter null fallen. Einträge lassen sich nicht ändern oder löschen, sondern nur mit einer Gegenbuchung aufheben, die auf den ersten Eintrag verweist.',
     'Das Bargeld wird regelmäßig gezählt und das Ergebnis eingetragen. Eine Abweichung bucht das Programm als eigenen Eintrag.')
   if (on('quick_sale') || on('stock')) add([on('quick_sale') && 'Schnellverkauf', on('stock') && 'Lager'].filter(Boolean).join(' und '),
     on('quick_sale') && `Jeder Verkauf wird sofort als Rechnung mit fortlaufender Nummer festgeschrieben. Bis ${LEGAL.smallInvoiceLimit} Euro genügt eine Kleinbetragsrechnung (§ 33 UStDV), darüber verlangt das Programm einen Kunden mit Anschrift.`,
-    on('quick_sale') && !f.till && `Bargeld nimmt das Unternehmen im Schnellverkauf nicht an.${cash ? ' Ausnahmen laufen über das Kassenbuch.' : ''} Karte und GiroCode werden erst bestätigt, wenn die Zahlung auf dem Gerät oder dem Konto zu sehen ist.`,
+    on('quick_sale') && `Bargeld nimmt das Unternehmen im Schnellverkauf nicht an.${cash ? ' Ausnahmen laufen über das Kassenbuch.' : ''} Karte und GiroCode werden erst bestätigt, wenn die Zahlung auf dem Gerät oder dem Konto zu sehen ist.`,
     on('quick_sale') && 'Eine Rückgabe erzeugt eine Erstattung mit Bezug auf den Verkauf. Kein Artikel lässt sich öfter zurücknehmen, als er verkauft wurde.',
     on('stock') && 'Verkäufe, Rechnungen und Lieferscheine buchen den Bestand ab, jeden Artikel nur einmal. Lagerbuchungen lassen sich nicht ändern oder löschen, nur durch eine Gegenbuchung aufheben.',
     on('stock') && 'Den Warenwert rechnet das Programm zum gleitenden Durchschnitt der Einkaufspreise. Zählliste und Inventarliste gibt es als PDF aus. Über Abschläge für nicht mehr verkäufliche Ware entscheidet das Unternehmen.')
@@ -178,16 +177,10 @@ export function procedureText(f: ProcedureFacts, a: ProcedureAnswers, version: s
     on('time') && 'Offene Zeiten lassen sich ändern und löschen, das Protokoll hält beides fest. Mit der Rechnung sind sie gesperrt. Jede Zeit lässt sich nur einmal berechnen, nach einem Storno ist sie wieder offen.',
     on('measure') && 'Aufmaße rechnet das Programm aus den eingegebenen Maßen und druckt jeden Rechenweg auf das Aufmaßblatt.',
     'Nachweise zur Rechnung werden beim Festschreiben als PDF gespeichert und sind danach unveränderbar.')
-  if (f.till) add('Kasse mit Bargeld',
-    `Die Kasse mit der Seriennummer ${f.till.register} ist mit einer technischen Sicherheitseinrichtung (TSE) verbunden: ${f.till.provider === 'epson' ? `Epson${f.till.form === 'usb' ? ', USB' : f.till.form === 'sd' ? ', im Bondrucker' : ''}` : 'Cloud-TSE von fiskaly'}, Seriennummer ${f.till.serial}${f.till.certId ? `, Zertifizierungs-ID ${f.till.certId}` : ''}${f.till.until ? `, Zertifikat gültig bis ${fmtDate(f.till.until)}` : ''}.${f.till.test ? ' Es ist ein Testzugang. Seine Belege tragen den Aufdruck „Testbeleg“ und gehören nicht in die Buchführung.' : ''}`,
-    'Inbetriebnahme und Außerbetriebnahme meldet das Unternehmen innerhalb eines Monats über Mein ELSTER (§ 146a Abs. 4 AO).',
-    'Mit dem ersten Artikel im Warenkorb beginnt der Vorgang bei der TSE, mit der Zahlung endet er. Auch abgebrochene Vorgänge werden aufgezeichnet. Jeder Vorgang bekommt einen fortlaufenden Kassenbeleg.',
-    'Jeder Kunde bekommt einen Beleg, auf Papier oder mit Zustimmung elektronisch (§ 146a Abs. 2 AO).',
-    'Kassenbelege lassen sich nicht ändern oder löschen. Zurückgenommen wird mit einem Gegenbeleg, der auf den ersten verweist.',
-    'Das Bargeld wird gezählt und der Tag abgeschlossen. Eine Differenz bucht das Programm als eigenen Beleg. Einen vergessenen Tag schließt es vor dem nächsten Vorgang ab, dann ohne Zählung.',
-    'Fällt die TSE aus, wird weiter kassiert. Das Programm hält Beginn, Ende und Grund fest, und die Belege tragen einen Hinweis. Die Ursache wird unverzüglich behoben.',
-    f.till.card && `Das Kartengerät ${f.till.card} ist mit dem Programm verbunden. Der Beleg entsteht erst, wenn das Gerät die Zahlung bestätigt. Bleibt der Ausgang nach einem Verbindungsabbruch offen, wird das Gerät geprüft und das Ergebnis im Programm eingetragen.`,
-    f.till.drawer && 'Die Kassenlade öffnet sich bei Bargeldvorgängen. Jedes Öffnen von Hand steht im Protokoll.')
+  if (f.till) add('Frühere Kasse',
+    `Bis zum ${fmtDate(f.till.end)} zeichnete das Programm Barverkäufe mit einer technischen Sicherheitseinrichtung (TSE) auf, Kasse ${list(f.till.registers)}. Seitdem erfasst es keine Verkäufe gegen Bargeld mehr.`,
+    'Kassenbelege und Tagesabschlüsse aus dieser Zeit sind unverändert gespeichert und lassen sich weder ändern noch löschen. Sie bleiben lesbar, bis ihre Aufbewahrungsfrist abgelaufen ist.',
+    'Die gesicherten Daten der TSE liegen beim Anbieter oder im Gerät. Sie werden getrennt vom Programm aufbewahrt.')
   if (f.shops.length) add('Onlineshops',
     `Das Unternehmen verkauft über ${list(f.shops.map((s) => (s.name && s.name !== SHOP_NAMES[s.shop] ? `${s.name} (${SHOP_NAMES[s.shop]})` : SHOP_NAMES[s.shop])))}. Das Programm holt neue und geänderte Bestellungen ab. Die Rechnungen schreibt allein dieses Programm.${f.shops.some((s) => FILE_SHOPS.includes(s.shop)) ? ' Dafür liegt eine Datei aus dem Programm auf dem Webspace des Shops. Sie liest Bestellungen und ändert nichts.' : ''}`,
     ...f.shops.map((s) => `${SHOP_NAMES[s.shop]}: Rechnungen ${s.auto ? 'schreibt das Programm von selbst, sobald eine Bestellung verschickt und nichts zu klären ist' : 'werden einzeln oder gesammelt von Hand festgeschrieben'}. ${s.send ? 'Sie gehen danach gleich an den Kunden.' : 'Der Versand an den Kunden geschieht von Hand.'}`),
@@ -196,7 +189,7 @@ export function procedureText(f: ProcedureFacts, a: ProcedureAnswers, version: s
     f.oss && 'Verkäufe an Privatkunden in anderen EU-Ländern meldet das Unternehmen im One-Stop-Shop-Verfahren. Die Zahlen je Land und Steuersatz liefert das Programm. Diese Aufzeichnungen werden zehn Jahre aufbewahrt (§ 22 Abs. 1 UStG).',
     'Kundendaten von Bestellungen ohne Rechnung entfernt das Programm nach 30 Tagen.')
   add('Übergabe an Buchführung und Steuerberatung',
-    f.datev ? `Das Programm erzeugt einen Buchungsstapel für DATEV mit dem Kontenrahmen ${f.datev}. Er enthält die Ausgangsrechnungen${f.till || cash ? ' und das Kassenbuch als eigenen Stapel' : ''}. Eingangsrechnungen und Ausgaben gehen als Liste mit Belegen im Archiv hinaus.` : 'Belege und Listen gehen als Archiv (ZIP) hinaus. Es enthält die Originaldateien und beschreibt alle Listen in einer index.xml.',
+    f.datev ? `Das Programm erzeugt einen Buchungsstapel für DATEV mit dem Kontenrahmen ${f.datev}. Er enthält die Ausgangsrechnungen${cash ? ' und das Kassenbuch als eigenen Stapel' : ''}. Eingangsrechnungen und Ausgaben gehen als Liste mit Belegen im Archiv hinaus.` : 'Belege und Listen gehen als Archiv (ZIP) hinaus. Es enthält die Originaldateien und beschreibt alle Listen in einer index.xml.',
     'Jede Ausgabe steht mit Zeitraum und Anzahl der Belege im Protokoll.')
   add('Monatsabschluss und spätere Korrekturen',
     'Vergangene Monate werden abgeschlossen, spätestens bis zum Ende des Folgemonats. Vor dem Abschluss zeigt das Programm offene Entwürfe, nicht zugeordnete Umsätze und Ausgaben ohne Beleg.',
@@ -220,7 +213,7 @@ export function procedureText(f: ProcedureFacts, a: ProcedureAnswers, version: s
     'Die Frist beginnt mit dem Ende des Kalenderjahres. Sie läuft nicht ab, solange die Unterlagen für offene Steuern noch wichtig sind. Das Programm löscht nichts davon von selbst.')
   add('Zugriff der Finanzverwaltung',
     'Für eine Prüfung stellt das Unternehmen das Archiv bereit. Es enthält die Originaldateien, alle Listen als CSV mit einer index.xml nach dem Beschreibungsstandard für die Datenträgerüberlassung, das Protokoll und diese Dokumentation.',
-    f.till && 'Für die Kasse gibt es zusätzlich den Export nach DSFinV-K mit den Daten der TSE.',
+    f.till && 'Für die frühere Kasse gibt es zusätzlich den Export nach DSFinV-K.',
     srv ? 'Auf Wunsch kann die Prüfung die Daten im Unternehmen einsehen. Dafür gibt es ein eigenes Konto, das nur die gewählten Jahre liest, nichts ändert und an einem festen Tag endet.' : 'Auf Wunsch kann die Prüfung die Daten auch am Rechner des Unternehmens einsehen.')
   add('Programmversionen',
     srv ? 'Neue Versionen spielt ein, wer den Server betreut. Das Programm aktualisiert sich dort nicht von selbst.' : 'Neue Versionen lädt das Programm von seiner Projektseite bei GitHub, prüft ihre Prüfsumme und installiert sie beim Beenden, sofern das nicht abgeschaltet ist.',

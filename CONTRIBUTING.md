@@ -23,9 +23,7 @@ npm start          # compiles the rules, builds and opens the app
 
 To open the app with a separate data folder: `npx electron . --daten=/path/to/folder`
 
-To try the cash register without a contract, start the simulated TSE with `node scripts/dev-tse.ts access.json` and paste the two values from that file into the app. `npm run dev` finds it by itself, the desktop app needs `--tse=http://127.0.0.1:5198`. Only addresses on this computer are accepted, and every receipt is marked as a test.
-
-`node scripts/dev-devices.ts access.json` starts a simulated card terminal (ZVT), SumUp reader and Epson TSE. `npm run dev` finds them by itself, the desktop app needs `--geraete=zvt:5196,sumup:5195,epson:5194`. The head of the script shows how to make a payment fail or the connection drop. The tests never search a real network and never send anything to a real printer.
+`node scripts/dev-devices.ts access.json` starts a simulated card terminal (ZVT) and SumUp reader. `npm run dev` finds them by itself, the desktop app needs `--geraete=zvt:5196,sumup:5195`. The head of the script shows how to make a payment fail or the connection drop. The tests never search a real network and never send anything to a real printer.
 
 `node scripts/dev-shops.ts access.json` starts simulated shops (Shopify, Amazon, Gambio, xt:Commerce, modified, osCommerce) with a few invented orders and writes the credentials to that file. `npm run dev` finds them by itself, the desktop app needs `--shops=shopify:5190,amazon:5191`. The head of the script shows how to add refunds, cancel an order or make the services fail. The tests never call the real services.
 
@@ -39,9 +37,8 @@ To try the cash register without a contract, start the simulated TSE with `node 
 | `src/pdf` | PDF/A-3b renderer and templates |
 | `src/db`, `src/service` | SQLite, document locking, audit log, business logic |
 | `src/mail`, `src/export` | SMTP, IMAP, DATEV, DSFinV-K, archive |
-| `src/tse` | security module of the cash register (fiskaly, Epson) |
 | `src/shops` | orders from the online shops, reading and tax rules (`order.ts`), the PHP file for shops on their own web space (`connectorfile.ts`) |
-| `src/devices` | card terminals (ZVT, SumUp), device search, raw data to printers |
+| `src/devices` | card terminals (ZVT, SumUp), device search |
 | `src/main`, `src/preload` | Electron, updates (`update.ts`) |
 | `src/ui` | React interface, texts in `i18n/messages.ts` and `i18n/en.ts` |
 | `resources/rules` | official KoSIT and CEN files, unchanged |
@@ -50,7 +47,7 @@ To try the cash register without a contract, start the simulated TSE with `node 
 
 - **Legal rules** need a primary source (law, BMF letter, standard) in the pull request. Dates and limits belong in `src/core/legal-rules.ts`.
 - **Every text** needs German and Turkish (`messages.ts`) and English (`en.ts`). The type check fails if one is missing.
-- **Cash only through the TSE.** A program that can record cash counts as a cash register in Germany and needs a certified security module (§ 146a AO, AEAO zu § 146a No. 1.2). Cash payments go through `src/service/till.ts` and nowhere else, and the module stays off by default.
+- **No cash at the counter.** A program that records cash sales counts as a cash register in Germany and needs a certified security module (§ 146a AO, AEAO zu § 146a No. 1.2). Neu-Rechnung is not one, so please send no pull request for cash sales, cash receipts or a cash drawer. The cash book (`src/service/cashbook.ts`) only takes over records written by hand and prints no receipt. Till data from versions up to 0.8 stays readable through `src/service/till.ts` and is never changed.
 - **Card payments** are written to `card_ops` before the order leaves the computer, and no document is created without a confirmed payment. After a lost connection the app asks the terminal first and the seller only if the terminal does not know.
 - **Shop orders** become an invoice only if nothing is unclear. Every doubt gets a reason in `judge()` (`src/shops/order.ts`) and is shown to the user. One order never leads to two invoices.
 - **Invoice output** must pass the matrix tests. Please also run the samples through the official [KoSIT validator](https://github.com/itplr-kosit/validator): `SAMPLES_DIR=/tmp/samples npm test` writes them.

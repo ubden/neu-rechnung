@@ -41,7 +41,6 @@ export function start(send: (m: FromWorker) => void): (m: ToWorker) => void {
     showFolder: async () => { throw new AppError('demo_only') },
     printers: async () => [],
     print: (bytes) => ask('print', bytes),
-    raw: async () => { throw new AppError('demo_only') },
   }
 
   async function open(o: { base: string; lang: string; checker: MessagePort }): Promise<void> {

@@ -2,7 +2,7 @@
 
 [Deutsch](PRIVACY.md) · [English](PRIVACY.en.md) · **Türkçe**
 
-28 Aralık 2026 tarihlidir, Neu-Rechnung 0.3.0 ve sonrası için geçerlidir. Metinler arasında fark olursa Almancası geçerlidir.
+29 Aralık 2026 tarihlidir, Neu-Rechnung 0.3.0 ve sonrası için geçerlidir. Metinler arasında fark olursa Almancası geçerlidir.
 
 ## Kısaca
 
@@ -28,7 +28,7 @@ Bulut deposu gibi bir hizmet bağlarsanız o hizmetin koşulları ve gizlilik me
 | Yüklediğiniz veya bankadan aldığınız hesap hareketleri: tarih, tutar, ad, IBAN, açıklama | Ödemeleri faturalarla eşleştirmek |
 | Online mağaza siparişleri: ad, adres, e-posta, telefon, ürünler, ödeme türü | Faturalarını kesmek |
 | Çalışma süreleri: kişi, tarih, iş, süre | Müşteriye faturalamak |
-| Kasa: fişler, tutarlar, TSE imzaları | Nakit satışlar için yasal kayıt |
+| Kasa, yalnızca 0.8.0 sürümüne kadar: fişler, tutarlar, TSE imzaları. Yeni sürümler bunları saklar, yenisini yazmaz. | Nakit satışlar için yasal kayıt ve saklama |
 | Kart ödemeleri: tutar, kart türü, işlem numarası ve cihazın bildirdiği kısaltılmış kart numarası | Ödemeyi faturayla eşleştirmek |
 | Gönderilen e-postalar: alıcı, konu, zaman, eklerin adları | Neyin ne zaman gönderildiğini göstermek |
 | Değişiklik kaydı, 0.5.0 sürümünden itibaren firma, müşteri, ürün, şablon ve ayarların her değişiklikten önceki ve sonraki hâliyle. Parolalar burada hiçbir zaman yer almaz. | Değişiklikleri izlenebilir kılmak ve muhasebeye yapılan müdahaleyi belli etmek |
@@ -52,7 +52,7 @@ Bu verilerden hangilerinin oluşacağı kullandığınız modüllere bağlıdır
 - Parolaları ve anahtarları işletim sistemi şifreler. Yalnızca bu bilgisayarda geçerlidirler.
 - **Veritabanının kendisi şifreli değildir.** Bilgisayardaki kullanıcı hesabınızı açabilen herkes okuyabilir. Bu yüzden BitLocker, FileVault veya LUKS gibi bir disk şifrelemesi açın.
 - İnternet bağlantıları her zaman şifrelidir ve karşı tarafın sertifikası denetlenir.
-- Kendi ağınızdaki kart cihazları ve Epson TSE'ler programla şifresiz konuşur. Program tam kart numarasını veya kart şifresini hiçbir zaman istemez.
+- Kendi ağınızdaki kart cihazları, 0.8.0 sürümüne kadar Epson TSE'ler de, programla şifresiz konuşur. Program tam kart numarasını veya kart şifresini hiçbir zaman istemez.
 - Teknik hata iletileri aynı klasördeki `fehler.log` dosyasında durur. Bu dosya hiçbir yere gönderilmez.
 - Yanındaki `stand.json` dosyasında yalnızca son kaydın numarası, kontrol özeti ve zamanı bulunur. Program, eski bir veritabanının konulduğunu buradan anlar.
 
@@ -74,7 +74,7 @@ Yalnızca siz kurar veya başlatırsanız:
 | **Faturaları posta kutusundan alma** | Program sizin bilgilerinizle oturum açar ve yalnızca okur. PDF veya XML ekli e-postaları indirir; bunlardan faturayı, göndereni ve ileti kimliğini saklar. | Ayarlar → E-posta |
 | **Buluta yedekleme**, günde bir kez | Verileriniz, önce bilgisayarınızda AES-256 ile şifrelenir. Sağlayıcı yalnızca boyutu ve zamanı görür. Anahtar yalnızca sizdedir. | Ayarlar → Yedekleme |
 | **Klasöre yedekleme**, günde bir kez | Seçtiğiniz klasöre **şifresiz** bir kopya. Klasör ağdaysa veya eşitleniyorsa kopya da oraya gider. | Ayarlar → Yedekleme |
-| **fiskaly bulut TSE** | Kasanın kimliği, vergi oranına göre tutarlar, nakit olup olmadığı, işlemin başlangıcı ve bitişi. Ürün ve müşteri adı gitmez. | Ayarlar → Cihazlar |
+| **fiskaly bulut TSE**, yalnızca 0.8.0 sürümüne kadar | Kasanın kimliği, vergi oranına göre tutarlar, nakit olup olmadığı, işlemin başlangıcı ve bitişi. Ürün ve müşteri adı gitmez. | Ayarlar → Cihazlar |
 | **SumUp kart cihazı** | Tutar ve rastgele bir kimlik. Kartı cihaz okur ve SumUp ile kendisi konuşur. | Ayarlar → Cihazlar |
 | **Shopify, Gambio, xt:Commerce, modified, osCommerce** | Program açıkken yaklaşık 15 dakikada bir siparişleri alır. Mağazada hiçbir şeyi değiştirmez. xt:Commerce, modified ve osCommerce için sunucunuzda bir dosya durur, bağlantıyı kestikten sonra onu oradan silin. | Ayarlar → Online mağazalar |
 | **Amazon** | Program siparişleri ve iadeleri alır. Bu seçenek açık olduğu sürece faturanızı sipariş ve fatura numarasıyla PDF olarak yükler. | Ayarlar → Online mağazalar |

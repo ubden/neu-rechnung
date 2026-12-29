@@ -16,7 +16,7 @@ const T = {
   only_mail: ['E-Mails senden und abrufen', 'Sending and fetching e-mail', 'E-posta göndermek ve almak'],
   only_shop: ['Onlineshops verbinden', 'Connecting online shops', 'Online mağaza bağlamak'],
   only_cloud: ['In die Cloud oder einen Ordner sichern', 'Backing up to the cloud or a folder', 'Buluta ya da bir klasöre yedeklemek'],
-  only_device: ['Kartengerät, TSE und Kassenlade verbinden', 'Connecting a card terminal, TSE and cash drawer', 'Kart cihazı, TSE ve para çekmecesi bağlamak'],
+  only_device: ['Kartengerät verbinden', 'Connecting a card terminal', 'Kart cihazı bağlamak'],
   only_other: ['Dieser Schritt', 'This step', 'Bu adım'],
   only_b: ['{x} geht nicht auf einer Webseite, nur im Programm auf Ihrem Computer. Es ist kostenlos und quelloffen, ohne Konto und ohne Abo.', '{x} does not work on a web page, only in the program on your computer. It is free and open source, with no account and no subscription.', '{x} bir web sayfasında çalışmaz, yalnızca bilgisayarınızdaki programda çalışır. Program ücretsiz ve açık kaynaklıdır, hesap ya da abonelik istemez.'],
   imprint: ['Impressum', 'Legal notice', 'Künye'], privacy: ['Datenschutz', 'Privacy', 'Gizlilik'],
@@ -29,6 +29,6 @@ export const say = (lang: Lang, k: DemoText, x = ''): string => T[k][lang === 'd
 /** Kurze Meldung für Aufrufe, die nur das installierte Programm kann. Wird den Texten der Oberfläche beigelegt. */
 export const TOAST = { de: 'Das kann nur das installierte Programm.', en: 'Only the installed program can do this.', tr: 'Bunu yalnızca kurulan program yapar.' }
 /** Welcher Satz zu welchem Aufruf gehört */
-export const topic = (call: string): DemoText => (/^mail/.test(call) ? 'only_mail' : /^shop/.test(call) ? 'only_shop' : /^(cloud|backupDir)/.test(call) ? 'only_cloud' : /^(card|till|drawer)/.test(call) ? 'only_device' : 'only_other')
+export const topic = (call: string): DemoText => (/^mail/.test(call) ? 'only_mail' : /^shop/.test(call) ? 'only_shop' : /^(cloud|backupDir)/.test(call) ? 'only_cloud' : /^card/.test(call) ? 'only_device' : 'only_other')
 /** Impressum und Datenschutzerklärung des Anbieters. Ohne Adresse erscheint kein Verweis. */
 export const LEGAL = { imprint: 'https://www.ubden.com/contact?lang=de', privacy: 'https://www.ubden.com/privacy-notice?lang=de' }

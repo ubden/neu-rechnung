@@ -182,8 +182,6 @@ Die Datei `compose.yaml` ändert sich selten. Ob sich etwas getan hat, steht in 
 
 Am alten Ort lässt sich danach nichts mehr ändern, damit keine Rechnungsnummer zweimal entsteht. Nachschlagen bleibt möglich. Der Umzug steht im Protokoll. Passwörter für E-Mail und Shops und die PIN für den Kontoabruf geben Sie am neuen Ort neu ein.
 
-Eine Kasse mit TSE muss vorher am Rechner abgeschlossen und stillgelegt sein, denn auf dem Server gibt es sie nicht.
-
 ## Ausgesperrt
 
 Ein neuer Link für ein Passwort, wenn niemand sonst helfen kann:
@@ -272,7 +270,7 @@ Ohne Docker, als Umgebungsvariablen:
 ## Grenzen
 
 - **Beta.** Noch ohne unabhängige Sicherheitsprüfung und kaum im Alltag erprobt, siehe [oben](#neu-rechnung-als-server).
-- **Keine Kasse mit Bargeld.** TSE, Kassenlade und Kartengerät gibt es nur im installierten Programm.
+- **Kein Kartengerät.** Es lässt sich nur mit dem installierten Programm verbinden.
 - **Drucken** geht über den Browser und den Drucker, der dort eingerichtet ist.
 - **Ein Server je Datenbank.** Ein zweiter wird abgewiesen, denn zwei vergäben Rechnungsnummern doppelt.
 - **Wer den Server verwaltet, kann alles löschen.** Eine Änderung an der Datenbank vorbei fällt bei der wöchentlichen Prüfung auf, verhindern lässt sie sich nicht. Deshalb gehört eine Kopie der Sicherungen an einen anderen Ort.
